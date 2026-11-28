@@ -1,0 +1,7 @@
+{
+  "name": "seed",
+  "slug": "seed",
+  "identifier": "run.seed.desktop",
+  "version": "0.1.0",
+  "main": "./cmd/seed-desktop"
+}

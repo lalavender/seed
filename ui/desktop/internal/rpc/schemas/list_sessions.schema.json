@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seed.dev/contracts/list_sessions.schema.json",
+  "title": "list_sessions response data",
+  "type": "object",
+  "required": ["sessions"],
+  "properties": {
+    "sessions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "id",
+          "cwd",
+          "created",
+          "modified",
+          "messageCount"
+        ],
+        "properties": {
+          "path": { "type": "string" },
+          "id": { "type": "string" },
+          "cwd": { "type": "string" },
+          "name": { "type": "string" },
+          "parentSessionPath": { "type": "string" },
+          "created": { "type": "string", "format": "date-time" },
+          "modified": { "type": "string", "format": "date-time" },
+          "messageCount": { "type": "integer", "minimum": 0 },
+          "firstMessage": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

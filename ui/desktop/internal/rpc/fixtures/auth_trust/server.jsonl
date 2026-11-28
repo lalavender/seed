@@ -1,0 +1,4 @@
+{"type":"response","id":"3","command":"get_auth_status","success":true,"data":{"providers":[{"id":"anthropic","name":"Anthropic","configured":true,"source":"oauth","label":"ada@example.com"},{"id":"openai","name":"OpenAI","configured":false}]}}
+{"type":"response","id":"4","command":"get_trust","success":true,"data":{"path":"/Users/ada/code/my-pi","trusted":null}}
+{"type":"response","id":"5","command":"set_trust","success":true,"data":{"path":"/Users/ada/code/my-pi","trusted":true}}
+{"type":"response","id":"6","command":"get_trust","success":true,"data":{"path":"/Users/ada/code/my-pi","trusted":true}}

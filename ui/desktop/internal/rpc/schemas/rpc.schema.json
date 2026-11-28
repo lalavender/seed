@@ -1,0 +1,666 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seed.dev/contracts/rpc.schema.json",
+  "title": "seed desktop RPC v1 record",
+  "description": "A single JSONL line: client request, server response, or session event.",
+  "oneOf": [
+    { "$ref": "#/$defs/request" },
+    { "$ref": "#/$defs/response" },
+    { "$ref": "#/$defs/event" }
+  ],
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": [
+            "prompt",
+            "steer",
+            "follow_up",
+            "abort",
+            "new_session",
+            "get_state",
+            "set_model",
+            "cycle_model",
+            "get_available_models",
+            "set_thinking_level",
+            "cycle_thinking_level",
+            "set_steering_mode",
+            "set_follow_up_mode",
+            "compact",
+            "set_auto_compaction",
+            "set_auto_retry",
+            "abort_retry",
+            "bash",
+            "abort_bash",
+            "get_session_stats",
+            "export_html",
+            "switch_session",
+            "fork",
+            "clone",
+            "get_fork_messages",
+            "get_last_assistant_text",
+            "set_session_name",
+            "get_messages",
+            "get_commands",
+            "hello",
+            "list_sessions",
+            "get_auth_status",
+            "get_trust",
+            "set_trust",
+            "extension_ui_response",
+            "list_plugins",
+            "set_plugin_enabled",
+            "delete_plugin",
+            "add_skill"
+          ]
+        },
+        "id": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "response": {
+      "type": "object",
+      "required": ["type", "command", "success"],
+      "properties": {
+        "type": { "const": "response" },
+        "id": { "type": "string" },
+        "command": { "type": "string" },
+        "success": { "type": "boolean" },
+        "data": {},
+        "error": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "event": {
+      "oneOf": [
+        { "$ref": "#/$defs/agentStartEvent" },
+        { "$ref": "#/$defs/agentEndEvent" },
+        { "$ref": "#/$defs/turnStartEvent" },
+        { "$ref": "#/$defs/turnEndEvent" },
+        { "$ref": "#/$defs/messageStartEvent" },
+        { "$ref": "#/$defs/messageUpdateEvent" },
+        { "$ref": "#/$defs/messageEndEvent" },
+        { "$ref": "#/$defs/toolExecutionStartEvent" },
+        { "$ref": "#/$defs/toolExecutionUpdateEvent" },
+        { "$ref": "#/$defs/toolExecutionEndEvent" },
+        { "$ref": "#/$defs/queueUpdateEvent" },
+        { "$ref": "#/$defs/compactionStartEvent" },
+        { "$ref": "#/$defs/compactionEndEvent" },
+        { "$ref": "#/$defs/autoRetryStartEvent" },
+        { "$ref": "#/$defs/autoRetryEndEvent" },
+        { "$ref": "#/$defs/sessionInfoChangedEvent" },
+        { "$ref": "#/$defs/thinkingLevelChangedEvent" },
+        { "$ref": "#/$defs/extensionUIRequestEvent" },
+        { "$ref": "#/$defs/extensionErrorEvent" }
+      ]
+    },
+    "agentStartEvent": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "agent_start" } },
+      "additionalProperties": false
+    },
+    "agentEndEvent": {
+      "type": "object",
+      "required": ["type", "messages"],
+      "properties": {
+        "type": { "const": "agent_end" },
+        "messages": { "type": "array", "items": { "$ref": "#/$defs/message" } },
+        "willRetry": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "turnStartEvent": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "turn_start" } },
+      "additionalProperties": false
+    },
+    "turnEndEvent": {
+      "type": "object",
+      "required": ["type", "message", "toolResults"],
+      "properties": {
+        "type": { "const": "turn_end" },
+        "message": { "$ref": "#/$defs/message" },
+        "toolResults": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/toolResultMessage" }
+        }
+      },
+      "additionalProperties": false
+    },
+    "messageStartEvent": {
+      "type": "object",
+      "required": ["type", "message"],
+      "properties": {
+        "type": { "const": "message_start" },
+        "message": { "$ref": "#/$defs/message" }
+      },
+      "additionalProperties": false
+    },
+    "messageUpdateEvent": {
+      "type": "object",
+      "required": ["type", "message", "assistantMessageEvent"],
+      "properties": {
+        "type": { "const": "message_update" },
+        "message": { "$ref": "#/$defs/assistantMessage" },
+        "assistantMessageEvent": {
+          "$ref": "#/$defs/assistantMessageEvent"
+        }
+      },
+      "additionalProperties": false
+    },
+    "messageEndEvent": {
+      "type": "object",
+      "required": ["type", "message"],
+      "properties": {
+        "type": { "const": "message_end" },
+        "message": { "$ref": "#/$defs/message" }
+      },
+      "additionalProperties": false
+    },
+    "toolExecutionStartEvent": {
+      "type": "object",
+      "required": ["type", "toolCallId", "toolName", "args"],
+      "properties": {
+        "type": { "const": "tool_execution_start" },
+        "toolCallId": { "type": "string" },
+        "toolName": { "type": "string" },
+        "args": {}
+      },
+      "additionalProperties": false
+    },
+    "toolExecutionUpdateEvent": {
+      "type": "object",
+      "required": [
+        "type",
+        "toolCallId",
+        "toolName",
+        "args",
+        "partialResult"
+      ],
+      "properties": {
+        "type": { "const": "tool_execution_update" },
+        "toolCallId": { "type": "string" },
+        "toolName": { "type": "string" },
+        "args": {},
+        "partialResult": { "$ref": "#/$defs/agentToolResult" }
+      },
+      "additionalProperties": false
+    },
+    "toolExecutionEndEvent": {
+      "type": "object",
+      "required": ["type", "toolCallId", "toolName", "result", "isError"],
+      "properties": {
+        "type": { "const": "tool_execution_end" },
+        "toolCallId": { "type": "string" },
+        "toolName": { "type": "string" },
+        "result": { "$ref": "#/$defs/agentToolResult" },
+        "isError": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "queueUpdateEvent": {
+      "type": "object",
+      "required": ["type", "steering", "followUp"],
+      "properties": {
+        "type": { "const": "queue_update" },
+        "steering": { "type": "array", "items": { "$ref": "#/$defs/message" } },
+        "followUp": { "type": "array", "items": { "$ref": "#/$defs/message" } }
+      },
+      "additionalProperties": false
+    },
+    "compactionStartEvent": {
+      "type": "object",
+      "required": ["type", "reason"],
+      "properties": {
+        "type": { "const": "compaction_start" },
+        "reason": { "enum": ["manual", "threshold", "overflow"] }
+      },
+      "additionalProperties": false
+    },
+    "compactionEndEvent": {
+      "type": "object",
+      "required": ["type", "reason", "aborted"],
+      "properties": {
+        "type": { "const": "compaction_end" },
+        "reason": { "enum": ["manual", "threshold", "overflow"] },
+        "result": { "type": ["object", "null"] },
+        "aborted": { "type": "boolean" },
+        "willRetry": { "type": "boolean" },
+        "errorMessage": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "autoRetryStartEvent": {
+      "type": "object",
+      "required": [
+        "type",
+        "attempt",
+        "maxAttempts",
+        "delayMs",
+        "errorMessage"
+      ],
+      "properties": {
+        "type": { "const": "auto_retry_start" },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "maxAttempts": { "type": "integer", "minimum": 1 },
+        "delayMs": { "type": "integer", "minimum": 0 },
+        "errorMessage": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "autoRetryEndEvent": {
+      "type": "object",
+      "required": ["type", "success", "attempt"],
+      "properties": {
+        "type": { "const": "auto_retry_end" },
+        "success": { "type": "boolean" },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "finalError": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "sessionInfoChangedEvent": {
+      "type": "object",
+      "required": ["type", "name"],
+      "properties": {
+        "type": { "const": "session_info_changed" },
+        "name": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "thinkingLevelChangedEvent": {
+      "type": "object",
+      "required": ["type", "level"],
+      "properties": {
+        "type": { "const": "thinking_level_changed" },
+        "level": {
+          "enum": ["off", "minimal", "low", "medium", "high", "xhigh"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "extensionUIRequestEvent": {
+      "type": "object",
+      "required": ["type", "id", "method"],
+      "properties": {
+        "type": { "const": "extension_ui_request" },
+        "id": { "type": "string" },
+        "method": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "timeout": { "type": "integer" },
+        "placeholder": { "type": "string" },
+        "prefill": { "type": "string" },
+        "notifyType": { "enum": ["info", "warning", "error"] },
+        "statusKey": { "type": "string" },
+        "statusText": { "type": "string" },
+        "widgetKey": { "type": "string" },
+        "widgetLines": { "type": "array", "items": { "type": "string" } },
+        "widgetPlacement": { "enum": ["aboveEditor", "belowEditor"] },
+        "text": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "extensionErrorEvent": {
+      "type": "object",
+      "required": ["type", "error"],
+      "properties": {
+        "type": { "const": "extension_error" },
+        "extensionPath": { "type": "string" },
+        "event": {},
+        "error": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "message": {
+      "oneOf": [
+        { "$ref": "#/$defs/userMessage" },
+        { "$ref": "#/$defs/assistantMessage" },
+        { "$ref": "#/$defs/toolResultMessage" }
+      ]
+    },
+    "userMessage": {
+      "type": "object",
+      "required": ["role", "content", "timestamp"],
+      "properties": {
+        "role": { "const": "user" },
+        "content": {
+          "oneOf": [
+            { "type": "string" },
+            {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  { "$ref": "#/$defs/textContent" },
+                  { "$ref": "#/$defs/imageContent" }
+                ]
+              }
+            }
+          ]
+        },
+        "timestamp": { "type": "integer" }
+      },
+      "additionalProperties": true
+    },
+    "assistantMessage": {
+      "type": "object",
+      "required": [
+        "role",
+        "content",
+        "api",
+        "provider",
+        "model",
+        "usage",
+        "stopReason",
+        "timestamp"
+      ],
+      "properties": {
+        "role": { "const": "assistant" },
+        "content": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/textContent" },
+              { "$ref": "#/$defs/thinkingContent" },
+              { "$ref": "#/$defs/toolCall" }
+            ]
+          }
+        },
+        "api": { "type": "string" },
+        "provider": { "type": "string" },
+        "model": { "type": "string" },
+        "responseModel": { "type": "string" },
+        "usage": { "$ref": "#/$defs/usage" },
+        "stopReason": {
+          "enum": [
+            "pending",
+            "stop",
+            "length",
+            "toolUse",
+            "error",
+            "aborted",
+            "deferred"
+          ]
+        },
+        "errorMessage": { "type": "string" },
+        "timestamp": { "type": "integer" },
+        "durationMs": { "type": "integer" }
+      },
+      "additionalProperties": true
+    },
+    "toolResultMessage": {
+      "type": "object",
+      "required": [
+        "role",
+        "toolCallId",
+        "toolName",
+        "content",
+        "isError",
+        "timestamp"
+      ],
+      "properties": {
+        "role": { "const": "toolResult" },
+        "toolCallId": { "type": "string" },
+        "toolName": { "type": "string" },
+        "content": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/textContent" },
+              { "$ref": "#/$defs/imageContent" }
+            ]
+          }
+        },
+        "details": {},
+        "isError": { "type": "boolean" },
+        "timestamp": { "type": "integer" },
+        "durationMs": { "type": "integer" }
+      },
+      "additionalProperties": true
+    },
+    "textContent": {
+      "type": "object",
+      "required": ["type", "text"],
+      "properties": {
+        "type": { "const": "text" },
+        "text": { "type": "string" },
+        "textSignature": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "thinkingContent": {
+      "type": "object",
+      "required": ["type", "thinking"],
+      "properties": {
+        "type": { "const": "thinking" },
+        "thinking": { "type": "string" },
+        "thinkingSignature": { "type": "string" },
+        "redacted": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "imageContent": {
+      "type": "object",
+      "required": ["type", "data", "mimeType"],
+      "properties": {
+        "type": { "const": "image" },
+        "data": { "type": "string" },
+        "mimeType": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "toolCall": {
+      "type": "object",
+      "required": ["type", "id", "name", "arguments"],
+      "properties": {
+        "type": { "const": "toolCall" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "arguments": { "type": "object" },
+        "thoughtSignature": { "type": "string" },
+        "namespace": { "type": "string" },
+        "argumentsError": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "agentToolResult": {
+      "type": "object",
+      "required": ["content"],
+      "properties": {
+        "content": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/textContent" },
+              { "$ref": "#/$defs/imageContent" }
+            ]
+          }
+        },
+        "details": {},
+        "terminate": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "assistantMessageEvent": {
+      "oneOf": [
+        { "$ref": "#/$defs/assistantStartEvent" },
+        { "$ref": "#/$defs/textStartEvent" },
+        { "$ref": "#/$defs/textDeltaEvent" },
+        { "$ref": "#/$defs/textEndEvent" },
+        { "$ref": "#/$defs/thinkingStartEvent" },
+        { "$ref": "#/$defs/thinkingDeltaEvent" },
+        { "$ref": "#/$defs/thinkingEndEvent" },
+        { "$ref": "#/$defs/toolCallStartEvent" },
+        { "$ref": "#/$defs/toolCallDeltaEvent" },
+        { "$ref": "#/$defs/toolCallEndEvent" },
+        { "$ref": "#/$defs/assistantDoneEvent" },
+        { "$ref": "#/$defs/assistantErrorEvent" }
+      ]
+    },
+    "assistantStartEvent": {
+      "type": "object",
+      "required": ["type", "partial"],
+      "properties": {
+        "type": { "const": "start" },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "textStartEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "partial"],
+      "properties": {
+        "type": { "const": "text_start" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "textDeltaEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "delta", "partial"],
+      "properties": {
+        "type": { "const": "text_delta" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "delta": { "type": "string" },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "textEndEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "content", "partial"],
+      "properties": {
+        "type": { "const": "text_end" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "content": { "type": "string" },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "thinkingStartEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "partial"],
+      "properties": {
+        "type": { "const": "thinking_start" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "thinkingDeltaEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "delta", "partial"],
+      "properties": {
+        "type": { "const": "thinking_delta" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "delta": { "type": "string" },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "thinkingEndEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "content", "partial"],
+      "properties": {
+        "type": { "const": "thinking_end" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "content": { "type": "string" },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "toolCallStartEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "partial"],
+      "properties": {
+        "type": { "const": "tool_call_start" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "toolCallDeltaEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "delta", "partial"],
+      "properties": {
+        "type": { "const": "tool_call_delta" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "delta": { "type": "string" },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "toolCallEndEvent": {
+      "type": "object",
+      "required": ["type", "contentIndex", "toolCall", "partial"],
+      "properties": {
+        "type": { "const": "tool_call_end" },
+        "contentIndex": { "type": "integer", "minimum": 0 },
+        "toolCall": { "$ref": "#/$defs/toolCall" },
+        "partial": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "assistantDoneEvent": {
+      "type": "object",
+      "required": ["type", "reason", "message"],
+      "properties": {
+        "type": { "const": "done" },
+        "reason": { "enum": ["stop", "length", "toolUse", "deferred"] },
+        "message": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "assistantErrorEvent": {
+      "type": "object",
+      "required": ["type", "reason", "error"],
+      "properties": {
+        "type": { "const": "error" },
+        "reason": { "enum": ["aborted", "error"] },
+        "error": { "$ref": "#/$defs/assistantMessage" }
+      },
+      "additionalProperties": false
+    },
+    "usage": {
+      "type": "object",
+      "required": [
+        "input",
+        "output",
+        "cacheRead",
+        "cacheWrite",
+        "totalTokens",
+        "cost"
+      ],
+      "properties": {
+        "input": { "type": "integer", "minimum": 0 },
+        "output": { "type": "integer", "minimum": 0 },
+        "cacheRead": { "type": "integer", "minimum": 0 },
+        "cacheWrite": { "type": "integer", "minimum": 0 },
+        "cacheWrite1h": { "type": "integer", "minimum": 0 },
+        "reasoning": { "type": "integer", "minimum": 0 },
+        "totalTokens": { "type": "integer", "minimum": 0 },
+        "cost": { "$ref": "#/$defs/cost" }
+      },
+      "additionalProperties": false
+    },
+    "cost": {
+      "type": "object",
+      "required": ["input", "output", "cacheRead", "cacheWrite", "total"],
+      "properties": {
+        "input": { "type": "number", "minimum": 0 },
+        "output": { "type": "number", "minimum": 0 },
+        "cacheRead": { "type": "number", "minimum": 0 },
+        "cacheWrite": { "type": "number", "minimum": 0 },
+        "total": { "type": "number", "minimum": 0 },
+        "totalFromProvider": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"type":"response","id":"p4","command":"prompt","success":false,"error":"Authentication failed for \"anthropic\". Run /login anthropic to re-authenticate."}
+{"type":"response","id":"m1","command":"set_model","success":false,"error":"Model not found: anthropic/missing-model"}

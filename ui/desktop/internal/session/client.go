@@ -1,0 +1,145 @@
+// Package session 定义桌面端与 seed 进程之间的会话客户端边界。
+// 界面层只依赖本包的 Client 与 Snapshot，不接触线路格式。
+package session
+
+import (
+	"context"
+	"time"
+
+	"seed-desktop/internal/domain"
+)
+
+// Prompt 是一条待发送的用户消息。
+type Prompt struct {
+	Text string
+}
+
+// Meta 是快照里的会话元信息。
+type Meta struct {
+	SessionID     string
+	SessionPath   string
+	Title         string
+	Workspace     string
+	Provider      string
+	Model         string
+	ModelName     string
+	ThinkingLevel string
+}
+
+// Model 是可切换的会话模型。
+type Model struct {
+	Provider string
+	ID       string
+	Name     string
+}
+
+// Command 是可通过提示词触发的斜杠命令。
+type Command struct {
+	Name        string
+	Description string
+	Source      string
+}
+
+// PluginKind 是可管理资源的类别。
+type PluginKind string
+
+const (
+	PluginKindSkill     PluginKind = "skill"
+	PluginKindExtension PluginKind = "extension"
+)
+
+const (
+	PluginScopeGlobal  = "global"
+	PluginScopeProject = "project"
+)
+
+// PluginSkill 是插件页里的一个技能。
+type PluginSkill struct {
+	Name        string
+	Description string
+	Path        string
+	Scope       string
+	Source      string
+	Enabled     bool
+	Removable   bool
+}
+
+// PluginExtension 是插件页里的一个扩展。
+type PluginExtension struct {
+	Name      string
+	Path      string
+	Scope     string
+	Source    string
+	Enabled   bool
+	Removable bool
+}
+
+// PluginList 是一次插件清单查询的结果。
+type PluginList struct {
+	Skills     []PluginSkill
+	Extensions []PluginExtension
+}
+
+// Launch 是新建会话进程的启动偏好。
+type Launch struct {
+	Provider string
+	Model    string
+}
+
+// Snapshot 是附着会话时返回的初始视图：元信息、可用模型与历史消息。
+type Snapshot struct {
+	Meta     Meta
+	Models   []Model
+	Messages []domain.Message
+}
+
+// ContextUsage 是当前上下文占用；Tokens 或 Percent 为 nil 表示压缩后
+// 还没有可靠用量，直到下一条助手回复。Window 为零表示未知。
+type ContextUsage struct {
+	Tokens  *int
+	Percent *float64
+	Window  int
+}
+
+// Entry 是侧栏启动时发现的会话元数据。
+type Entry struct {
+	ID       string
+	Path     string
+	Title    string
+	Modified time.Time
+}
+
+// Catalog 列出一个工作区的历史会话，按最近修改降序。
+type Catalog func(ctx context.Context, workspace string) ([]Entry, error)
+
+// Client 是一个会话连接。实现可以是 RPC 子进程，也可以是 fixture 回放的 fake。
+type Client interface {
+	// Attach 附着会话并返回初始快照。
+	Attach(ctx context.Context) (Snapshot, error)
+	// Prompt 发送一条用户消息；事件通过 Events 返回。
+	Prompt(ctx context.Context, p Prompt) error
+	// Abort 中止当前生成。
+	Abort(ctx context.Context) error
+	// SetModel 切换模型。
+	SetModel(ctx context.Context, provider, modelID string) error
+	// SetThinking 设置思考强度。
+	SetThinking(ctx context.Context, level string) error
+	// Commands 返回当前会话可用的斜杠命令。
+	Commands(ctx context.Context) ([]Command, error)
+	// Plugins 列出技能与扩展。
+	Plugins(ctx context.Context) (PluginList, error)
+	// SetPluginEnabled 启用或禁用技能/扩展并返回刷新后的清单。
+	SetPluginEnabled(ctx context.Context, kind PluginKind, path string, enabled bool) (PluginList, error)
+	// DeletePlugin 删除技能/扩展并返回刷新后的清单。
+	DeletePlugin(ctx context.Context, kind PluginKind, path string) (PluginList, error)
+	// AddSkill 把来源复制到全局或项目的技能目录，并返回刷新后的清单。
+	AddSkill(ctx context.Context, scope, sourcePath string) (PluginList, error)
+	// Rename 设置会话名称。
+	Rename(ctx context.Context, name string) error
+	// Stats 返回当前上下文用量。
+	Stats(ctx context.Context) (ContextUsage, error)
+	// Events 返回规范化事件流；关闭客户端后通道关闭。
+	Events() <-chan domain.Event
+	// Close 释放连接与事件通道。
+	Close() error
+}

@@ -1,0 +1,4 @@
+{"type":"get_auth_status","id":"3"}
+{"type":"get_trust","id":"4"}
+{"type":"set_trust","id":"5","trusted":true}
+{"type":"get_trust","id":"6"}

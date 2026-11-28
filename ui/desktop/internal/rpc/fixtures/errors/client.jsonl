@@ -1,0 +1,2 @@
+{"type":"prompt","id":"p4","message":"hello"}
+{"type":"set_model","id":"m1","provider":"anthropic","modelId":"missing-model"}

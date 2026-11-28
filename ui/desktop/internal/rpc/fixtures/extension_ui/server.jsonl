@@ -1,0 +1,10 @@
+{"type":"response","id":"p3","command":"prompt","success":true}
+{"type":"agent_start"}
+{"type":"turn_start"}
+{"type":"message_start","message":{"role":"user","content":"执行清理","timestamp":1764000003000}}
+{"type":"message_end","message":{"role":"user","content":"执行清理","timestamp":1764000003000}}
+{"type":"extension_ui_request","id":"ui1","method":"select","title":"选择执行范围","message":"该命令需要确认执行范围","options":["仅本次","本会话","始终允许"],"timeout":30000}
+{"type":"message_start","message":{"role":"assistant","content":[],"api":"anthropic-messages","provider":"anthropic","model":"claude-sonnet-4-5","usage":{"input":1200,"output":14,"cacheRead":0,"cacheWrite":0,"totalTokens":1214,"cost":{"input":0.0036,"output":0.0002,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0038}},"stopReason":"pending","timestamp":1764000000100}}
+{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"已按本会话范围执行。"}],"api":"anthropic-messages","provider":"anthropic","model":"claude-sonnet-4-5","usage":{"input":1200,"output":14,"cacheRead":0,"cacheWrite":0,"totalTokens":1214,"cost":{"input":0.0036,"output":0.0002,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0038}},"stopReason":"stop","timestamp":1764000003200,"durationMs":180}}
+{"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"已按本会话范围执行。"}],"api":"anthropic-messages","provider":"anthropic","model":"claude-sonnet-4-5","usage":{"input":1200,"output":14,"cacheRead":0,"cacheWrite":0,"totalTokens":1214,"cost":{"input":0.0036,"output":0.0002,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0038}},"stopReason":"stop","timestamp":1764000003200,"durationMs":180},"toolResults":[]}
+{"type":"agent_end","messages":[{"role":"user","content":"执行清理","timestamp":1764000003000},{"role":"assistant","content":[{"type":"text","text":"已按本会话范围执行。"}],"api":"anthropic-messages","provider":"anthropic","model":"claude-sonnet-4-5","usage":{"input":1200,"output":14,"cacheRead":0,"cacheWrite":0,"totalTokens":1214,"cost":{"input":0.0036,"output":0.0002,"cacheRead":0.0,"cacheWrite":0.0,"total":0.0038}},"stopReason":"stop","timestamp":1764000003200,"durationMs":180}]}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seed.dev/contracts/auth_trust.schema.json",
+  "title": "get_auth_status, get_trust and set_trust response data",
+  "$defs": {
+    "authStatus": {
+      "type": "object",
+      "required": ["providers"],
+      "properties": {
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "configured"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "configured": { "type": "boolean" },
+              "source": { "type": "string" },
+              "label": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "trust": {
+      "type": "object",
+      "required": ["path", "trusted"],
+      "properties": {
+        "path": { "type": "string" },
+        "trusted": { "type": ["boolean", "null"] }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "magpie-agent-seed",
+  "version": "0.1.0",
+  "private": true,
+  "description": "seed as a magpie agent: the gateway provider and catalog in ~/.seed/agent/models.json, the startup model in ~/.seed/agent/settings.json",
+  "type": "module",
+  "files": ["seed.agent.js", "README.md"],
+  "keywords": ["magpie", "magpie-agent", "seed", "llm-gateway"],
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test seed.agent.test.mjs"
+  },
+  "magpie": { "agent": "./seed.agent.js" }
+}
