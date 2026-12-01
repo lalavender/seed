@@ -24,8 +24,6 @@ func headerModel(goal string, commands *[]string) components.Model {
 			},
 		},
 		Actions: components.Actions{
-			JumpLatest:     func() {},
-			NewSession:     func() {},
 			TogglePanel:    func() {},
 			RunGoalCommand: func(text string) { *commands = append(*commands, text) },
 		},
@@ -93,6 +91,24 @@ func TestHeaderGoalChipHidden(t *testing.T) {
 	}, 800, 60)
 	if _, ok := tt.Find("目标"); ok {
 		t.Fatalf("没有目标时不应显示徽标：%v", tt.Texts())
+	}
+}
+
+func TestHeaderHasNoNewSessionOrLatest(t *testing.T) {
+	var commands []string
+	m := headerModel("", &commands)
+	m.Current.Latest = true
+	tt := myui.NewTester(func(c *myui.Context) {
+		Header(c, m)
+	}, 800, 60)
+	if _, ok := tt.Find("新建会话"); ok {
+		t.Fatalf("标题栏不应再有新建会话按钮：%v", tt.Texts())
+	}
+	if _, ok := tt.Find("回到最新"); ok {
+		t.Fatalf("回到最新已移到输入框上方：%v", tt.Texts())
+	}
+	if _, ok := tt.Find("右侧面板"); !ok {
+		t.Fatalf("标题栏应保留右侧面板按钮：%v", tt.Texts())
 	}
 }
 

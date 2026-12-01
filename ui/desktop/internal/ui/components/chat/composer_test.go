@@ -489,3 +489,45 @@ func TestComposerImageEnablesSend(t *testing.T) {
 		t.Fatalf("图片-only 发送应传空文本：%q", sent)
 	}
 }
+
+func TestComposerLatestButtonAboveInput(t *testing.T) {
+	draft := ""
+	jumped := 0
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current:     components.SessionView{Draft: &draft, Latest: true},
+		Actions:     components.Actions{JumpLatest: func() { jumped++ }},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	latest, ok := tt.Find("回到最新")
+	if !ok {
+		t.Fatalf("离开末尾时应显示回到最新：%v", tt.Texts())
+	}
+	send, ok := tt.Find("发送")
+	if !ok {
+		t.Fatalf("找不到发送按钮：%v", tt.Texts())
+	}
+	if latest.Y >= send.Y {
+		t.Fatalf("回到最新应在输入框上方：latest=%+v send=%+v", latest, send)
+	}
+	if center := latest.X + latest.W/2; center < 390 || center > 410 {
+		t.Fatalf("回到最新应水平居中：center=%v rect=%+v", center, latest)
+	}
+	if err := tt.Click("回到最新"); err != nil {
+		t.Fatalf("点击回到最新：%v", err)
+	}
+	if jumped != 1 {
+		t.Fatalf("回到最新点击次数 = %d", jumped)
+	}
+
+	m.Current.Latest = false
+	tt = myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	if _, ok := tt.Find("回到最新"); ok {
+		t.Fatalf("已在末尾时不应显示回到最新：%v", tt.Texts())
+	}
+}

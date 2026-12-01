@@ -29,6 +29,9 @@ func Composer(c *myui.Context, m components.Model) {
 		} else if m.Current.Mention != nil {
 			mentionPalette(c, m)
 		}
+		if m.Current.Latest {
+			latestButton(c, m)
+		}
 		card := components.ContentColumn(c).Background(p.Surface()).Radius(12).
 			Border(1, p.Border())
 		card.Children(func() {
@@ -221,6 +224,26 @@ func slashRow(c *myui.Context, m components.Model, command session.Command, sele
 	})
 	row.OnClick(func() {
 		m.Actions.InsertCommand(command.Name)
+	})
+}
+
+// latestButton 是滚动离开末尾时出现在输入框正上方的回到最新按钮。
+func latestButton(c *myui.Context, m components.Model) {
+	p := m.Palette
+	myui.Row(c).FillWidth().Justify(myui.Center).Children(func() {
+		btn := myui.ButtonBase(c).Size(28, 28).Radius(999).Center().
+			Label("回到最新").Tooltip("回到最新").
+			Background(p.Surface()).Border(1, p.Border())
+		if btn.Hovered() {
+			btn.Background(p.SurfaceHover())
+		}
+		btn.Children(func() {
+			myui.Icon(c, components.IconChevronDown).FontSize(12).TextColor(p.Muted())
+		})
+		btn.KeyShortcuts(myui.Cmd, myui.KeyEnd)
+		if btn.Clicked() {
+			m.Actions.JumpLatest()
+		}
 	})
 }
 
