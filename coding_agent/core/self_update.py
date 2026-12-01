@@ -107,12 +107,18 @@ def get_self_update_command(
 
     if install_method == "git":
         root = str(project_root())
+        remote = f"https://github.com/{GITHUB_REPOSITORY}.git"
         steps: list[SelfUpdateCommandStep] = [
             {
                 "command": "git",
-                "args": ["-C", root, "pull", "--ff-only"],
-                "display": f"git -C {root} pull --ff-only",
-            }
+                "args": ["-C", root, "fetch", remote],
+                "display": f"git -C {root} fetch {remote}",
+            },
+            {
+                "command": "git",
+                "args": ["-C", root, "merge", "--ff-only", "FETCH_HEAD"],
+                "display": f"git -C {root} merge --ff-only FETCH_HEAD",
+            },
         ]
         if shutil.which("uv") and (Path(root) / "uv.lock").exists():
             steps.append(

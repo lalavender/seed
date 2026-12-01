@@ -418,7 +418,7 @@ def print_self_update_unavailable(install_method: str, plan: SelfUpdatePlan) -> 
         file=sys.stderr,
     )
 
-    entrypoint = sys.argv[1] if len(sys.argv) > 1 else None
+    entrypoint = sys.argv[0] if sys.argv else None
     if entrypoint:
         print(file=sys.stderr)
         print(f"Location of seed executable: {entrypoint}", file=sys.stderr)
@@ -772,13 +772,20 @@ async def handle_package_command(
                 else:
                     print(chalk.green("Updated packages"))
             if update_target_includes_self(target):
+                install_method = detect_install_method()
+                if install_method == "desktop":
+                    print_self_update_unavailable(
+                        install_method,
+                        {"version": VERSION, "tag": f"v{VERSION}", "shouldRun": True},
+                    )
+                    _mark_failure()
+                    return True
                 self_update_plan = await get_self_update_plan(
                     options.get("force", False)
                 )
                 if not self_update_plan["shouldRun"]:
                     print(chalk.green(f"{APP_NAME} is already up to date (v{VERSION})"))
                     return True
-                install_method = detect_install_method()
                 self_update_command = get_self_update_command(
                     install_method, self_update_plan
                 )

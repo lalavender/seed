@@ -195,6 +195,9 @@ jobs:
       - name: Build installers
         working-directory: ui/desktop
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: go tool mygo build -platform "${{ matrix.targets }}" -o build
       - name: Smoke test bundled runtime
         shell: bash
@@ -210,7 +213,8 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           find ui/desktop/build -type f \
-            \( -name '*.dmg' -o -name '*setup*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) \
+            \( -name '*.dmg' -o -name '*setup*.exe' -o -name '*.deb' -o -name '*.rpm' \
+            -o -name '*.tar.gz' -o -name '*.delta' -o -name 'update-*.json' \) \
             -exec cp {} artifacts/ \;
           for dir in ui/desktop/build/linux-*; do
             if [ -d "${dir}" ] && [ -f "${dir}/PKGBUILD" ]; then
@@ -254,6 +258,8 @@ jobs:
               --title "${tag}" \
               --generate-notes
           fi
-          find release -type f -print0 | xargs -0 gh release upload "${tag}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --clobber
+          # 先上传安装包和增量，最后上传清单，避免应用看到缺少文件的清单。
+          find release -type f ! -name 'update-*.json' -print0 |
+            xargs -0 gh release upload "${tag}" --repo "${GITHUB_REPOSITORY}" --clobber
+          find release -type f -name 'update-*.json' -print0 |
+            xargs -0 gh release upload "${tag}" --repo "${GITHUB_REPOSITORY}" --clobber

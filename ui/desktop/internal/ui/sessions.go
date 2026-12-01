@@ -38,6 +38,9 @@ func (a *app) toggleSessionPin(id string) {
 
 // startPending 打开新会话草稿：不进入侧栏，发送首条消息时才落库。
 func (a *app) startPending(workspace string) {
+	if a.updating.Load() {
+		return
+	}
 	if cur := a.current(); cur != nil && cur.workspace == workspace &&
 		len(cur.state.Blocks) == 0 && !a.busy(cur) {
 		a.refresh()

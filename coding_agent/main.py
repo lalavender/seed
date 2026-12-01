@@ -633,7 +633,7 @@ def _print_seed_env_vars() -> None:
         ),
         (
             "SEED_SHARE_VIEWER_URL",
-            "Base URL for /share command (default: https://pi.dev/session/)",
+            "Base URL for /share command (default: https://github.com/lalavender/seed/)",
         ),
     ]
     import os

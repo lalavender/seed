@@ -257,7 +257,15 @@ func updateButton(c *myui.Context, m components.Model) {
 	if m.Updating {
 		label = fmt.Sprintf("更新中 %d%%", int(m.UpdateProgress*100))
 	}
-	update := components.IconButton(c, m.Palette, components.IconUpdate, label, 28)
+	update := myui.ButtonBase(c).Size(28, 28).Radius(7).Center().
+		Label(label).Tooltip(label)
+	if update.Hovered() {
+		update.Background(m.Palette.SurfaceHover())
+	}
+	update.Children(func() {
+		myui.Icon(c, components.IconUpdate).FontSize(13).
+			TextColor(m.Palette.AccentInk())
+	})
 	if !m.Updating && update.Clicked() {
 		m.Actions.InstallUpdate()
 	}

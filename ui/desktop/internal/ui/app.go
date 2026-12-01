@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -112,6 +113,11 @@ type app struct {
 	approval        string
 	config          config.Store
 	closed          atomic.Bool
+	updateRelease   *mygo.Update
+	updateVersion   string
+	updating        atomic.Bool
+	updateProgress  float64
+	updateError     string
 }
 
 // Run 创建单窗口并进入应用事件循环。
@@ -133,6 +139,7 @@ func Run(opts Options) error {
 		})
 		a.win.OnClosed(a.close)
 		a.ensure(a.current())
+		go a.checkForUpdate()
 		workspaces := append([]string(nil), a.side.Workspaces...)
 		for i, workspace := range workspaces {
 			go a.loadCatalog(workspace, i == 0)
@@ -346,7 +353,7 @@ func (a *app) newSession() {
 
 // ensure 在后台创建并附着客户端；启动即开始连接，不阻塞界面。
 func (a *app) ensure(c *chat) {
-	if c == nil || c.attached || a.win == nil || c.discarded.Load() {
+	if c == nil || c.attached || a.win == nil || c.discarded.Load() || a.updating.Load() {
 		return
 	}
 	c.attached = true
@@ -386,7 +393,7 @@ func (a *app) attach(c *chat, launch session.Launch) {
 		})
 		return
 	}
-	if a.closed.Load() || c.discarded.Load() {
+	if a.closed.Load() || c.discarded.Load() || a.updating.Load() {
 		_ = client.Close()
 		return
 	}
@@ -721,6 +728,100 @@ func (a *app) close() {
 	}
 }
 
+// checkForUpdate 在启动后查询 GitHub 最新发布；开发构建或不可写安装会跳过。
+func (a *app) checkForUpdate() {
+	if !mygo.Updater.Enabled() {
+		return
+	}
+	up, err := mygo.Updater.Check(context.Background())
+	if err != nil || up == nil {
+		return
+	}
+	a.update(func() {
+		a.updateRelease = up
+		a.updateVersion = up.Version
+		a.refresh()
+	})
+}
+
+// installUpdate 关闭 seed 子进程后安装更新并重启；失败时恢复当前会话。
+func (a *app) installUpdate() {
+	up := a.updateRelease
+	if up == nil || a.updating.Load() {
+		return
+	}
+	a.updating.Store(true)
+	a.updateProgress = 0
+	clients := a.updateClients()
+	a.refresh()
+	go func() {
+		closeClients(clients)
+		err := up.Install(context.Background(), func(downloaded, total int64) {
+			if total <= 0 {
+				return
+			}
+			progress := float64(downloaded) / float64(total)
+			a.update(func() {
+				a.updateProgress = progress
+				a.refresh()
+			})
+		})
+		if err != nil {
+			a.update(func() {
+				a.updating.Store(false)
+				a.updateProgress = 0
+				a.updateError = "更新失败：" + err.Error()
+				for _, chat := range a.chats {
+					chat.client = nil
+					chat.attached = false
+					chat.connecting = false
+					chat.waiting = false
+					chat.stopping = false
+					chat.state.Stream = domain.StreamIdle
+				}
+				if a.pending != nil {
+					a.pending.client = nil
+					a.pending.attached = false
+					a.pending.connecting = false
+					a.pending.waiting = false
+					a.pending.stopping = false
+					a.pending.state.Stream = domain.StreamIdle
+				}
+				a.refresh()
+			})
+			return
+		}
+		mygo.App.Relaunch()
+	}()
+}
+
+// updateClients 返回安装更新前需要关闭的 seed 子进程。
+func (a *app) updateClients() []session.Client {
+	clients := make([]session.Client, 0, len(a.chats)+1)
+	for _, chat := range a.chats {
+		if chat.client != nil {
+			clients = append(clients, chat.client)
+		}
+	}
+	if a.pending != nil && a.pending.client != nil {
+		clients = append(clients, a.pending.client)
+	}
+	return clients
+}
+
+// closeClients 并发关闭会话进程，避免串行等待每个进程的退出超时。
+func closeClients(clients []session.Client) {
+	var wg sync.WaitGroup
+	for _, client := range clients {
+		wg.Add(1)
+		go func(client session.Client) {
+			defer wg.Done()
+			_ = client.Close()
+		}(client)
+	}
+	wg.Wait()
+}
+
 // busy 报告会话是否正在生成或等待生成开始。
 func (a *app) busy(c *chat) bool {
 	return c.waiting || c.state.Stream == domain.StreamStreaming
@@ -728,6 +829,9 @@ func (a *app) busy(c *chat) bool {
 
 // send 发送用户输入；桌面端内置斜杠命令先本地执行，其余交给 seed。
 func (a *app) send(c *chat, text string) {
+	if a.updating.Load() {
+		return
+	}
 	text = strings.TrimSpace(text)
 	if text == "" && len(c.images) == 0 {
 		return

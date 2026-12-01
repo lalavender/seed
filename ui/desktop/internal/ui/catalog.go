@@ -51,7 +51,7 @@ func (a *app) applySessions(workspace string, entries []session.Entry, selectLat
 
 // refreshWorkspace 附着后重新拉取工作区会话并合并进侧栏。
 func (a *app) refreshWorkspace(workspace string) {
-	if a.catalog == nil {
+	if a.catalog == nil || a.updating.Load() {
 		return
 	}
 	entries, err := a.catalog(context.Background(), workspace)

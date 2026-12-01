@@ -139,6 +139,7 @@ func TestSeedEnv(t *testing.T) {
 		"PYTHONNOUSERSITE=1",
 		"PYTHONDONTWRITEBYTECODE=1",
 		"PYTHONUTF8=1",
+		"SEED_DESKTOP=1",
 		"SEED_SKIP_VERSION_CHECK=1",
 	} {
 		if !slices.Contains(got, want) {
