@@ -47,6 +47,7 @@ type SessionView struct {
 	Commands      []session.Command
 	Slash         *SlashView
 	Mention       *MentionView
+	Images        []PendingImage
 	Expanded      map[string]bool
 	List          *myui.ListState
 	Turns         []Turn
@@ -71,6 +72,12 @@ type MentionView struct {
 type SlashView struct {
 	Selected *int
 	List     *myui.ListState
+}
+
+// PendingImage 是输入框里待发送的图片；Source 用于缩略图。
+type PendingImage struct {
+	Name   string
+	Source myui.ImageSource
 }
 
 // MentionRow 是 @ 候选弹层的一行；Name 是末段名称，Detail 是父目录。
@@ -148,6 +155,9 @@ type Actions struct {
 	DismissMention   func(text string)
 	SetApproval      func(mode string)
 	AttachFiles      func()
+	AttachImages     func()
+	PasteImage       func() bool
+	RemoveImage      func(index int)
 	Copy             func(text string)
 	CopyReply        func(id string)
 	ForkReply        func(id string)

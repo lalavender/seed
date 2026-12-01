@@ -110,7 +110,10 @@ func TestComposerCompact(t *testing.T) {
 		t.Fatalf("紧凑模式应隐藏思考滑杆：%v", tt.Texts())
 	}
 	if _, ok := tt.Find("语音输入"); ok {
-		t.Fatalf("紧凑模式应隐藏麦克风：%v", tt.Texts())
+		t.Fatalf("输入框不应再有语音输入按钮：%v", tt.Texts())
+	}
+	if _, ok := tt.Find("添加图片"); !ok {
+		t.Fatalf("紧凑模式也应显示图片按钮：%v", tt.Texts())
 	}
 	if tt.HasText("本地") {
 		t.Fatalf("紧凑模式应精简状态行：%v", tt.Texts())
@@ -126,8 +129,11 @@ func TestComposerCompact(t *testing.T) {
 	if !tt.HasText("OFF") {
 		t.Fatalf("常规模式应显示思考档位：%v", tt.Texts())
 	}
-	if _, ok := tt.Find("语音输入"); !ok {
-		t.Fatalf("常规模式应显示麦克风：%v", tt.Texts())
+	if _, ok := tt.Find("语音输入"); ok {
+		t.Fatalf("输入框不应再有语音输入按钮：%v", tt.Texts())
+	}
+	if _, ok := tt.Find("添加图片"); !ok {
+		t.Fatalf("常规模式应显示图片按钮：%v", tt.Texts())
 	}
 }
 
@@ -428,5 +434,58 @@ func TestComposerHistoryKeys(t *testing.T) {
 	}
 	if len(calls) != 2 || calls[0] != -1 || calls[1] != 1 {
 		t.Fatalf("历史方向不符：%v", calls)
+	}
+}
+
+func TestComposerImageStripAndRemove(t *testing.T) {
+	draft := ""
+	removed := -1
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current: components.SessionView{
+			Draft:  &draft,
+			Images: []components.PendingImage{{Name: "a.png"}},
+		},
+		Actions: components.Actions{
+			RemoveImage: func(index int) { removed = index },
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	if !tt.HasText("a.png") {
+		t.Fatalf("待发送图片未显示：%v", tt.Texts())
+	}
+	if err := tt.Click("移除图片"); err != nil {
+		t.Fatalf("点击移除图片：%v", err)
+	}
+	if removed != 0 {
+		t.Fatalf("移除下标不符：%d", removed)
+	}
+}
+
+func TestComposerImageEnablesSend(t *testing.T) {
+	draft := ""
+	sent := ""
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current: components.SessionView{
+			Draft:  &draft,
+			Images: []components.PendingImage{{Name: "a.png"}},
+		},
+		Actions: components.Actions{
+			Send: func(text string) { sent = text },
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	if err := tt.Click("发送"); err != nil {
+		t.Fatalf("有图片时发送按钮应可用：%v", err)
+	}
+	if sent != "" {
+		t.Fatalf("图片-only 发送应传空文本：%q", sent)
 	}
 }

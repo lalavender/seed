@@ -75,6 +75,8 @@ type chat struct {
 	waiting           bool
 	discarded         atomic.Bool
 	forking           bool
+	images            []chatImage
+	pendingImages     []chatImage
 	list              myui.ListState
 	rail              components.RailState
 	draft             string
@@ -486,8 +488,10 @@ func (a *app) attach(c *chat, launch session.Launch) {
 		}
 		prompt := c.pendingPrompt
 		c.pendingPrompt = ""
-		if modelOp != nil || thinkingOp != "" || prompt != "" {
-			a.applyDraftSelection(c, client, modelOp, thinkingOp, prompt)
+		images := c.pendingImages
+		c.pendingImages = nil
+		if modelOp != nil || thinkingOp != "" || prompt != "" || len(images) > 0 {
+			a.applyDraftSelection(c, client, modelOp, thinkingOp, prompt, images)
 		}
 	})
 	if c.discarded.Load() {
@@ -500,8 +504,8 @@ func (a *app) attach(c *chat, launch session.Launch) {
 }
 
 // applyDraftSelection 按序应用草稿预选的模型与思考强度，再发送排队消息。
-func (a *app) applyDraftSelection(c *chat, client session.Client, model *session.Model, thinking, prompt string) {
-	c.waiting = prompt != ""
+func (a *app) applyDraftSelection(c *chat, client session.Client, model *session.Model, thinking, prompt string, images []chatImage) {
+	c.waiting = prompt != "" || len(images) > 0
 	go func() {
 		if model != nil {
 			if err := client.SetModel(context.Background(), model.Provider, model.ID); err != nil {
@@ -521,10 +525,13 @@ func (a *app) applyDraftSelection(c *chat, client session.Client, model *session
 				})
 			}
 		}
-		if prompt == "" {
+		if prompt == "" && len(images) == 0 {
 			return
 		}
-		if err := client.Prompt(context.Background(), session.Prompt{Text: prompt}); err != nil {
+		if err := client.Prompt(context.Background(), session.Prompt{
+			Text:   prompt,
+			Images: toSessionImages(images),
+		}); err != nil {
 			a.update(func() {
 				c.waiting = false
 				a.fail(c, err)
@@ -722,21 +729,26 @@ func (a *app) busy(c *chat) bool {
 // send 发送用户输入；桌面端内置斜杠命令先本地执行，其余交给 seed。
 func (a *app) send(c *chat, text string) {
 	text = strings.TrimSpace(text)
-	if text == "" {
+	if text == "" && len(c.images) == 0 {
 		return
 	}
-	if a.runBuiltinCommand(c, text) {
+	if text != "" && a.runBuiltinCommand(c, text) {
 		c.draft = ""
 		if !a.closed.Load() {
 			a.refresh()
 		}
 		return
 	}
-	command := extensionCommand(c, text)
+	command := false
+	if text != "" {
+		command = extensionCommand(c, text)
+	}
 	if a.busy(c) && !command {
 		return
 	}
-	a.recordHistory(c, text)
+	if text != "" {
+		a.recordHistory(c, text)
+	}
 	a.adoptPending(c)
 	if command {
 		if c.client != nil {
@@ -753,21 +765,29 @@ func (a *app) send(c *chat, text string) {
 		if c.client == nil {
 			if c.connecting {
 				c.draft = ""
-				if c.pendingPrompt != "" {
-					c.pendingPrompt += "\n" + text
-				} else {
-					c.pendingPrompt = text
+				if text != "" {
+					if c.pendingPrompt != "" {
+						c.pendingPrompt += "\n" + text
+					} else {
+						c.pendingPrompt = text
+					}
+				}
+				if len(c.images) > 0 {
+					c.pendingImages = append(c.pendingImages, c.images...)
+					c.images = nil
 				}
 			}
 			return
 		}
 	}
+	images := c.images
+	c.images = nil
 	c.draft = ""
-	a.dispatchPrompt(c, text)
+	a.dispatchPrompt(c, text, images)
 }
 
 // dispatchPrompt 异步发送提示词；等待在途的模型切换，失败回到界面线程。
-func (a *app) dispatchPrompt(c *chat, text string) {
+func (a *app) dispatchPrompt(c *chat, text string, images []chatImage) {
 	client := c.client
 	if client == nil {
 		return
@@ -780,7 +800,10 @@ func (a *app) dispatchPrompt(c *chat, text string) {
 		if done != nil {
 			<-done
 		}
-		err := client.Prompt(context.Background(), session.Prompt{Text: text})
+		err := client.Prompt(context.Background(), session.Prompt{
+			Text:   text,
+			Images: toSessionImages(images),
+		})
 		close(promptDone)
 		a.update(func() {
 			if c.promptDone == promptDone {

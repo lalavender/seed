@@ -30,7 +30,7 @@ func TestIconsParse(t *testing.T) {
 		"monitor":       IconMonitor,
 		"theme auto":    IconThemeAuto,
 		"paperclip":     IconPaperclip,
-		"mic":           IconMic,
+		"image":         IconImage,
 		"approval":      IconApproval,
 		"model":         IconModel,
 		"sidebar close": IconSidebarCollapse,

@@ -32,10 +32,19 @@ func Composer(c *myui.Context, m components.Model) {
 		card := components.ContentColumn(c).Background(p.Surface()).Radius(12).
 			Border(1, p.Border())
 		card.Children(func() {
+			if len(m.Current.Images) > 0 {
+				imageStrip(c, m)
+			}
 			in := myui.TextAreaBase(c, m.Current.Draft).Placeholder("给 seed 发消息…").
 				Lines(2, 8).Padding(12, 12, 0, 12).AutoFocus().
 				PlaceholderColor(p.Muted()).CaretColor(p.AccentInk()).
 				SelectionColor(p.Selection())
+			in.OnPaste(func(text string) bool {
+				if strings.TrimSpace(text) != "" || m.Actions.PasteImage == nil {
+					return false
+				}
+				return m.Actions.PasteImage()
+			})
 			start, end := in.TextSelection()
 			atStart := start == 0 && end == 0
 			in.OnTextKey(func(k myui.TextKey) bool {
@@ -121,15 +130,13 @@ func Composer(c *myui.Context, m components.Model) {
 			myui.Row(c).Padding(6, 8, 8, 8).Gap(6).AlignItems(myui.Center).Children(func() {
 				plusButton(c, m)
 				attachButton(c, m)
+				imageButton(c, m)
 				approvalButton(c, m)
 				myui.Spacer(c)
 				if !m.Current.Compact {
 					thinkingControl(c, m)
 				}
 				modelButton(c, m)
-				if !m.Current.Compact {
-					micButton(c, m)
-				}
 				sendButton(c, m)
 			})
 		})
@@ -308,12 +315,44 @@ func plusButton(c *myui.Context, m components.Model) {
 		if menu.Item("添加文件…").Chosen() {
 			m.Actions.AttachFiles()
 		}
+		if menu.Item("添加图片…").Chosen() {
+			m.Actions.AttachImages()
+		}
 	})
 }
 
 func attachButton(c *myui.Context, m components.Model) {
 	btn := components.IconButton(c, m.Palette, components.IconPaperclip, "添加文件", 28)
 	btn.OnClick(m.Actions.AttachFiles)
+}
+
+func imageButton(c *myui.Context, m components.Model) {
+	btn := components.IconButton(c, m.Palette, components.IconImage, "添加图片", 28)
+	btn.OnClick(m.Actions.AttachImages)
+}
+
+// imageStrip 显示待发送图片的缩略图与移除按钮。
+func imageStrip(c *myui.Context, m components.Model) {
+	p := m.Palette
+	myui.Row(c).FillWidth().Gap(6).Padding(10, 12, 0, 12).Clip().Children(func() {
+		for i, image := range m.Current.Images {
+			chip := myui.Row(c).Gap(6).AlignItems(myui.Center).Padding(3, 5).Radius(8).
+				Background(p.SurfaceHover()).Border(1, p.Border())
+			chip.Children(func() {
+				if image.Source != nil {
+					myui.Image(c, image.Source).Width(30).Height(30).Radius(4).Clip()
+				}
+				if !m.Current.Compact {
+					myui.Text(c, image.Name).FontSize(10.5).TextColor(p.Muted()).
+						MaxWidth(100).SingleLine()
+				}
+				close := components.IconButton(c, p, components.IconClose, "移除图片", 16)
+				if close.Clicked() {
+					m.Actions.RemoveImage(i)
+				}
+			})
+		}
+	})
 }
 
 func approvalButton(c *myui.Context, m components.Model) {
@@ -412,14 +451,6 @@ func thinkingControl(c *myui.Context, m components.Model) {
 	})
 }
 
-func micButton(c *myui.Context, m components.Model) {
-	btn := myui.ButtonBase(c).Size(28, 28).Radius(7).Center().
-		Label("语音输入").Tooltip("语音输入未接入").Disabled(true)
-	btn.Children(func() {
-		myui.Icon(c, components.IconMic).FontSize(14).TextColor(m.Palette.Muted())
-	})
-}
-
 // metaRow 与输入卡片同宽对齐，显示工作区、分支与上下文状态。
 func metaRow(c *myui.Context, m components.Model) {
 	p := m.Palette
@@ -513,7 +544,7 @@ func sendButton(c *myui.Context, m components.Model) {
 		}
 		return
 	}
-	empty := strings.TrimSpace(*m.Current.Draft) == ""
+	empty := strings.TrimSpace(*m.Current.Draft) == "" && len(m.Current.Images) == 0
 	if empty {
 		btn := myui.ButtonBase(c).Size(32, 32).Radius(999).Center().
 			Label("发送").Tooltip("发送").Disabled(true).

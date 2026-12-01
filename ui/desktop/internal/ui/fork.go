@@ -149,6 +149,8 @@ func (a *app) applyFork(c *chat, client session.Client, snap session.Snapshot) {
 	c.pendingModel = nil
 	c.pendingThinking = ""
 	c.pendingRename = nil
+	c.images = nil
+	c.pendingImages = nil
 	c.draft = ""
 	c.usage = session.ContextUsage{}
 	c.expanded = make(map[string]bool)

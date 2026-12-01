@@ -154,6 +154,7 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			Commands:      s.commands,
 			Slash:         a.slashView(s),
 			Mention:       a.mentionView(s),
+			Images:        pendingImages(s.images),
 			Expanded:      s.expanded,
 			List:          &s.list,
 			Turns:         sessionui.Turns(s.state.Blocks),
@@ -301,6 +302,15 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 					s.draft += path
 				}
 				a.refresh()
+			},
+			AttachImages: func() {
+				a.attachImages(s)
+			},
+			PasteImage: func() bool {
+				return a.pasteImage(s)
+			},
+			RemoveImage: func(index int) {
+				a.removeImage(s, index)
 			},
 			SetTheme:         a.setTheme,
 			ToggleSidebar:    a.toggleSidebar,

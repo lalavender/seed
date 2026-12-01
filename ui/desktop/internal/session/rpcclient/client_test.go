@@ -46,6 +46,11 @@ func TestHelperProcess(t *testing.T) {
 			ID      string `json:"id"`
 			Type    string `json:"type"`
 			Message string `json:"message"`
+			Images  []struct {
+				Type     string `json:"type"`
+				Data     string `json:"data"`
+				MimeType string `json:"mimeType"`
+			} `json:"images"`
 		}
 		if err := json.Unmarshal(in.Bytes(), &command); err != nil {
 			continue
@@ -86,6 +91,16 @@ func TestHelperProcess(t *testing.T) {
 					}},
 				}}})
 		case "prompt":
+			if command.Message == "图片" {
+				if len(command.Images) != 1 || command.Images[0].Type != "image" ||
+					command.Images[0].MimeType != "image/png" || command.Images[0].Data == "" {
+					write(response{ID: command.ID, Type: "response", Command: "prompt",
+						Success: false, Error: "图片内容缺失"})
+					continue
+				}
+				write(response{ID: command.ID, Type: "response", Command: "prompt", Success: true})
+				continue
+			}
 			if command.Message == "flood" {
 				for i := 0; i < 5000; i++ {
 					write(map[string]any{
@@ -234,6 +249,17 @@ func TestStats(t *testing.T) {
 	}
 	if usage.Percent == nil || math.Abs(*usage.Percent-74.2) > 1e-9 {
 		t.Fatalf("上下文百分比不符：%+v", usage)
+	}
+}
+
+func TestPromptWithImages(t *testing.T) {
+	client := startClient(t)
+	err := client.Prompt(context.Background(), session.Prompt{
+		Text:   "图片",
+		Images: []session.Image{{Data: []byte("png"), MimeType: "image/png"}},
+	})
+	if err != nil {
+		t.Fatalf("Prompt 图片：%v", err)
 	}
 }
 

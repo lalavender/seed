@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -284,7 +285,19 @@ func (c *Client) availableModels(ctx context.Context) []session.Model {
 
 // Prompt 发送一条用户消息；流式回复经 Events 下发。
 func (c *Client) Prompt(ctx context.Context, p session.Prompt) error {
-	_, err := c.request(ctx, map[string]any{"type": "prompt", "message": p.Text})
+	command := map[string]any{"type": "prompt", "message": p.Text}
+	if len(p.Images) > 0 {
+		images := make([]map[string]string, len(p.Images))
+		for i, image := range p.Images {
+			images[i] = map[string]string{
+				"type":     "image",
+				"data":     base64.StdEncoding.EncodeToString(image.Data),
+				"mimeType": image.MimeType,
+			}
+		}
+		command["images"] = images
+	}
+	_, err := c.request(ctx, command)
 	return err
 }
 

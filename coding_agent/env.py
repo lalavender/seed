@@ -16,7 +16,7 @@ SEED_CLEAR_ON_SHRINK = "SEED_CLEAR_ON_SHRINK"
 SEED_HARDWARE_CURSOR = "SEED_HARDWARE_CURSOR"
 SEED_PACKAGE_DIR = "SEED_PACKAGE_DIR"
 
-DEFAULT_SHARE_VIEWER_URL = "https://pi.dev/session/"
+DEFAULT_SHARE_VIEWER_URL = "https://github.com/lalavender/seed/"
 
 
 def is_truthy_env_flag(value: str | None) -> bool:

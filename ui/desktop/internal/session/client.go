@@ -9,9 +9,16 @@ import (
 	"seed-desktop/internal/domain"
 )
 
+// Image 是一张待发送的图片；Data 是原始图片字节。
+type Image struct {
+	Data     []byte
+	MimeType string
+}
+
 // Prompt 是一条待发送的用户消息。
 type Prompt struct {
-	Text string
+	Text   string
+	Images []Image
 }
 
 // Meta 是快照里的会话元信息。
