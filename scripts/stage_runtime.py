@@ -16,12 +16,20 @@ import os
 import platform
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import urllib.request
 from dataclasses import dataclass
+from io import TextIOWrapper
 from pathlib import Path
+from typing import cast
 from urllib.parse import quote
+
+# Windows 控制台默认使用 cp1252，中文进度和错误输出会触发 UnicodeEncodeError。
+# CLI 场景下这两个流实际是 TextIOWrapper，但类型声明 TextIO 没有 reconfigure。
+for stream in (sys.stdout, sys.stderr):
+    cast(TextIOWrapper, stream).reconfigure(encoding="utf-8")
 
 RELEASE = "20261124"
 PYTHON_VERSION = "3.14.10"
