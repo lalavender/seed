@@ -62,15 +62,6 @@ class PiMessagesRewriteImpact(TypedDict):
     systemPromptChanged: bool
 
 
-class PiMessagesUsage(TypedDict):
-    input: int
-    output: int
-    cacheRead: int
-    cacheWrite: int
-    totalTokens: int
-    cost: Any
-
-
 #: Serialized assistant-message event sent by a pi-messages backend.
 #:
 #: The wire payload is JSON discriminated by ``type``: ``start``, ``text_start``,

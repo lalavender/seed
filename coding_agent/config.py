@@ -1,5 +1,6 @@
 """应用配置与随包资源路径。"""
 
+import importlib.metadata
 import os
 import tomllib
 from importlib.resources import files
@@ -93,6 +94,18 @@ def get_bundled_interactive_asset_path(name: str) -> str:
 # 应用配置
 # =============================================================================
 
+
+def _package_version(project: dict[str, object]) -> str:
+    """优先读取 pyproject.toml，安装包里退回包元数据。"""
+    version = project.get("version")
+    if isinstance(version, str):
+        return version
+    try:
+        return importlib.metadata.version("seed")
+    except importlib.metadata.PackageNotFoundError:
+        return "0.1.0"
+
+
 _pkg = _read_package_toml()
 _seed_config = _pkg.get("seedConfig")
 seed_config: dict[str, object] = _seed_config if isinstance(_seed_config, dict) else {}
@@ -101,7 +114,7 @@ PACKAGE_NAME: str = str(_pkg.get("name") or "seed")
 APP_NAME: str = str(seed_config.get("name") or "seed")
 APP_TITLE: str = APP_NAME
 CONFIG_DIR_NAME: str = str(seed_config.get("configDir") or ".seed")
-VERSION: str = str(_pkg.get("version") or "0.1.0")
+VERSION: str = _package_version(_pkg)
 
 DEFAULT_THINKING_LEVEL: Literal["medium"] = "medium"
 

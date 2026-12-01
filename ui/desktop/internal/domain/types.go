@@ -108,6 +108,10 @@ type SessionState struct {
 	Compacting    bool
 	Retry         *RetryState
 	PendingUI     *UIRequest
+	// ExtensionStatus 是扩展通过 setStatus 上报的状态文本，按状态键索引。
+	ExtensionStatus map[string]string
+	// Notifications 是尚未呈现的扩展 notify 通知；界面取出后清空。
+	Notifications []ExtensionNotice
 	// nextID 为块 ID 计数器；随状态传递，保证流式过程中 ID 不再分配给已删除的块。
 	nextID int
 }
@@ -228,10 +232,10 @@ type ToolExecutionEnded struct {
 
 func (ToolExecutionEnded) event() {}
 
-// QueueUpdated 表示排队消息数量变化。
+// QueueUpdated 表示排队消息数量变化；内容为排队消息文本。
 type QueueUpdated struct {
-	Steering []Message
-	FollowUp []Message
+	Steering []string
+	FollowUp []string
 }
 
 func (QueueUpdated) event() {}
@@ -286,13 +290,23 @@ type ThinkingLevelChanged struct {
 
 func (ThinkingLevelChanged) event() {}
 
-// ExtensionUIRequested 表示扩展发起的 UI 请求。
+// ExtensionUIRequested 表示扩展发起的 UI 请求；setStatus 携带状态键与文本
+// （文本为 nil 表示清除该键）。
 type ExtensionUIRequested struct {
-	ID      string
-	Method  string
-	Title   string
-	Message string
-	Options []string
+	ID         string
+	Method     string
+	Title      string
+	Message    string
+	Options    []string
+	StatusKey  string
+	StatusText *string
+	NotifyType string
+}
+
+// ExtensionNotice 是扩展 notify 产生的一条桌面端通知。
+type ExtensionNotice struct {
+	Text string
+	Type string
 }
 
 func (ExtensionUIRequested) event() {}

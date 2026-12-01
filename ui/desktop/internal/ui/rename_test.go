@@ -12,18 +12,29 @@ import (
 
 // renameStub 记录 Rename/SetThinking 调用，其余方法最小实现。
 type renameStub struct {
-	renamed  chan string
-	thinking chan string
-	modelSet chan string
-	aborted  chan struct{}
-	closed   chan struct{}
-	err      error
+	renamed      chan string
+	thinking     chan string
+	modelSet     chan string
+	compacted    chan string
+	forked       chan string
+	cloned       chan struct{}
+	prompts      chan string
+	forkMessages []session.ForkMessage
+	snapshot     session.Snapshot
+	aborted      chan struct{}
+	closed       chan struct{}
+	err          error
 }
 
 func (r *renameStub) Attach(context.Context) (session.Snapshot, error) {
-	return session.Snapshot{}, nil
+	return r.snapshot, r.err
 }
-func (r *renameStub) Prompt(context.Context, session.Prompt) error { return nil }
+func (r *renameStub) Prompt(_ context.Context, p session.Prompt) error {
+	if r.prompts != nil {
+		r.prompts <- p.Text
+	}
+	return r.err
+}
 func (r *renameStub) SetModel(_ context.Context, provider, id string) error {
 	if r.modelSet != nil {
 		r.modelSet <- provider + "/" + id
@@ -54,6 +65,27 @@ func (r *renameStub) SetThinking(_ context.Context, level string) error {
 func (r *renameStub) Commands(context.Context) ([]session.Command, error) { return nil, nil }
 func (r *renameStub) Stats(context.Context) (session.ContextUsage, error) {
 	return session.ContextUsage{}, nil
+}
+func (r *renameStub) Compact(_ context.Context, instructions string) error {
+	if r.compacted != nil {
+		r.compacted <- instructions
+	}
+	return r.err
+}
+func (r *renameStub) ForkMessages(context.Context) ([]session.ForkMessage, error) {
+	return r.forkMessages, r.err
+}
+func (r *renameStub) Fork(_ context.Context, entryID string) error {
+	if r.forked != nil {
+		r.forked <- entryID
+	}
+	return r.err
+}
+func (r *renameStub) Clone(context.Context) error {
+	if r.cloned != nil {
+		r.cloned <- struct{}{}
+	}
+	return r.err
 }
 func (r *renameStub) Plugins(context.Context) (session.PluginList, error) {
 	return session.PluginList{}, r.err

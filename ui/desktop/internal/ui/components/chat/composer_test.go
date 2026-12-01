@@ -1,7 +1,9 @@
 package chat
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
 	"seed-desktop/internal/ui/components"
 
@@ -129,6 +131,142 @@ func TestComposerCompact(t *testing.T) {
 	}
 }
 
+func TestComposerEnterSendsWithoutMention(t *testing.T) {
+	draft := "hello"
+	sent := ""
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current:     components.SessionView{Draft: &draft},
+		Actions:     components.Actions{Send: func(text string) { sent = text }},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 400)
+	tt.Key(0, myui.KeyEnter)
+	if sent != "hello" || draft != "" {
+		t.Fatalf("无候选时应发送并清空：sent=%q draft=%q", sent, draft)
+	}
+}
+
+func TestComposerMentionKeys(t *testing.T) {
+	draft := "@co"
+	moves := []int{}
+	dismissed := ""
+	picked := ""
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current: components.SessionView{
+			Draft: &draft,
+			Mention: &components.MentionView{
+				Rows: []components.MentionRow{
+					{Name: "composer.go", Path: "ui/composer.go", Detail: "ui"},
+					{Name: "components/", Path: "ui/components", Detail: "ui", Dir: true},
+				},
+				List: &myui.ListState{},
+			},
+		},
+		Actions: components.Actions{
+			MoveMention:    func(text string, delta int) { moves = append(moves, delta) },
+			DismissMention: func(text string) { dismissed = text },
+			PickMention: func(text string, index int) string {
+				picked = text
+				if index != -1 {
+					t.Fatalf("键盘插入应使用当前选中项：%d", index)
+				}
+				return "@ui/composer.go "
+			},
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	tt.Key(0, myui.KeyDown)
+	tt.Key(0, myui.KeyUp)
+	if len(moves) != 2 || moves[0] != 1 || moves[1] != -1 {
+		t.Fatalf("方向键应移动候选：%v", moves)
+	}
+	tt.Key(0, myui.KeyEscape)
+	if dismissed != "@co" {
+		t.Fatalf("Esc 应关闭当前查询：%q", dismissed)
+	}
+	tt.Key(0, myui.KeyTab)
+	if picked != "@co" || draft != "@ui/composer.go " {
+		t.Fatalf("Tab 应插入候选：picked=%q draft=%q", picked, draft)
+	}
+}
+
+func TestMentionListScrolls(t *testing.T) {
+	draft := "@"
+	rows := make([]components.MentionRow, 20)
+	for i := range rows {
+		name := fmt.Sprintf("file-%02d.go", i)
+		rows[i] = components.MentionRow{Name: name, Path: "src/" + name, Detail: "src"}
+	}
+	selected := 0
+	list := &myui.ListState{}
+	move := func(_ string, delta int) {
+		selected = min(max(selected+delta, 0), len(rows)-1)
+		list.ScrollIntoView(selected)
+	}
+	model := func() components.Model {
+		return components.Model{
+			Palette:     components.NewPalette(myui.LightTheme()),
+			ModelLabels: []string{"模型"},
+			Current: components.SessionView{
+				Draft:   &draft,
+				Mention: &components.MentionView{Rows: rows, Selected: selected, List: list},
+			},
+			Actions: components.Actions{MoveMention: move},
+		}
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, model())
+	}, 800, 600)
+	for range 18 {
+		tt.Key(0, myui.KeyDown)
+	}
+	if !tt.HasText("file-18.go") || tt.HasText("file-00.go") {
+		t.Fatalf("方向键选择应滚到可见行：%v", tt.Texts())
+	}
+	rect, ok := tt.Find("file-18.go")
+	if !ok {
+		t.Fatal("找不到选中的候选行")
+	}
+	tt.Move(rect.X+10, rect.Y+10)
+	for range 10 {
+		tt.Wheel(rect.X+10, rect.Y+10, 0, 100)
+		tt.Advance(time.Second)
+	}
+	if !tt.HasText("file-19.go") {
+		t.Fatalf("鼠标滚轮应继续滚动候选：%v", tt.Texts())
+	}
+}
+
+func TestMentionPaletteRendersRows(t *testing.T) {
+	draft := "@co"
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current: components.SessionView{
+			Draft: &draft,
+			Mention: &components.MentionView{
+				Rows: []components.MentionRow{
+					{Name: "composer.go", Path: "ui/composer.go", Detail: "ui"},
+				},
+				List: &myui.ListState{},
+			},
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	if !tt.HasText("composer.go") || !tt.HasText("ui") {
+		t.Fatalf("候选弹层应显示名称与目录：%v", tt.Texts())
+	}
+}
+
 func TestComposerTurnShortcuts(t *testing.T) {
 	draft := ""
 	var previous, next, top, latest int
@@ -152,5 +290,143 @@ func TestComposerTurnShortcuts(t *testing.T) {
 	tt.Key(myui.Cmd, myui.KeyEnd)
 	if previous != 1 || next != 1 || top != 1 || latest != 1 {
 		t.Fatalf("快捷键计数不符：上=%d 下=%d 顶=%d 底=%d", previous, next, top, latest)
+	}
+}
+
+func slashModel(draft *string, commands []session.Command, selected *int, list *myui.ListState, actions components.Actions) components.Model {
+	return components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current: components.SessionView{
+			Draft:    draft,
+			Commands: commands,
+			Slash:    &components.SlashView{Selected: selected, List: list},
+		},
+		Actions: actions,
+	}
+}
+
+func TestComposerSlashKeys(t *testing.T) {
+	draft := "/"
+	commands := []session.Command{{Name: "compact"}, {Name: "session"}, {Name: "review"}}
+	selected := 0
+	list := &myui.ListState{}
+	moved := []int{}
+	picked := 0
+	m := slashModel(&draft, commands, &selected, list, components.Actions{
+		EnsureCommands: func() {},
+		MoveSlash: func(_ string, delta int) {
+			moved = append(moved, delta)
+			selected = min(max(selected+delta, 0), len(commands)-1)
+			list.ScrollIntoView(selected)
+		},
+		PickSlash: func(string) string {
+			picked++
+			draft = "/" + commands[selected].Name + " "
+			return draft
+		},
+	})
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	tt.Key(0, myui.KeyDown)
+	tt.Key(0, myui.KeyUp)
+	if len(moved) != 2 || moved[0] != 1 || moved[1] != -1 {
+		t.Fatalf("方向键应移动斜杠候选：%v", moved)
+	}
+	tt.Key(0, myui.KeyTab)
+	if picked != 1 || draft != "/compact " {
+		t.Fatalf("Tab 应补全选中命令：picked=%d draft=%q", picked, draft)
+	}
+}
+
+func TestComposerSlashEnterExecutes(t *testing.T) {
+	draft := "/"
+	commands := []session.Command{{Name: "compact"}, {Name: "session"}}
+	selected := 1
+	sent := ""
+	m := slashModel(&draft, commands, &selected, &myui.ListState{}, components.Actions{
+		EnsureCommands: func() {},
+		PickSlash: func(string) string {
+			return "/" + commands[selected].Name + " "
+		},
+		Send: func(text string) { sent = text },
+	})
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	tt.Key(0, myui.KeyEnter)
+	if sent != "/session " || draft != "" {
+		t.Fatalf("Enter 应执行选中命令：sent=%q draft=%q", sent, draft)
+	}
+}
+
+func TestComposerSlashEscapeDismisses(t *testing.T) {
+	draft := "/"
+	commands := []session.Command{{Name: "compact"}}
+	selected := 0
+	dismissed := ""
+	m := slashModel(&draft, commands, &selected, &myui.ListState{}, components.Actions{
+		EnsureCommands: func() {},
+		DismissSlash:   func(text string) { dismissed = text },
+	})
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	tt.Key(0, myui.KeyEscape)
+	if dismissed != "/" {
+		t.Fatalf("Esc 应关闭斜杠候选：%q", dismissed)
+	}
+}
+
+func TestSlashPaletteRendersSelectedRow(t *testing.T) {
+	draft := "/"
+	commands := []session.Command{
+		{Name: "compact", Description: "压缩上下文", Source: "builtin"},
+		{Name: "session", Description: "会话信息", Source: "builtin"},
+	}
+	selected := 1
+	m := slashModel(&draft, commands, &selected, &myui.ListState{}, components.Actions{})
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	if !tt.HasText("compact") || !tt.HasText("压缩上下文") || !tt.HasText("/session") {
+		t.Fatalf("斜杠候选未渲染：%v", tt.Texts())
+	}
+	if !tt.HasText("2 项") {
+		t.Fatalf("斜杠提示未渲染：%v", tt.Texts())
+	}
+}
+
+func TestComposerHistoryKeys(t *testing.T) {
+	draft := ""
+	calls := []int{}
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current:     components.SessionView{Draft: &draft},
+		Actions: components.Actions{
+			History: func(_ string, delta int, _ bool) (string, bool) {
+				calls = append(calls, delta)
+				if delta < 0 {
+					return "旧问题", true
+				}
+				return "", true
+			},
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 400)
+	tt.Key(0, myui.KeyUp)
+	if draft != "旧问题" {
+		t.Fatalf("上翻应填入历史：%q", draft)
+	}
+	tt.Key(0, myui.KeyDown)
+	if draft != "" {
+		t.Fatalf("下翻应恢复草稿：%q", draft)
+	}
+	if len(calls) != 2 || calls[0] != -1 || calls[1] != 1 {
+		t.Fatalf("历史方向不符：%v", calls)
 	}
 }

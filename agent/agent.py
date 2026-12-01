@@ -291,20 +291,6 @@ class Agent:
             return
         await asyncio.shield(self._active_run.promise)
 
-    def reset(self) -> None:
-        """清空会话记录、运行时状态与排队消息。"""
-        self._state.messages = []
-        self._state.is_streaming = False
-        self._state.streaming_message = None
-        self._state.pending_tool_calls = set()
-        self._state.error_message = None
-        self.clear_follow_up_queue()
-        self.clear_steering_queue()
-
-    # ------------------------------------------------------------------
-    # Prompt 与 continue
-    # ------------------------------------------------------------------
-
     async def prompt(
         self,
         input: str | AgentMessage | list[AgentMessage],
@@ -346,9 +332,6 @@ class Agent:
             raise RuntimeError("无法从 assistant 角色的消息继续")
 
         await self.run_continuation()
-
-    # 更 Python 的别名；``continue`` 是关键字。
-    continue_from_transcript = continue_
 
     def normalize_prompt_input(
         self,
@@ -487,8 +470,6 @@ class Agent:
         self._active_run = ActiveRun(promise, resolve_promise, abort_controller)
 
         self._state.is_streaming = True
-        self._state.streaming_message = None
-        self._state.error_message = None
 
         try:
             await executor(abort_controller.signal)
@@ -512,37 +493,18 @@ class Agent:
     def finish_run(self) -> None:
         """结束当前 run：清理运行时状态并 resolve promise。"""
         self._state.is_streaming = False
-        self._state.streaming_message = None
-        self._state.pending_tool_calls = set()
         if self._active_run:
             self._active_run.resolve()
         self._active_run = None
 
     async def process_events(self, event: AgentEvent) -> None:
-        """先按循环事件更新内部状态，再按订阅顺序 await 监听器。
+        """先把 ``message_end`` 加入会话记录，再按订阅顺序 await 监听器。
 
         ``agent_end`` 只表示不会再发出更多循环事件。该事件的所有监听器
         结算、且 ``finishRun()`` 清理完运行时状态之后，run 才算进入 idle。
         """
-        match event["type"]:
-            case "message_start" | "message_update":
-                self._state.streaming_message = event["message"]
-            case "message_end":
-                self._state.streaming_message = None
-                self._state.messages.append(event["message"])
-            case "tool_execution_start":
-                self._state.pending_tool_calls.add(event["toolCallId"])
-            case "tool_execution_end":
-                self._state.pending_tool_calls.discard(event["toolCallId"])
-            case "turn_end":
-                message = event["message"]
-                if message["role"] == "assistant" and message.get("errorMessage"):
-                    self._state.error_message = message.get("errorMessage")
-            case "agent_end":
-                self._state.streaming_message = None
-            case "agent_start" | "turn_start":
-                # 这两个事件不改变状态。
-                pass
+        if event["type"] == "message_end":
+            self._state.messages.append(event["message"])
 
         signal = self._active_run.abort_controller.signal if self._active_run else None
         if signal is None:

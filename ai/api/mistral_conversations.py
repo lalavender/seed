@@ -59,24 +59,6 @@ class MistralOptions(StreamOptions, total=False):
     reasoningEffort: MistralReasoningEffort
 
 
-class MistralTextChunk(TypedDict):
-    type: Literal["text"]
-    text: str
-
-
-class MistralImageChunk(TypedDict):
-    type: Literal["image_url"]
-    imageUrl: str
-
-
-class MistralThinkingChunk(TypedDict):
-    type: Literal["thinking"]
-    thinking: list[MistralTextChunk]
-
-
-type MistralContentChunk = MistralTextChunk | MistralImageChunk | MistralThinkingChunk
-
-
 class MistralRequestToolCall(TypedDict):
     id: str
     type: Literal["function"]

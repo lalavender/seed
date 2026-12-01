@@ -68,19 +68,6 @@ class SessionEntryBase(TypedDict, total=False):
     timestamp: Required[str]
 
 
-class SessionMessageEntry(SessionEntryBase, total=False):
-    message: Any
-
-
-class ThinkingLevelChangeEntry(SessionEntryBase, total=False):
-    thinkingLevel: str
-
-
-class ModelChangeEntry(SessionEntryBase, total=False):
-    provider: str
-    modelId: str
-
-
 class CompactionEntry(SessionEntryBase, total=False):
     summary: Required[str]
     firstKeptEntryId: Required[str]
@@ -94,27 +81,6 @@ class BranchSummaryEntry(SessionEntryBase, total=False):
     summary: str
     details: Any
     fromHook: bool
-
-
-class CustomEntry(SessionEntryBase, total=False):
-    customType: str
-    data: Any
-
-
-class LabelEntry(SessionEntryBase, total=False):
-    targetId: str
-    label: str | None
-
-
-class SessionInfoEntry(SessionEntryBase, total=False):
-    name: str
-
-
-class CustomMessageEntry(SessionEntryBase, total=False):
-    customType: str
-    content: str | list[Any]
-    details: Any
-    display: bool
 
 
 SessionEntry = dict[str, Any]
@@ -995,9 +961,6 @@ class SessionManager:
     def get_leaf_id(self) -> str | None:
         return self.leaf_id
 
-    def get_leaf_entry(self) -> SessionEntry | None:
-        return self.by_id.get(self.leaf_id) if self.leaf_id else None
-
     def get_entry(self, id: str) -> SessionEntry | None:
         return self.by_id.get(id)
 
@@ -1344,7 +1307,6 @@ class ReadonlySessionManager(Protocol):
     def get_session_id(self) -> str: ...
     def get_session_file(self) -> str | None: ...
     def get_leaf_id(self) -> str | None: ...
-    def get_leaf_entry(self) -> SessionEntry | None: ...
     def get_entry(self, id: str) -> SessionEntry | None: ...
     def get_label(self, id: str) -> str | None: ...
     def get_branch(self, from_id: str | None = None) -> list[SessionEntry]: ...

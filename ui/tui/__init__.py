@@ -74,7 +74,7 @@ from .images import (
     set_capabilities,
     set_cell_dimensions,
 )
-from .input.buffer import StdinBuffer, StdinBufferEvent, StdinBufferOptions
+from .input.buffer import StdinBuffer, StdinBufferOptions
 
 # Keybindings
 from .input.keybindings import (
@@ -92,13 +92,11 @@ from .input.keybindings import (
 # Keyboard input handling
 from .input.keys import (
     Key,
-    KeyEventType,
     KeyId,
     decode_kitty_printable,
     decode_printable_key,
     is_key_release,
     is_key_repeat,
-    is_kitty_protocol_active,
     matches_key,
     parse_key,
     set_kitty_protocol_active,
@@ -161,7 +159,6 @@ __all__ = [
     "ImageTheme",
     "Input",
     "Key",
-    "KeyEventType",
     "KeyId",
     "Keybinding",
     "KeybindingConflict",
@@ -194,7 +191,6 @@ __all__ = [
     "SlashCommand",
     "Spacer",
     "StdinBuffer",
-    "StdinBufferEvent",
     "StdinBufferOptions",
     "Terminal",
     "TerminalCapabilities",
@@ -226,7 +222,6 @@ __all__ = [
     "is_image_line",
     "is_key_release",
     "is_key_repeat",
-    "is_kitty_protocol_active",
     "is_osc11_background_color_response",
     "matches_key",
     "parse_key",

@@ -95,3 +95,31 @@ func TestThinkingHasNoCopy(t *testing.T) {
 		t.Fatalf("思考过程不应有复制按钮：%v", tt.Texts())
 	}
 }
+
+func TestAssistantMessageBranch(t *testing.T) {
+	copied := ""
+	forkedID := ""
+	m := copyTestModel(&copied)
+	m.Actions.ForkReply = func(id string) { forkedID = id }
+	block := domain.Block{ID: "b1", Kind: domain.BlockAssistant, Text: "回答内容"}
+	tt := myui.NewTester(func(c *myui.Context) {
+		assistantMessage(c, m, block)
+	}, 800, 300)
+	branchRect, ok := tt.Find("分叉会话")
+	if !ok {
+		t.Fatal("找不到分叉按钮")
+	}
+	copyRect, ok := tt.Find("复制回答")
+	if !ok {
+		t.Fatal("找不到复制按钮")
+	}
+	if branchRect.X <= copyRect.X || branchRect.Y != copyRect.Y {
+		t.Fatalf("分叉按钮应在复制按钮右侧：copy=%+v branch=%+v", copyRect, branchRect)
+	}
+	if err := tt.Click("分叉会话"); err != nil {
+		t.Fatalf("点击分叉：%v", err)
+	}
+	if forkedID != block.ID {
+		t.Fatalf("分叉块 = %q，期望 %q", forkedID, block.ID)
+	}
+}

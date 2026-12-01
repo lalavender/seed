@@ -219,19 +219,3 @@ func TestWidthFor(t *testing.T) {
 		t.Fatalf("侧栏收起时应允许更宽：%v", got)
 	}
 }
-
-func TestExpandHome(t *testing.T) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Skip("没有用户主目录")
-	}
-	if got := expandHome("~"); got != home {
-		t.Fatalf("~ = %q，期望 %q", got, home)
-	}
-	if got := expandHome("~/docs"); got != filepath.Join(home, "docs") {
-		t.Fatalf("~/docs = %q", got)
-	}
-	if got := expandHome("/tmp/x"); got != "/tmp/x" {
-		t.Fatalf("绝对路径不应改写：%q", got)
-	}
-}

@@ -129,7 +129,7 @@ func TestHelperProcess(t *testing.T) {
 				}},
 			}})
 			write(response{ID: command.ID, Type: "response", Command: "prompt", Success: true})
-		case "set_model", "abort", "set_session_name", "set_thinking_level":
+		case "set_model", "abort", "set_session_name", "set_thinking_level", "compact", "fork", "clone":
 			write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true})
 		case "list_sessions":
 			write(response{ID: command.ID, Type: "response", Command: "list_sessions", Success: true,
@@ -144,6 +144,12 @@ func TestHelperProcess(t *testing.T) {
 						"created": "2026-11-23T10:00:00Z", "modified": "2026-11-23T11:00:00Z",
 						"messageCount": 0, "firstMessage": "你好",
 					},
+				}}})
+		case "get_fork_messages":
+			write(response{ID: command.ID, Type: "response", Command: "get_fork_messages", Success: true,
+				Data: map[string]any{"messages": []any{
+					map[string]any{"entryId": "u1", "text": "第一问"},
+					map[string]any{"entryId": "u2", "text": "第二问"},
 				}}})
 		case "get_commands":
 			write(response{ID: command.ID, Type: "response", Command: "get_commands", Success: true,
@@ -349,6 +355,34 @@ func TestBuildArgs(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("启动参数不符：%v", got)
+	}
+}
+
+func TestCompact(t *testing.T) {
+	client := startClient(t)
+	if err := client.Compact(context.Background(), "保留测试"); err != nil {
+		t.Fatalf("Compact：%v", err)
+	}
+}
+
+func TestForkMessages(t *testing.T) {
+	client := startClient(t)
+	messages, err := client.ForkMessages(context.Background())
+	if err != nil {
+		t.Fatalf("ForkMessages：%v", err)
+	}
+	if len(messages) != 2 || messages[1].EntryID != "u2" || messages[1].Text != "第二问" {
+		t.Fatalf("分叉消息不符：%+v", messages)
+	}
+}
+
+func TestForkAndClone(t *testing.T) {
+	client := startClient(t)
+	if err := client.Fork(context.Background(), "u2"); err != nil {
+		t.Fatalf("Fork：%v", err)
+	}
+	if err := client.Clone(context.Background()); err != nil {
+		t.Fatalf("Clone：%v", err)
 	}
 }
 

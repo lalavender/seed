@@ -304,23 +304,6 @@ class AnsiCodeTracker:
             result += format_osc8_hyperlink(self.active_hyperlink)
         return result
 
-    def has_active_codes(self) -> bool:
-        return any(
-            (
-                self.bold,
-                self.dim,
-                self.italic,
-                self.underline,
-                self.blink,
-                self.inverse,
-                self.hidden,
-                self.strikethrough,
-                self.fg_color is not None,
-                self.bg_color is not None,
-                self.active_hyperlink is not None,
-            )
-        )
-
     def get_line_end_reset(self) -> str:
         result = ""
         if self.underline:

@@ -4,8 +4,6 @@ import json
 import re
 from typing import Any
 
-from ..types import JsonObject
-
 VALID_JSON_ESCAPES = frozenset(['"', "\\", "/", "b", "f", "n", "r", "t"])
 _UNICODE_ESCAPE = re.compile(r"^[0-9a-fA-F]{4}$")
 
@@ -143,8 +141,3 @@ def parse_streaming_json(partial_json: str | None) -> Any:
     parser.append(partial_json)
     snapshot = parser.snapshot()
     return {} if snapshot is None else snapshot
-
-
-def tool_arguments(value: Any) -> JsonObject:
-    """Narrow a partial value to tool-call arguments (an object)."""
-    return value if isinstance(value, dict) else {}

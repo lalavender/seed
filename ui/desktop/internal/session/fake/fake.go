@@ -223,6 +223,66 @@ func (c *Client) SetThinking(ctx context.Context, level string) error {
 	return nil
 }
 
+// Compact 模拟手动压缩；fake 不产生事件。
+func (c *Client) Compact(ctx context.Context, instructions string) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return errors.New("fake：客户端已关闭")
+	}
+	return nil
+}
+
+// ForkMessages 返回固定的一条分叉消息。
+func (c *Client) ForkMessages(ctx context.Context) ([]session.ForkMessage, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return nil, errors.New("fake：客户端已关闭")
+	}
+	return []session.ForkMessage{{EntryID: "fixture-user", Text: "你好"}}, nil
+}
+
+// Fork 模拟在指定消息前分叉；fake 不改变回放内容。
+func (c *Client) Fork(ctx context.Context, entryID string) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return errors.New("fake：客户端已关闭")
+	}
+	return nil
+}
+
+// Clone 模拟在当前叶节点分叉；fake 不改变回放内容。
+func (c *Client) Clone(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return errors.New("fake：客户端已关闭")
+	}
+	return nil
+}
+
 // Commands 返回内置示例命令，供预览展示斜杠命令面板。
 func (c *Client) Commands(ctx context.Context) ([]session.Command, error) {
 	select {

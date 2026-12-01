@@ -1,10 +1,13 @@
 """``modes.rpc.desktop_rpc`` 的响应数据投影。"""
 
+import importlib.metadata
 import tempfile
 import unittest
 from datetime import UTC, datetime
+from unittest import mock
 
 from agent.harness.session import SessionInfo
+from coding_agent.config import VERSION
 from coding_agent.core.auth_storage import AuthStatus
 from coding_agent.core.trust_manager import ProjectTrustStore
 from coding_agent.modes.rpc.desktop_rpc import (
@@ -12,6 +15,7 @@ from coding_agent.modes.rpc.desktop_rpc import (
     auth_status_data,
     hello_data,
     list_sessions_data,
+    package_version,
     session_entry,
     trust_data,
 )
@@ -45,6 +49,15 @@ class _ProviderAuth:
 
     def get_provider_display_name(self, provider: str) -> str:
         return provider.title()
+
+
+class TestPackageVersion(unittest.TestCase):
+    def test_falls_back_to_project_version(self) -> None:
+        with mock.patch(
+            "importlib.metadata.version",
+            side_effect=importlib.metadata.PackageNotFoundError,
+        ):
+            self.assertEqual(package_version(), VERSION)
 
 
 class TestHelloData(unittest.TestCase):

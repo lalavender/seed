@@ -207,8 +207,8 @@
       "required": ["type", "steering", "followUp"],
       "properties": {
         "type": { "const": "queue_update" },
-        "steering": { "type": "array", "items": { "$ref": "#/$defs/message" } },
-        "followUp": { "type": "array", "items": { "$ref": "#/$defs/message" } }
+        "steering": { "type": "array", "items": { "type": "string" } },
+        "followUp": { "type": "array", "items": { "type": "string" } }
       },
       "additionalProperties": false
     },

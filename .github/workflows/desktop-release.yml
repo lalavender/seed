@@ -1,0 +1,181 @@
+name: Desktop Release
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the desktop-v prefix, for example 0.1.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOFLAGS: -mod=readonly
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ui/desktop/go.mod
+          cache-dependency-path: ui/desktop/go.sum
+      - name: Go tests
+        working-directory: ui/desktop
+        run: go test ./...
+
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            platforms: "darwin-arm64 darwin-amd64"
+            targets: "darwin/arm64,darwin/amd64"
+            smoke: "darwin-arm64/seed.app/Contents/Resources/seed-runtime/python/bin/python3"
+          - name: Windows
+            os: windows-latest
+            platforms: "windows-amd64 windows-arm64"
+            targets: "windows/amd64,windows/arm64"
+            smoke: "windows-amd64/seed-runtime/python/python.exe"
+          - name: Linux
+            os: ubuntu-22.04
+            platforms: "linux-amd64 linux-arm64"
+            targets: "linux/amd64,linux/arm64"
+            smoke: "linux-amd64/seed-runtime/python/bin/python3"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ui/desktop/go.mod
+          cache-dependency-path: ui/desktop/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            version="${INPUT_VERSION}"
+          else
+            version="${GITHUB_REF_NAME#desktop-v}"
+          fi
+          if ! [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+].*)?$ ]]; then
+            echo "invalid version: ${version}" >&2
+            exit 1
+          fi
+          project_version="$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ "${version}" != "${project_version}" ]; then
+            echo "tag version ${version} does not match pyproject.toml ${project_version}" >&2
+            exit 1
+          fi
+          python - "${version}" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          path = Path("ui/desktop/mygo.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          data["version"] = sys.argv[1]
+          path.write_text(
+              json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Stage Python runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for platform in ${{ matrix.platforms }}; do
+            python scripts/stage_runtime.py --platform "${platform}" --bundle
+            rm -rf "ui/desktop/resources/${platform}/seed-runtime"
+            mkdir -p "ui/desktop/resources/${platform}/seed-runtime"
+            cp -R "runtime/${platform}/python" "ui/desktop/resources/${platform}/seed-runtime/"
+          done
+      - name: Build installers
+        working-directory: ui/desktop
+        shell: bash
+        run: go tool mygo build -platform "${{ matrix.targets }}" -o build
+      - name: Smoke test bundled runtime
+        shell: bash
+        env:
+          SMOKE: ${{ matrix.smoke }}
+        run: |
+          set -euo pipefail
+          python="ui/desktop/build/${SMOKE}"
+          "${python}" -m coding_agent --version
+      - name: Collect release files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          find ui/desktop/build -type f \
+            \( -name '*.dmg' -o -name '*setup*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.tar.gz' \) \
+            -exec cp {} artifacts/ \;
+          for dir in ui/desktop/build/linux-*; do
+            if [ -d "${dir}" ] && [ -f "${dir}/PKGBUILD" ]; then
+              arch="${dir##*linux-}"
+              cp "${dir}/PKGBUILD" "artifacts/PKGBUILD-${arch}"
+            fi
+          done
+          ls -1 artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seed-desktop-${{ matrix.name }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs:
+      - test
+      - build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Upload release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            tag="desktop-v${INPUT_VERSION}"
+          else
+            tag="${GITHUB_REF_NAME}"
+          fi
+          if ! gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "${tag}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "${tag}" \
+              --generate-notes
+          fi
+          find release -type f -print0 | xargs -0 gh release upload "${tag}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --clobber

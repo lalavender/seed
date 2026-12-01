@@ -50,33 +50,11 @@ class AfterToolCallResult(TypedDict, total=False):
     terminate: bool
 
 
-class BeforeToolCallContext(TypedDict, total=False):
-    assistantMessage: AssistantMessage
-    toolCall: AgentToolCall
-    args: Any
-    context: AgentContext
-
-
-class AfterToolCallContext(TypedDict, total=False):
-    assistantMessage: AssistantMessage
-    toolCall: AgentToolCall
-    args: Any
-    result: AgentToolResult
-    isError: bool
-    context: AgentContext
-
-
 class ShouldStopAfterTurnContext(TypedDict, total=False):
     message: AssistantMessage
     toolResults: list[ToolResultMessage]
     context: AgentContext
     newMessages: list[AgentMessage]
-
-
-class AgentLoopTurnUpdate(TypedDict, total=False):
-    context: AgentContext
-    model: Model
-    thinkingLevel: ThinkingLevel
 
 
 PrepareNextTurnContext = ShouldStopAfterTurnContext
@@ -102,15 +80,6 @@ class AgentLoopConfig(SimpleStreamOptions, total=False):
 
 
 ThinkingLevel = ModelThinkingLevel
-
-
-class CustomAgentMessages(Protocol):
-    """应用自定义消息的可扩展基类。
-
-    源码接口为空，应用通过声明合并来扩展它；在 Python 里，应用可继承该
-    protocol 声明自己的消息形状，并用 ``AgentMessage | MyMessage`` 拓宽
-    :data:`AgentMessage`。
-    """
 
 
 # ---------------------------------------------------------------------------
@@ -176,7 +145,7 @@ type AgentMessage = (
     | BranchSummaryMessage
     | CompactionSummaryMessage
 )
-"""LLM 消息与应用消息的联合类型（``Message | CustomAgentMessages[...]``）。
+"""LLM 消息与应用消息的联合类型。
 
 以 ``role`` 判别。消费方应使用 ``match message["role"]`` 收窄，而不是退回到
 ``dict[str, Any]``。
@@ -356,9 +325,6 @@ class AgentState:
         self._tools = list(tools or [])
         self._messages = list(messages or [])
         self.is_streaming = False
-        self.streaming_message: AgentMessage | None = None
-        self.pending_tool_calls: set[str] = set()
-        self.error_message: str | None = None
 
     @property
     def tools(self) -> list[AgentTool]:
@@ -405,10 +371,3 @@ def agent_tool_result(
     if terminate is not None:
         result["terminate"] = terminate
     return result
-
-
-def text_result(
-    text: str, details: Any = None, terminate: bool | None = None
-) -> AgentToolResult:
-    """便捷函数：只有文本的工具结果。"""
-    return agent_tool_result([{"type": "text", "text": text}], details, terminate)

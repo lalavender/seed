@@ -8,7 +8,16 @@
 import os
 from typing import Any
 
-from agent.harness.types import FileError, err, ok
+from agent.harness.types import err, ok
+
+
+class FileError(Exception):
+    """测试用的文件系统错误。"""
+
+    def __init__(self, code: str, message: str, path: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.path = path
 
 
 def _to_file_error(error: BaseException, path: str) -> FileError:

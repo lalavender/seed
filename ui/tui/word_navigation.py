@@ -23,11 +23,6 @@ def is_whitespace_char(char: str) -> bool:
     return bool(char) and char.isspace()
 
 
-def is_punctuation_char(char: str) -> bool:
-    """Return whether ``char`` is in the punctuation set."""
-    return PUNCTUATION_REGEX.fullmatch(char) is not None
-
-
 def _is_word_like(segment: str) -> bool:
     return bool(segment) and _WORD_CHAR.match(segment[0]) is not None
 

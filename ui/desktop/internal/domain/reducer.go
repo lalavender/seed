@@ -150,6 +150,29 @@ func Reduce(state SessionState, ev Event) SessionState {
 	case ThinkingLevelChanged:
 		state.ThinkingLevel = e.Level
 	case ExtensionUIRequested:
+		if e.Method == "notify" && e.Message != "" {
+			state.Notifications = append(state.Notifications, ExtensionNotice{
+				Text: e.Message,
+				Type: e.NotifyType,
+			})
+			if len(state.Notifications) > 8 {
+				state.Notifications = state.Notifications[len(state.Notifications)-8:]
+			}
+			break
+		}
+		if e.Method == "setStatus" && e.StatusKey != "" {
+			status := state.ExtensionStatus
+			if status == nil {
+				status = map[string]string{}
+			}
+			if e.StatusText == nil || *e.StatusText == "" {
+				delete(status, e.StatusKey)
+			} else {
+				status[e.StatusKey] = *e.StatusText
+			}
+			state.ExtensionStatus = status
+			break
+		}
 		state.PendingUI = &UIRequest{
 			ID:      e.ID,
 			Method:  e.Method,
@@ -157,11 +180,6 @@ func Reduce(state SessionState, ev Event) SessionState {
 			Message: e.Message,
 			Options: e.Options,
 		}
-		text := "扩展请求 " + e.Method
-		if e.Title != "" {
-			text += "：" + e.Title
-		}
-		state.appendBlock(Block{Kind: BlockNotice, Text: text})
 	case ExtensionFailed:
 		text := "扩展出错"
 		if e.ExtensionPath != "" {

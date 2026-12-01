@@ -3,5 +3,13 @@
   "slug": "seed",
   "identifier": "run.seed.desktop",
   "version": "0.1.0",
-  "main": "./cmd/seed-desktop"
+  "main": "./cmd/seed-desktop",
+  "out": "build",
+  "linux": {
+    "webview": false,
+    "comment": "seed AI coding agent",
+    "categories": ["Development"],
+    "formats": ["deb", "rpm", "pkgbuild"],
+    "command": "seed-desktop"
+  }
 }

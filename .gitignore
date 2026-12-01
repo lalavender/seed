@@ -14,3 +14,12 @@ __pycache__/
 /seed.egg-info/
 
 .seed/
+
+# 本地 Python 运行时（scripts/stage_runtime.py 生成）
+/runtime/
+/build/
+
+/ui/desktop/build/
+/ui/desktop/resources/*/seed-runtime/
+/artifacts/
+/ui/desktop/.mygo/

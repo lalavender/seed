@@ -1,19 +1,15 @@
-"""
+"""Google Generative AI 与 Google Vertex 的共享工具。
 
-Shared utilities for the Google Generative AI and Google Vertex providers:
-thinking level mapping, message/tool conversion, stop reason mapping, and the
-SDK-error-aware retry wrapper. Wire enums are plain strings here instead of the
-``@google/genai`` enums.
+包含思考档位映射、消息/工具转换与停止原因映射。Wire 枚举在这里使用普通字符串，
+而不是 ``@google/genai`` 的枚举。
 """
 
 import re
-from collections.abc import Awaitable, Callable
 from typing import Any, Literal, cast
 
 from ..model.models_thinking import clamp_thinking_level
 from ..providers.model_schema import ThinkingLevel
-from ..types import Model, StopReason, StreamOptions, Tool, TranscriptContext
-from ..utils.provider_retry import ProviderRetryOptions, retry_provider_request
+from ..types import Model, StopReason, Tool, TranscriptContext
 from ..utils.sanitize_unicode import sanitize_surrogates
 from ..utils.transcript import collapse_system_messages, without_initial_system_message
 from .core.constrained_sampling import (
@@ -21,8 +17,6 @@ from .core.constrained_sampling import (
     resolve_json_schema_strict_sampling,
 )
 from .core.transform_messages import transform_messages
-
-type GoogleApiType = Literal["google-generative-ai", "google-vertex"]
 
 #: Thinking level for Gemini 3 models; mirrors Google's ``ThinkingLevel`` enum.
 type GoogleApiThinkingLevel = Literal[
@@ -504,36 +498,3 @@ def map_stop_reason(reason: str) -> StopReason:
     if reason in _ERROR_FINISH_REASONS:
         return "error"
     raise RuntimeError(f"Unhandled stop reason: {reason}")
-
-
-def retry_google_request[T](
-    request: Callable[[], Awaitable[T]],
-    options: StreamOptions | None = None,
-) -> Awaitable[T]:
-    """Run a Google GenAI request with the shared provider retry policy.
-
-    The SDK's ``ApiError`` has ``status`` but no ``headers``; the missing attribute
-    is normalized to None so ``retryProviderRequest`` classifies it.
-    """
-    options = options or {}
-
-    async def wrapped() -> T:
-        try:
-            return await request()
-        except Exception as error:
-            if isinstance(error, BaseException) and hasattr(error, "status"):
-                try:
-                    if not hasattr(error, "headers"):
-                        setattr(error, "headers", None)  # noqa: B010 - mirrors the TS mutation
-                except AttributeError, TypeError:
-                    pass
-            raise
-
-    retry_options: ProviderRetryOptions = {}
-    if (max_retries_value := options.get("maxRetries")) is not None:
-        retry_options["maxRetries"] = max_retries_value
-    if (max_retry_delay_ms_value := options.get("maxRetryDelayMs")) is not None:
-        retry_options["maxRetryDelayMs"] = max_retry_delay_ms_value
-    if (signal_value := options.get("signal")) is not None:
-        retry_options["signal"] = signal_value
-    return retry_provider_request(wrapped, retry_options)

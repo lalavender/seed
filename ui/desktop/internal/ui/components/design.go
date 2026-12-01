@@ -207,15 +207,27 @@ func CopyReplyButton(c *myui.Context, m Model, id, label string, p Palette) myui
 	})
 }
 
+// BranchReplyButton 从该助手块所在轮次分叉出一个新会话。
+func BranchReplyButton(c *myui.Context, m Model, id, label string, p Palette) myui.Element {
+	return iconActionButton(c, label, p, IconBranch, func() {
+		m.Actions.ForkReply(id)
+	})
+}
+
 // copyActionButton 绘制带图标的复制按钮，并绑定点击动作。
 func copyActionButton(c *myui.Context, label string, p Palette, fn func()) myui.Element {
+	return iconActionButton(c, label, p, IconCopy, fn)
+}
+
+// iconActionButton 是消息下方的小图标按钮，带悬停底色。
+func iconActionButton(c *myui.Context, label string, p Palette, icon *myui.SVG, fn func()) myui.Element {
 	btn := myui.ButtonBase(c).Size(22, 22).Radius(5).Center().
 		Label(label).Tooltip(label)
 	if btn.Hovered() {
 		btn.Background(p.surfaceHover)
 	}
 	btn.Children(func() {
-		myui.Icon(c, IconCopy).FontSize(12).TextColor(p.muted)
+		myui.Icon(c, icon).FontSize(12).TextColor(p.muted)
 	})
 	btn.OnClick(fn)
 	return btn

@@ -5,6 +5,9 @@ import (
 	"testing"
 )
 
+// strPtr 返回字符串指针，用于可空状态文本。
+func strPtr(value string) *string { return &value }
+
 // assistantMessage 构造一条助手消息；partial 用空 StopReason 表示流式中的部分消息。
 func assistantMessage(text, thinking string) Message {
 	return Message{
@@ -157,8 +160,8 @@ func TestReduce(t *testing.T) {
 			name: "queue update keeps counts",
 			events: []Event{
 				QueueUpdated{
-					Steering: []Message{{Role: RoleUser, Text: "先停一下"}},
-					FollowUp: []Message{{Role: RoleUser, Text: "然后继续"}, {Role: RoleUser, Text: "再总结"}},
+					Steering: []string{"先停一下"},
+					FollowUp: []string{"然后继续", "再总结"},
 				},
 			},
 			want: func(t *testing.T, s SessionState) {
@@ -227,8 +230,74 @@ func TestReduce(t *testing.T) {
 				if s.PendingUI == nil || s.PendingUI.ID != "ui1" || len(s.PendingUI.Options) != 2 {
 					t.Fatalf("待处理 UI 请求 = %+v", s.PendingUI)
 				}
-				if got := kinds(s); !reflect.DeepEqual(got, []BlockKind{BlockNotice, BlockError}) {
-					t.Fatalf("块类型 = %v，期望 [notice error]", got)
+				if got := kinds(s); !reflect.DeepEqual(got, []BlockKind{BlockError}) {
+					t.Fatalf("块类型 = %v，期望 [error]", got)
+				}
+			},
+		},
+		{
+			name: "extension status is stored and cleared",
+			events: []Event{
+				ExtensionUIRequested{Method: "setStatus", StatusKey: "goal", StatusText: strPtr("Goal paused: need key")},
+				ExtensionUIRequested{Method: "setStatus", StatusKey: "other", StatusText: strPtr("x")},
+			},
+			want: func(t *testing.T, s SessionState) {
+				t.Helper()
+				if s.ExtensionStatus["goal"] != "Goal paused: need key" || s.ExtensionStatus["other"] != "x" {
+					t.Fatalf("状态映射 = %v", s.ExtensionStatus)
+				}
+				if s.PendingUI != nil {
+					t.Fatalf("setStatus 不应记待处理请求：%+v", s.PendingUI)
+				}
+			},
+		},
+		{
+			name: "extension status clears with null text",
+			events: []Event{
+				ExtensionUIRequested{Method: "setStatus", StatusKey: "goal", StatusText: strPtr("Goal: x")},
+				ExtensionUIRequested{Method: "setStatus", StatusKey: "goal", StatusText: nil},
+			},
+			want: func(t *testing.T, s SessionState) {
+				t.Helper()
+				if _, ok := s.ExtensionStatus["goal"]; ok {
+					t.Fatalf("状态应被清除：%v", s.ExtensionStatus)
+				}
+			},
+		},
+		{
+			name: "extension notify queues desktop notifications",
+			events: []Event{
+				ExtensionUIRequested{Method: "notify", Message: "目标已阻塞", NotifyType: "warning"},
+				ExtensionUIRequested{Method: "notify", Message: "已恢复目标", NotifyType: "info"},
+			},
+			want: func(t *testing.T, s SessionState) {
+				t.Helper()
+				if len(s.Notifications) != 2 || s.Notifications[0].Text != "目标已阻塞" ||
+					s.Notifications[0].Type != "warning" {
+					t.Fatalf("通知队列 = %+v", s.Notifications)
+				}
+				if s.PendingUI != nil {
+					t.Fatalf("notify 不应记待处理请求：%+v", s.PendingUI)
+				}
+			},
+		},
+		{
+			name: "extension notify queue is capped",
+			events: []Event{
+				ExtensionUIRequested{Method: "notify", Message: "1"},
+				ExtensionUIRequested{Method: "notify", Message: "2"},
+				ExtensionUIRequested{Method: "notify", Message: "3"},
+				ExtensionUIRequested{Method: "notify", Message: "4"},
+				ExtensionUIRequested{Method: "notify", Message: "5"},
+				ExtensionUIRequested{Method: "notify", Message: "6"},
+				ExtensionUIRequested{Method: "notify", Message: "7"},
+				ExtensionUIRequested{Method: "notify", Message: "8"},
+				ExtensionUIRequested{Method: "notify", Message: "9"},
+			},
+			want: func(t *testing.T, s SessionState) {
+				t.Helper()
+				if len(s.Notifications) != 8 || s.Notifications[0].Text != "2" || s.Notifications[7].Text != "9" {
+					t.Fatalf("通知上限不符：%+v", s.Notifications)
 				}
 			},
 		},

@@ -42,6 +42,7 @@ func (a *app) layout(c *myui.Context) {
 	}
 	// 草稿也立即附着，这样新会话在首条消息前就能显示设置里的默认模型与思考强度。
 	a.ensure(s)
+	a.drainNotices(c, s)
 	a.syncMarkdown(p)
 	m := a.model(s, p)
 	if !a.plugins.Open {
@@ -151,12 +152,15 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			Approval:      a.approval,
 			Blocks:        s.state.Blocks,
 			Commands:      s.commands,
+			Slash:         a.slashView(s),
+			Mention:       a.mentionView(s),
 			Expanded:      s.expanded,
 			List:          &s.list,
 			Turns:         sessionui.Turns(s.state.Blocks),
 			Rail:          &s.rail,
 			Usage:         s.usage,
 			Panel:         panel,
+			Goal:          s.state.ExtensionStatus["goal"],
 			Compact:       panelui.CompactChat(panel, a.side.Width, a.side.Collapsed, a),
 			Latest:        !s.list.AtEnd(),
 		},
@@ -248,6 +252,27 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			EnsureCommands: func() {
 				a.ensureCommands(s)
 			},
+			History: func(text string, delta int, atStart bool) (string, bool) {
+				return a.navigateHistory(s, text, delta, atStart)
+			},
+			MoveSlash: func(text string, delta int) {
+				a.moveSlash(s, text, delta)
+			},
+			PickSlash: func(text string) string {
+				return a.pickSlash(s, text)
+			},
+			DismissSlash: func(text string) {
+				a.dismissSlash(s, text)
+			},
+			PickMention: func(text string, index int) string {
+				return a.pickMention(s, text, index)
+			},
+			MoveMention: func(text string, delta int) {
+				a.moveMention(s, text, delta)
+			},
+			DismissMention: func(text string) {
+				a.dismissMention(s, text)
+			},
 			SetApproval: func(mode string) {
 				a.setApproval(mode)
 			},
@@ -256,6 +281,9 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			},
 			CopyReply: func(id string) {
 				mygo.Clipboard.WriteText(sessionui.ReplyText(s.state.Blocks, id))
+			},
+			ForkReply: func(id string) {
+				a.forkReply(s, id)
 			},
 			AttachFiles: func() {
 				paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
@@ -300,6 +328,7 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 				sessionui.ToLatest(&s.jump)
 				a.refresh()
 			},
+			RunGoalCommand: func(text string) { a.runGoalCommand(s, text) },
 			TogglePanel:    func() { panelui.Toggle(&s.panel, a) },
 			ShowPanelHome:  func() { panelui.ShowHome(&s.panel, a) },
 			ShowPanelFiles: func() { panelui.ShowFiles(&s.panel, a) },

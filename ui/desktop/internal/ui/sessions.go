@@ -3,9 +3,11 @@ package ui
 import (
 	"context"
 	"fmt"
+	myui "github.com/egoist/mygo/ui"
 	"os"
 	"strings"
 
+	"seed-desktop/internal/session"
 	sessionui "seed-desktop/internal/ui/components/session"
 
 	"github.com/egoist/mygo"
@@ -44,6 +46,39 @@ func (a *app) startPending(workspace string) {
 	a.dropPending()
 	a.pending = a.newDraftChat(workspace)
 	a.refresh()
+}
+
+// drainNotices 把扩展 notify 以 Toast 呈现到桌面端；每帧构建时消费一次。
+func (a *app) drainNotices(uiCtx *myui.Context, c *chat) {
+	if c == nil || len(c.state.Notifications) == 0 {
+		return
+	}
+	for _, notice := range c.state.Notifications {
+		uiCtx.AddToast(myui.Toast{Title: notice.Text, Type: notice.Type})
+	}
+	c.state.Notifications = nil
+}
+
+// runGoalCommand 直接向会话发送 /goal 命令，不覆盖用户草稿，生成中也可发送。
+func (a *app) runGoalCommand(c *chat, text string) {
+	if c == nil || text == "" {
+		return
+	}
+	a.adoptPending(c)
+	a.dispatchCommand(c, text)
+}
+
+// dispatchCommand 发送纯扩展命令：不进入生成态，也不被生成中的会话拒绝。
+func (a *app) dispatchCommand(c *chat, text string) {
+	client := c.client
+	if client == nil {
+		return
+	}
+	go func() {
+		if err := client.Prompt(context.Background(), session.Prompt{Text: text}); err != nil {
+			a.update(func() { a.fail(c, fmt.Errorf("发送命令：%w", err)) })
+		}
+	}()
 }
 
 // adoptPending 把草稿会话落入侧栏并选中；对非草稿会话无效果。
@@ -203,25 +238,40 @@ func (a *app) deleteSession(id string) {
 }
 
 func (a *app) exportSession(id string) {
-	c := a.findChat(id)
-	if c == nil {
+	if c := a.findChat(id); c != nil {
+		a.exportChat(c, "")
+	}
+}
+
+// exportChat 把会话写成 Markdown；path 为空时打开保存对话框。
+func (a *app) exportChat(c *chat, path string) {
+	if path == "" {
+		safeName := strings.NewReplacer("/", "-", "\\", "-", ":", "-").Replace(c.displayTitle())
+		if safeName == "" {
+			safeName = "session"
+		}
+		selected, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
+			Parent:      a.win,
+			Title:       "导出会话",
+			DefaultPath: safeName + ".md",
+			Filters: []mygo.FileFilter{
+				{Name: "Markdown", Extensions: []string{"md"}},
+			},
+		})
+		if err != nil || selected == "" {
+			return
+		}
+		path = selected
+	}
+	if err := os.WriteFile(path, []byte(sessionMarkdown(c)), 0o644); err != nil {
+		a.fail(c, fmt.Errorf("导出失败：%w", err))
 		return
 	}
-	safeName := strings.NewReplacer("/", "-", "\\", "-", ":", "-").Replace(c.displayTitle())
-	if safeName == "" {
-		safeName = "session"
-	}
-	path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-		Parent:      a.win,
-		Title:       "导出会话",
-		DefaultPath: safeName + ".md",
-		Filters: []mygo.FileFilter{
-			{Name: "Markdown", Extensions: []string{"md"}},
-		},
-	})
-	if err != nil || path == "" {
-		return
-	}
+	a.notice(c, "已导出会话到："+path)
+}
+
+// sessionMarkdown 把当前转录渲染为可保存的 Markdown。
+func sessionMarkdown(c *chat) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n\n", c.displayTitle())
 	for _, block := range c.state.Blocks {
@@ -238,7 +288,5 @@ func (a *app) exportSession(id string) {
 			fmt.Fprintf(&b, "> %s\n\n", block.Text)
 		}
 	}
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
-		mygo.Dialog.Error("导出失败", err.Error())
-	}
+	return b.String()
 }

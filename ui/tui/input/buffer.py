@@ -192,12 +192,6 @@ class StdinBuffer:
         """Register ``handler`` for ``event`` (``"data"`` or ``"paste"``)."""
         self._listeners[event].append(handler)
 
-    def off(self, event: StdinBufferEvent, handler: EventHandler) -> None:
-        """Remove a previously registered handler."""
-        handlers = self._listeners[event]
-        if handler in handlers:
-            handlers.remove(handler)
-
     def _emit(self, event: StdinBufferEvent, data: str) -> None:
         for handler in tuple(self._listeners[event]):
             handler(data)

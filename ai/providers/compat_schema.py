@@ -1193,18 +1193,6 @@ ProviderCompatSchema = open_object(
 # Types (TS: Static<typeof ...Schema> or interfaces extending it)
 # ---------------------------------------------------------------------------
 
-type ChatTemplateKwargValue = str | int | float | bool | None | dict[str, Any]
-# Provider and model compatibility overrides in models.json: every API's compat fields.
-type ProviderCompat = dict[str, Any]
-# Top-level request field used to cap reasoning tokens on OpenAI-compatible servers.
-type ThinkingTokenBudgetField = dict[str, Any]
-type SessionAffinityFormat = dict[str, Any]
-# OpenRouter provider routing preferences.
-type OpenRouterRouting = dict[str, Any]
-# Vercel AI Gateway routing preferences.
-type VercelGatewayRouting = dict[str, Any]
-# An Anthropic server-side refusal fallback model with local pricing metadata.
-type AnthropicAllowedFallbackModel = dict[str, Any]
 # Compatibility settings for OpenAI-compatible completions APIs.
 type OpenAICompletionsCompat = dict[str, Any]
 # Compatibility settings for OpenAI Responses APIs.

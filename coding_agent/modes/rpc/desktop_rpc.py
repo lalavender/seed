@@ -6,6 +6,7 @@ from typing import Protocol
 from agent.harness.session import SessionInfo
 from ai.providers.all import get_builtin_providers
 
+from ...config import VERSION
 from ...core.auth_storage import AuthStatus
 from ...core.trust_manager import ProjectTrustStore
 from .rpc_types import (
@@ -72,11 +73,11 @@ class ProviderAuthSource(Protocol):
 
 
 def package_version() -> str:
-    """返回已安装 seed 包的版本；源码未安装时退回 0.0.0。"""
+    """返回已安装 seed 包的版本；源码未安装时读取项目清单。"""
     try:
         return importlib.metadata.version("seed")
     except importlib.metadata.PackageNotFoundError:
-        return "0.0.0"
+        return VERSION
 
 
 def hello_data() -> RpcHelloData:

@@ -8,9 +8,7 @@ printable-key decoding.
 import os
 import re
 from dataclasses import dataclass
-from typing import Final, Literal
-
-KeyEventType = Literal["press", "repeat", "release"]
+from typing import Final
 
 #: Canonical key identifier string, e.g. ``"ctrl+c"`` or ``"shift+enter"``.
 KeyId = str
@@ -286,72 +284,8 @@ class Key:
         return f"ctrl+{key}"
 
     @staticmethod
-    def shift(key: str) -> str:
-        return f"shift+{key}"
-
-    @staticmethod
-    def alt(key: str) -> str:
-        return f"alt+{key}"
-
-    @staticmethod
-    def super(key: str) -> str:
-        return f"super+{key}"
-
-    @staticmethod
-    def ctrl_shift(key: str) -> str:
-        return f"ctrl+shift+{key}"
-
-    @staticmethod
-    def shift_ctrl(key: str) -> str:
-        return f"shift+ctrl+{key}"
-
-    @staticmethod
-    def ctrl_alt(key: str) -> str:
-        return f"ctrl+alt+{key}"
-
-    @staticmethod
-    def alt_ctrl(key: str) -> str:
-        return f"alt+ctrl+{key}"
-
-    @staticmethod
-    def shift_alt(key: str) -> str:
-        return f"shift+alt+{key}"
-
-    @staticmethod
-    def alt_shift(key: str) -> str:
-        return f"alt+shift+{key}"
-
-    @staticmethod
     def ctrl_super(key: str) -> str:
         return f"ctrl+super+{key}"
-
-    @staticmethod
-    def super_ctrl(key: str) -> str:
-        return f"super+ctrl+{key}"
-
-    @staticmethod
-    def shift_super(key: str) -> str:
-        return f"shift+super+{key}"
-
-    @staticmethod
-    def super_shift(key: str) -> str:
-        return f"super+shift+{key}"
-
-    @staticmethod
-    def alt_super(key: str) -> str:
-        return f"alt+super+{key}"
-
-    @staticmethod
-    def super_alt(key: str) -> str:
-        return f"super+alt+{key}"
-
-    @staticmethod
-    def ctrl_shift_alt(key: str) -> str:
-        return f"ctrl+shift+alt+{key}"
-
-    @staticmethod
-    def ctrl_shift_super(key: str) -> str:
-        return f"ctrl+shift+super+{key}"
 
 
 # =============================================================================
@@ -365,11 +299,6 @@ def set_kitty_protocol_active(active: bool) -> None:
     """Set the global Kitty keyboard protocol state."""
     global _kitty_protocol_active
     _kitty_protocol_active = active
-
-
-def is_kitty_protocol_active() -> bool:
-    """Return whether the Kitty keyboard protocol is active."""
-    return _kitty_protocol_active
 
 
 # =============================================================================

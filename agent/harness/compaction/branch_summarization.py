@@ -24,13 +24,6 @@ from .utils import (
 )
 
 
-class BranchSummaryDetails(TypedDict, total=False):
-    """保存在生成的分支摘要条目上的文件操作详情。"""
-
-    readFiles: list[str]
-    modifiedFiles: list[str]
-
-
 class BranchPreparation(TypedDict):
     """为生成摘要而准备的 branch 内容。"""
 

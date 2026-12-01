@@ -72,11 +72,6 @@ def safe_json_stringify(value: Any, indent: int | None = None) -> str:
         return "[unserializable]"
 
 
-def dumps(value: Any) -> str:
-    """用于持久化的会话行。"""
-    return json.dumps(to_jsonable(value), ensure_ascii=False, separators=(",", ":"))
-
-
 def parse_iso_ms(timestamp: str) -> int:
     if not timestamp:
         return 0

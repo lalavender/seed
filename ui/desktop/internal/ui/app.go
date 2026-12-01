@@ -48,36 +48,43 @@ type renameRequest struct {
 
 // chat 是一个侧栏会话的界面状态。
 type chat struct {
-	id              string
-	title           string
-	workspace       string
-	sessionPath     string
-	models          []session.Model
-	model           int
-	launch          session.Launch
-	modelDone       chan struct{}
-	promptDone      chan struct{}
-	pendingModel    *session.Model
-	pendingThinking string
-	stopping        bool
-	commands        []session.Command
-	commandsLoaded  bool
-	seed            bool
-	client          session.Client
-	state           domain.SessionState
-	usage           session.ContextUsage
-	panel           panelui.State
-	attached        bool
-	connecting      bool
-	pendingPrompt   string
-	pendingRename   *renameRequest
-	waiting         bool
-	discarded       atomic.Bool
-	list            myui.ListState
-	rail            components.RailState
-	draft           string
-	expanded        map[string]bool
-	jump            sessionui.JumpState
+	id                string
+	title             string
+	workspace         string
+	sessionPath       string
+	models            []session.Model
+	model             int
+	launch            session.Launch
+	modelDone         chan struct{}
+	promptDone        chan struct{}
+	pendingModel      *session.Model
+	pendingThinking   string
+	stopping          bool
+	commands          []session.Command
+	commandsLoaded    bool
+	goalCommandsTried bool
+	seed              bool
+	client            session.Client
+	state             domain.SessionState
+	usage             session.ContextUsage
+	panel             panelui.State
+	attached          bool
+	connecting        bool
+	pendingPrompt     string
+	pendingRename     *renameRequest
+	waiting           bool
+	discarded         atomic.Bool
+	forking           bool
+	list              myui.ListState
+	rail              components.RailState
+	draft             string
+	expanded          map[string]bool
+	jump              sessionui.JumpState
+	mention           mentionState
+	slash             slashState
+	history           []string
+	historyIndex      int
+	historyDraft      string
 }
 
 // app 持有窗口、会话列表与客户端工厂。
@@ -211,14 +218,16 @@ func newApp(opts Options, store config.Store) *app {
 // newChat 创建会话视图。
 func newChat(id, title, workspace string, model int, seed bool) *chat {
 	return &chat{
-		id:        id,
-		title:     title,
-		workspace: workspace,
-		model:     model,
-		seed:      seed,
-		state:     domain.SessionState{Stream: domain.StreamIdle},
-		panel:     panelui.NewState(),
-		expanded:  make(map[string]bool),
+		id:           id,
+		title:        title,
+		workspace:    workspace,
+		model:        model,
+		seed:         seed,
+		state:        domain.SessionState{Stream: domain.StreamIdle},
+		panel:        panelui.NewState(),
+		expanded:     make(map[string]bool),
+		commands:     desktopCommands(),
+		historyIndex: -1,
 	}
 }
 
@@ -422,6 +431,11 @@ func (a *app) attach(c *chat, launch session.Launch) {
 			if c.state.Title == "" {
 				c.state.Title = snap.Meta.Title
 			}
+			if len(c.history) == 0 {
+				c.history = historyFromBlocks(c.state.Blocks)
+				c.historyIndex = -1
+				c.historyDraft = ""
+			}
 		}
 		if c.state.ThinkingLevel == "" {
 			c.state.ThinkingLevel = snap.Meta.ThinkingLevel
@@ -519,7 +533,7 @@ func (a *app) applyDraftSelection(c *chat, client session.Client, model *session
 	}()
 }
 
-// loadCommands 按需拉取会话可用斜杠命令并投影到输入区。
+// loadCommands 按需拉取会话可用斜杠命令并与内置命令合并。
 func (a *app) loadCommands(c *chat, client session.Client) {
 	commands, err := client.Commands(context.Background())
 	a.update(func() {
@@ -527,7 +541,7 @@ func (a *app) loadCommands(c *chat, client session.Client) {
 			c.commandsLoaded = false
 			return
 		}
-		c.commands = commands
+		c.commands = mergeCommands(commands)
 	})
 }
 
@@ -705,13 +719,32 @@ func (a *app) busy(c *chat) bool {
 	return c.waiting || c.state.Stream == domain.StreamStreaming
 }
 
-// send 发送用户输入；连接中先排队，附着完成后自动发出。
+// send 发送用户输入；桌面端内置斜杠命令先本地执行，其余交给 seed。
 func (a *app) send(c *chat, text string) {
 	text = strings.TrimSpace(text)
-	if text == "" || a.busy(c) {
+	if text == "" {
 		return
 	}
+	if a.runBuiltinCommand(c, text) {
+		c.draft = ""
+		if !a.closed.Load() {
+			a.refresh()
+		}
+		return
+	}
+	command := extensionCommand(c, text)
+	if a.busy(c) && !command {
+		return
+	}
+	a.recordHistory(c, text)
 	a.adoptPending(c)
+	if command {
+		if c.client != nil {
+			c.draft = ""
+			a.dispatchCommand(c, text)
+		}
+		return
+	}
 	if c.client == nil {
 		if c.attached && !c.connecting {
 			c.attached = false

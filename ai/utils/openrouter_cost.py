@@ -4,8 +4,6 @@ from typing import Any, TypedDict
 
 from ..types import Usage
 
-type OpenRouterFiniteCost = float
-
 
 class OpenRouterCostDetails(TypedDict, total=False):
     # Total inference cost billed through the user's upstream provider account, when available.

@@ -15,7 +15,6 @@ from ai.types import (
     SimpleStreamOptions,
     ToolResultMessage,
 )
-from ai.utils.event_stream import EventStream
 from ai.utils.validation import validate_tool_arguments
 
 from .types import (
@@ -29,7 +28,7 @@ from .types import (
     ShouldStopAfterTurnContext,
     StreamFn,
 )
-from .utils import maybe_await, now_ms, spawn
+from .utils import maybe_await, now_ms
 
 
 def default_stream_fn(
@@ -101,65 +100,6 @@ def extract_tool_calls(message: AssistantMessage) -> list[AgentToolCall]:
     return calls
 
 
-def agent_loop(
-    prompts: list[AgentMessage],
-    context: AgentContext,
-    config: AgentLoopConfig,
-    signal: Any = None,
-    stream_fn: StreamFn | None = None,
-) -> EventStream:
-    """用新的 prompt 消息启动 agent 循环。
-
-    prompt 会被加入上下文，并围绕它发出事件。
-    """
-    stream = create_agent_stream()
-
-    async def _run() -> None:
-        messages = await run_agent_loop(
-            prompts,
-            context,
-            config,
-            lambda event: stream.push(event),
-            signal,
-            stream_fn,
-        )
-        stream.end(messages)
-
-    spawn(_run())
-    return stream
-
-
-def agent_loop_continue(
-    context: AgentContext,
-    config: AgentLoopConfig,
-    signal: Any = None,
-    stream_fn: StreamFn | None = None,
-) -> EventStream:
-    """从当前上下文继续 agent 循环，不添加新消息。
-
-    用于重试——上下文里已经有 user 消息或工具结果。
-
-    **重要：**上下文中的最后一条消息经 ``convertToLlm`` 后必须是 ``user`` 或
-    ``toolResult`` 消息，否则 LLM provider 会拒绝请求。这里无法校验，
-    因为 ``convertToLlm`` 每回合只调用一次。
-    """
-    validate_continuation(context)
-    stream = create_agent_stream()
-
-    async def _run() -> None:
-        messages = await run_agent_loop_continue(
-            context,
-            config,
-            lambda event: stream.push(event),
-            signal,
-            stream_fn,
-        )
-        stream.end(messages)
-
-    spawn(_run())
-    return stream
-
-
 def validate_continuation(context: AgentContext) -> None:
     """继续运行要求上下文非空且最后一条不是 assistant 消息。"""
     if not context["messages"]:
@@ -210,14 +150,6 @@ async def run_agent_loop_continue(
     return new_messages
 
 
-def create_agent_stream() -> EventStream:
-    """创建以 agent_end 事件结束的 EventStream。"""
-    return EventStream[AgentEvent, list[AgentMessage]](
-        lambda event: event["type"] == "agent_end",
-        lambda event: event["messages"] if event["type"] == "agent_end" else [],
-    )
-
-
 async def run_loop(
     initial_context: AgentContext,
     new_messages: list[AgentMessage],
@@ -226,7 +158,7 @@ async def run_loop(
     emit: AgentEventSink,
     stream_fn: StreamFn | None = None,
 ) -> None:
-    """``agent_loop`` 与 ``agent_loop_continue`` 共享的主循环逻辑。
+    """``run_agent_loop`` 与 ``run_agent_loop_continue`` 共享的主循环逻辑。
 
     双层循环：
       - 内层：只要有工具调用或待注入消息就继续（一轮 = 一次模型请求 + 一批工具执行）

@@ -101,6 +101,12 @@ type ContextUsage struct {
 	Window  int
 }
 
+// ForkMessage 是可供分叉的用户消息。
+type ForkMessage struct {
+	EntryID string
+	Text    string
+}
+
 // Entry 是侧栏启动时发现的会话元数据。
 type Entry struct {
 	ID       string
@@ -138,6 +144,14 @@ type Client interface {
 	Rename(ctx context.Context, name string) error
 	// Stats 返回当前上下文用量。
 	Stats(ctx context.Context) (ContextUsage, error)
+	// Compact 手动压缩当前会话上下文；instructions 可为空。
+	Compact(ctx context.Context, instructions string) error
+	// ForkMessages 返回可供分叉的用户消息。
+	ForkMessages(ctx context.Context) ([]ForkMessage, error)
+	// Fork 在指定用户消息之前创建新分支。
+	Fork(ctx context.Context, entryID string) error
+	// Clone 在当前叶节点创建新分支。
+	Clone(ctx context.Context) error
 	// Events 返回规范化事件流；关闭客户端后通道关闭。
 	Events() <-chan domain.Event
 	// Close 释放连接与事件通道。

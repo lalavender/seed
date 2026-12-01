@@ -48,6 +48,15 @@ addopts = "--import-mode=importlib"
 include = ["ai*", "agent*", "ui*", "coding_agent*"]
 exclude = ["tests*", "docs*"]
 
+[tool.setuptools.package-data]
+"ai.providers" = ["data/*.json", "data/.manifest.json"]
+coding_agent = [
+    "core/export_html/*",
+    "core/export_html/vendor/*",
+    "modes/interactive/assets/*",
+    "modes/interactive/theme/*.json",
+]
+
 [tool.basedpyright]
 include = ["coding_agent","ai","agent","ui/tui/"]
 typeCheckingMode = "standard"

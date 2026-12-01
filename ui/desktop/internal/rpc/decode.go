@@ -175,8 +175,8 @@ func decodeEvent(line []byte, eventType string) (Record, error) {
 			return Record{}, eventError(eventType, err)
 		}
 		ev = domain.QueueUpdated{
-			Steering: messagesFromWire(w.Steering),
-			FollowUp: messagesFromWire(w.FollowUp),
+			Steering: w.Steering,
+			FollowUp: w.FollowUp,
 		}
 	case "compaction_start":
 		var w compactionEndWire
@@ -234,11 +234,14 @@ func decodeEvent(line []byte, eventType string) (Record, error) {
 			return Record{}, eventError(eventType, err)
 		}
 		ev = domain.ExtensionUIRequested{
-			ID:      w.ID,
-			Method:  w.Method,
-			Title:   w.Title,
-			Message: w.Message,
-			Options: w.Options,
+			ID:         w.ID,
+			Method:     w.Method,
+			Title:      w.Title,
+			Message:    w.Message,
+			Options:    w.Options,
+			StatusKey:  w.StatusKey,
+			StatusText: w.StatusText,
+			NotifyType: w.NotifyType,
 		}
 	case "extension_error":
 		var w extensionErrorWire

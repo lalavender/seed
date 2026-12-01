@@ -9,7 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
+
+	"github.com/egoist/mygo"
 
 	"seed-desktop/internal/session"
 	"seed-desktop/internal/session/rpcclient"
@@ -22,8 +25,9 @@ func main() {
 		log.Fatal(err)
 	}
 	command := seedCommand(workspace)
+	env := seedEnv()
 	catalog := func(ctx context.Context, dir string) ([]session.Entry, error) {
-		entries, err := rpcclient.ListSessions(ctx, rpcclient.Options{Command: command, Dir: dir})
+		entries, err := rpcclient.ListSessions(ctx, rpcclient.Options{Command: command, Dir: dir, Env: env})
 		if err != nil {
 			return nil, err
 		}
@@ -44,6 +48,7 @@ func main() {
 			Dir:         dir,
 			SessionPath: sessionPath,
 			Launch:      launch,
+			Env:         env,
 		})
 	}
 	if err := ui.Run(ui.Options{Factory: factory, Catalog: catalog, Workspace: workspace}); err != nil {
@@ -51,12 +56,25 @@ func main() {
 	}
 }
 
-// seedCommand 解析 seed 启动命令：环境变量 > 项目 venv 的 Python > PATH seed > uv 回退。
+// seedCommand 解析 seed 启动命令：内置运行时 > 环境变量 > 项目 venv 的 Python >
+// PATH seed > uv 回退。
 func seedCommand(workspace string) []string {
+	if mygo.App.IsPackaged() {
+		if resources, err := mygo.App.Path(mygo.PathResources); err == nil {
+			if command := bundledSeedCommand(resources); command != nil {
+				return command
+			}
+		} else {
+			log.Printf("读取应用资源目录：%v", err)
+		}
+	}
 	if value := strings.TrimSpace(os.Getenv("SEED_DESKTOP_SEED_COMMAND")); value != "" {
 		return strings.Fields(value)
 	}
 	if root := seedProjectRoot(workspace); root != "" {
+		if python := runtimePython(root); python != "" {
+			return []string{python, "-m", "coding_agent"}
+		}
 		if python := venvPython(root); python != "" {
 			return []string{python, "-m", "coding_agent"}
 		}
@@ -70,6 +88,49 @@ func seedCommand(workspace string) []string {
 		}
 	}
 	return []string{"seed"}
+}
+
+// bundledSeedCommand 返回打包进应用的 Python 启动命令；运行时缺失时返回 nil。
+func bundledSeedCommand(resources string) []string {
+	dir := filepath.Join(resources, "seed-runtime", "python")
+	python := filepath.Join(dir, "bin", "python3")
+	if runtime.GOOS == "windows" {
+		python = filepath.Join(dir, "python.exe")
+	}
+	if info, err := os.Stat(python); err != nil || info.IsDir() {
+		log.Printf("内置 Python 运行时不存在：%s", python)
+		return nil
+	}
+	return []string{python, "-m", "coding_agent"}
+}
+
+// seedEnv 返回 seed 子进程需要的环境变量：隔离用户 site-packages，禁止写入字节码，
+// 统一 UTF-8，并关闭 seed 自己的版本检查。
+func seedEnv() []string {
+	return []string{
+		"PYTHONNOUSERSITE=1",
+		"PYTHONDONTWRITEBYTECODE=1",
+		"PYTHONUTF8=1",
+		"SEED_SKIP_VERSION_CHECK=1",
+	}
+}
+
+// runtimePython 返回仓库 runtime/<os>-<arch>/python 下的内置解释器。
+func runtimePython(root string) string {
+	dir := filepath.Join(root, "runtime", runtime.GOOS+"-"+runtime.GOARCH, "python")
+	candidates := []string{
+		filepath.Join(dir, "bin", "python3"),
+		filepath.Join(dir, "bin", "python"),
+	}
+	if runtime.GOOS == "windows" {
+		candidates = []string{filepath.Join(dir, "python.exe")}
+	}
+	for _, candidate := range candidates {
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	return ""
 }
 
 // venvPython 返回项目虚拟环境里的 Python 解释器；直接启动可避免 uv 包装进程成为孤儿。

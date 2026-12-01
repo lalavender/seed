@@ -7,7 +7,6 @@ from agent.harness.compaction.branch_summarization import (
     prepare_branch_entries,
 )
 from agent.harness.compaction.compaction import (
-    DEFAULT_COMPACTION_SETTINGS,
     calculate_context_tokens,
     compact,
     estimate_context_tokens,
@@ -15,15 +14,26 @@ from agent.harness.compaction.compaction import (
     find_cut_point,
     find_turn_start_index,
     generate_summary,
-    get_last_assistant_usage,
     prepare_compaction,
     serialize_conversation,
     should_compact,
 )
-from agent.harness.session import SessionManager, build_session_context
-from agent.harness.types import get_or_throw
+from agent.harness.session import SessionManager
+from agent.harness.session.manager import build_session_context
 
 from .helpers import FauxModels, assistant_message, model, tool_call, user_message
+
+DEFAULT_COMPACTION_SETTINGS = {
+    "enabled": True,
+    "reserveTokens": 16384,
+    "keepRecentTokens": 20000,
+}
+
+
+def get_or_throw(result):
+    if result["ok"] is False:
+        raise result["error"]
+    return result["value"]
 
 
 def usage(
@@ -259,35 +269,6 @@ class CompactionTest(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(estimate_tokens(compaction_summary_message), 0)
         self.assertEqual(estimate_tokens({"role": "unknown", "timestamp": 1}), 0)
 
-        self.assertEqual(
-            get_last_assistant_usage(
-                [
-                    self.entries.message_entry(user_message("user")),
-                    self.entries.message_entry(assistant),
-                ]
-            ),
-            usage(10, 5, 3, 2),
-        )
-        self.assertIsNone(
-            get_last_assistant_usage(
-                [
-                    self.entries.message_entry({**assistant, "stopReason": "aborted"}),
-                    self.entries.message_entry({**assistant, "stopReason": "error"}),
-                ]
-            )
-        )
-        self.assertEqual(
-            get_last_assistant_usage(
-                [
-                    self.entries.message_entry(user_message("user")),
-                    self.entries.message_entry(assistant),
-                    self.entries.message_entry(
-                        assistant_message("partial", usage=usage(0, 0))
-                    ),
-                ]
-            ),
-            usage(10, 5, 3, 2),
-        )
         self.assertIsNone(
             estimate_context_tokens([user_message("no usage")])["lastUsageIndex"]
         )

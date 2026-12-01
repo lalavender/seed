@@ -163,6 +163,33 @@ func TestDecodeExtensionUI(t *testing.T) {
 	}
 }
 
+func TestDecodeExtensionStatus(t *testing.T) {
+	set, err := DecodeLine([]byte(`{"type":"extension_ui_request","id":"s1","method":"setStatus","statusKey":"goal","statusText":"Goal paused: need key"}`))
+	if err != nil {
+		t.Fatalf("解码 setStatus：%v", err)
+	}
+	ev, ok := set.Event.(domain.ExtensionUIRequested)
+	if !ok || ev.StatusKey != "goal" || ev.StatusText == nil || *ev.StatusText != "Goal paused: need key" {
+		t.Fatalf("setStatus 事件 = %+v", set.Event)
+	}
+	clear, err := DecodeLine([]byte(`{"type":"extension_ui_request","id":"s2","method":"setStatus","statusKey":"goal","statusText":null}`))
+	if err != nil {
+		t.Fatalf("解码清除：%v", err)
+	}
+	ev, ok = clear.Event.(domain.ExtensionUIRequested)
+	if !ok || ev.StatusText != nil {
+		t.Fatalf("清除事件 = %+v", clear.Event)
+	}
+	notify, err := DecodeLine([]byte(`{"type":"extension_ui_request","id":"n1","method":"notify","message":"目标已暂停","notifyType":"warning"}`))
+	if err != nil {
+		t.Fatalf("解码 notify：%v", err)
+	}
+	ev, ok = notify.Event.(domain.ExtensionUIRequested)
+	if !ok || ev.Method != "notify" || ev.Message != "目标已暂停" || ev.NotifyType != "warning" {
+		t.Fatalf("notify 事件 = %+v", notify.Event)
+	}
+}
+
 func TestDecodeErrors(t *testing.T) {
 	records := decodeAll(t, "errors")
 	if len(records) != 2 {
@@ -197,7 +224,7 @@ func TestDecodeSyntheticEvents(t *testing.T) {
 		want string
 	}{
 		{"turn_start", `{"type":"turn_start"}`, "domain.TurnStarted"},
-		{"queue_update", `{"type":"queue_update","steering":[{"role":"user","content":"停","timestamp":1}],"followUp":[]}`, "domain.QueueUpdated"},
+		{"queue_update", `{"type":"queue_update","steering":["停"],"followUp":[]}`, "domain.QueueUpdated"},
 		{"compaction_start", `{"type":"compaction_start","reason":"overflow"}`, "domain.CompactionStarted"},
 		{"compaction_end", `{"type":"compaction_end","reason":"manual","aborted":false}`, "domain.CompactionEnded"},
 		{"auto_retry_start", `{"type":"auto_retry_start","attempt":2,"maxAttempts":3,"delayMs":1000,"errorMessage":"overloaded"}`, "domain.AutoRetryStarted"},

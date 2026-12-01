@@ -9,9 +9,6 @@ from agent.harness.messages import (
     create_compaction_summary_message,
     create_custom_message,
 )
-from agent.harness.prompt_templates import parse_command_args, substitute_args
-from agent.harness.system_prompt import format_skills_for_system_prompt
-from agent.harness.utils.shell_output import sanitize_binary_output
 from agent.harness.utils.truncate import (
     format_size,
     truncate_head,
@@ -267,23 +264,6 @@ class MessagesTest(unittest.TestCase):
         self.assertEqual(custom["display"], True)
 
 
-class PromptArgsTest(unittest.TestCase):
-    def test_parse_command_args(self) -> None:
-        self.assertEqual(parse_command_args("a \"b c\" 'd e'"), ["a", "b c", "d e"])
-        self.assertEqual(parse_command_args("  a   b  "), ["a", "b"])
-        self.assertEqual(parse_command_args(""), [])
-
-    def test_substitute_args(self) -> None:
-        content = "$1 $2 ${@:2} ${@:1:2} $ARGUMENTS $@"
-        self.assertEqual(
-            substitute_args(content, ["one", "two", "three"]),
-            "one two two three one two one two three one two three",
-        )
-
-    def test_unknown_placeholder_is_empty(self) -> None:
-        self.assertEqual(substitute_args("[$5]", ["a"]), "[]")
-
-
 class FrontmatterTest(unittest.TestCase):
     def test_parses_mapping_and_body(self) -> None:
         parsed = parse_frontmatter("---\nname: x\ndescription: 描述\n---\n正文")
@@ -311,35 +291,6 @@ class FrontmatterTest(unittest.TestCase):
 
     def test_strip_frontmatter(self) -> None:
         self.assertEqual(strip_frontmatter("---\nname: x\n---\n正文"), "正文")
-
-
-class SystemPromptTest(unittest.TestCase):
-    def test_format_skills(self) -> None:
-        self.assertEqual(format_skills_for_system_prompt([]), "")
-        hidden = [
-            {
-                "name": "hidden",
-                "description": "d",
-                "filePath": "/x",
-                "content": "c",
-                "disableModelInvocation": True,
-            }
-        ]
-        self.assertEqual(format_skills_for_system_prompt(hidden), "")
-
-        block = format_skills_for_system_prompt(
-            [{"name": "a&b", "description": "<d>", "filePath": "/x", "content": "c"}]
-        )
-        self.assertIn("<name>a&amp;b</name>", block)
-        self.assertIn("<description>&lt;d&gt;</description>", block)
-        self.assertIn("<location>/x</location>", block)
-        self.assertIn("</available_skills>", block)
-
-
-class ShellOutputTest(unittest.TestCase):
-    def test_sanitize_binary_output(self) -> None:
-        self.assertEqual(sanitize_binary_output("a\x00b\x1fc\t\nd\re"), "abc\t\nd\re")
-        self.assertEqual(sanitize_binary_output("ok\ufff9bad"), "okbad")
 
 
 if __name__ == "__main__":

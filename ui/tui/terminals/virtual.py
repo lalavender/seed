@@ -4,7 +4,6 @@ The upstream implementation uses ``@xterm/headless``. This port uses ``pyte``
 to provide a comparable ANSI screen model without a native dependency.
 """
 
-import asyncio
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -131,33 +130,8 @@ class VirtualTerminal(Terminal):
         if self._resize_handler is not None:
             self._resize_handler()
 
-    async def flush(self) -> None:
-        return None
-
     def get_viewport(self) -> list[str]:
         return list(self._screen.display)
 
-    def get_scroll_buffer(self) -> list[str]:
-        history_lines = [self._line_to_text(line) for line in self._screen.history.top]
-        return history_lines + self.get_viewport()
-
-    def clear(self) -> None:
-        self._screen.reset()
-        self.writes.clear()
-
-    def reset(self) -> None:
-        self._screen.reset()
-        self.writes.clear()
-
     def get_cursor_position(self) -> CursorPosition:
         return CursorPosition(self._screen.cursor.x, self._screen.cursor.y)
-
-    async def wait_for_render(self) -> None:
-        await asyncio.sleep(0)
-        await self.flush()
-
-    def _line_to_text(self, line: dict[int, pyte.screens.Char]) -> str:
-        chars = [
-            line[index].data if index in line else " " for index in range(self._columns)
-        ]
-        return "".join(chars)

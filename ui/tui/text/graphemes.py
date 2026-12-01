@@ -1,7 +1,5 @@
 """Grapheme segmentation."""
 
-from collections.abc import Iterator
-
 import regex
 
 _CLUSTER = regex.compile(r"\X")
@@ -10,12 +8,6 @@ _CLUSTER = regex.compile(r"\X")
 def graphemes(text: str) -> list[str]:
     """Split text into extended grapheme clusters (UAX #29)."""
     return _CLUSTER.findall(text)
-
-
-def iter_graphemes(text: str) -> Iterator[str]:
-    """Iterate grapheme clusters without materializing the full list."""
-    for match in _CLUSTER.finditer(text):
-        yield match.group(0)
 
 
 CJK_BREAK_REGEX = regex.compile(

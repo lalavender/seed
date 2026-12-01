@@ -1,7 +1,7 @@
 import asyncio
 import unittest
 
-from agent.agent_loop import agent_loop, agent_loop_continue
+from agent.agent_loop import run_agent_loop, run_agent_loop_continue
 from agent.types import AgentToolDefinition, agent_tool_result
 
 from .helpers import (
@@ -55,10 +55,12 @@ def config(**overrides):
 
 async def run_loop_to_end(prompts, context, cfg, stream_fn, signal=None):
     events = []
-    stream = agent_loop(prompts, context, cfg, signal, stream_fn)
-    async for event in stream:
+
+    async def emit(event):
         events.append(event)
-    return events, await stream.result()
+
+    messages = await run_agent_loop(prompts, context, cfg, emit, signal, stream_fn)
+    return events, messages
 
 
 class AgentLoopTest(unittest.IsolatedAsyncioTestCase):
@@ -699,15 +701,17 @@ class AgentLoopTest(unittest.IsolatedAsyncioTestCase):
     async def test_agent_loop_continue(self) -> None:
         context = {"systemPrompt": "", "messages": [user_message("hello")], "tools": []}
         events = []
-        stream = agent_loop_continue(
+
+        async def emit(event):
+            events.append(event)
+
+        messages = await run_agent_loop_continue(
             context,
             config(),
+            emit,
             None,
             lambda _m, _c, _o: stream_from_message(assistant_message("hi")),
         )
-        async for event in stream:
-            events.append(event)
-        messages = await stream.result()
         self.assertEqual([message["role"] for message in messages], ["assistant"])
         self.assertNotIn(
             "message_start_message_user",
@@ -715,14 +719,22 @@ class AgentLoopTest(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_agent_loop_continue_validations(self) -> None:
+        async def emit(_event):
+            pass
+
         with self.assertRaises(ValueError):
-            agent_loop_continue(
-                {"systemPrompt": "", "messages": [], "tools": []}, config()
+            await run_agent_loop_continue(
+                {"systemPrompt": "", "messages": [], "tools": []}, config(), emit
             )
         with self.assertRaises(ValueError):
-            agent_loop_continue(
-                {"systemPrompt": "", "messages": [assistant_message("x")], "tools": []},
+            await run_agent_loop_continue(
+                {
+                    "systemPrompt": "",
+                    "messages": [assistant_message("x")],
+                    "tools": [],
+                },
                 config(),
+                emit,
             )
 
 

@@ -23,9 +23,6 @@ class HttpResponse:
     def ok(self) -> bool:
         return 200 <= self.status < 300
 
-    def error_field(self, name: str) -> Any:
-        return self.body.get(name) if isinstance(self.body, dict) else None
-
 
 async def request(
     method: str,

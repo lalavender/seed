@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"slices"
 	"testing"
 )
 
@@ -44,6 +46,25 @@ func TestSeedCommandFindsSeedOnPath(t *testing.T) {
 	got := seedCommand(project)
 	if !reflect.DeepEqual(got, []string{"seed"}) {
 		t.Fatalf("应使用 PATH 中的 seed：%v", got)
+	}
+}
+
+func TestSeedCommandUsesRuntimePython(t *testing.T) {
+	project := writeProject(t)
+	runtimeDir := filepath.Join(project, "runtime", runtime.GOOS+"-"+runtime.GOARCH, "python")
+	python := filepath.Join(runtimeDir, "bin", "python3")
+	if runtime.GOOS == "windows" {
+		python = filepath.Join(runtimeDir, "python.exe")
+	}
+	if err := os.MkdirAll(filepath.Dir(python), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutable(t, filepath.Dir(python), filepath.Base(python))
+	t.Setenv("SEED_DESKTOP_SEED_COMMAND", "")
+	t.Setenv("PATH", t.TempDir())
+	want := []string{python, "-m", "coding_agent"}
+	if got := seedCommand(project); !reflect.DeepEqual(got, want) {
+		t.Fatalf("应优先使用 runtime Python：%v", got)
 	}
 }
 
@@ -86,6 +107,43 @@ func TestSeedCommandWithoutAnySource(t *testing.T) {
 	got := seedCommand(project)
 	if !reflect.DeepEqual(got, []string{"seed"}) {
 		t.Fatalf("无可用来源时应保留 seed：%v", got)
+	}
+}
+
+func TestBundledSeedCommand(t *testing.T) {
+	resources := t.TempDir()
+	dir := filepath.Join(resources, "seed-runtime", "python")
+	python := filepath.Join(dir, "bin", "python3")
+	if runtime.GOOS == "windows" {
+		python = filepath.Join(dir, "python.exe")
+	}
+	if err := os.MkdirAll(filepath.Dir(python), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutable(t, filepath.Dir(python), filepath.Base(python))
+	want := []string{python, "-m", "coding_agent"}
+	if got := bundledSeedCommand(resources); !reflect.DeepEqual(got, want) {
+		t.Fatalf("内置运行时命令不符：%v", got)
+	}
+}
+
+func TestBundledSeedCommandMissing(t *testing.T) {
+	if got := bundledSeedCommand(t.TempDir()); got != nil {
+		t.Fatalf("缺少运行时应返回 nil：%v", got)
+	}
+}
+
+func TestSeedEnv(t *testing.T) {
+	got := seedEnv()
+	for _, want := range []string{
+		"PYTHONNOUSERSITE=1",
+		"PYTHONDONTWRITEBYTECODE=1",
+		"PYTHONUTF8=1",
+		"SEED_SKIP_VERSION_CHECK=1",
+	} {
+		if !slices.Contains(got, want) {
+			t.Fatalf("缺少环境变量 %q：%v", want, got)
+		}
 	}
 }
 

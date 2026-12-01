@@ -65,6 +65,7 @@ from .bash_executor import BashResult, execute_bash_with_operations
 from .export_html import export_session_to_html
 from .export_html.tool_renderer import create_tool_html_renderer
 from .extensions.runner import ExtensionRunner, emit_session_shutdown_event
+from .extensions.types import ToolInfo
 from .extensions.wrapper import wrap_registered_tools
 from .messages import BashExecutionMessage, CustomMessage
 from .prompt_templates import PromptTemplate, expand_prompt_template
@@ -96,7 +97,6 @@ if TYPE_CHECKING:
         ToolExecutionEndEvent,
         ToolExecutionStartEvent,
         ToolExecutionUpdateEvent,
-        ToolInfo,
         TreePreparation,
         TurnEndEvent,
         TurnStartEvent,
@@ -897,18 +897,20 @@ class AgentSession:
 
     def getAllTools(self) -> list[ToolInfo]:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """获取所有配置工具的名称、描述、参数 schema、提示指南与来源元数据。"""
-        return [
-            {
-                "name": entry["definition"].name,
-                "description": entry["definition"].description,
-                "parameters": entry["definition"].parameters,
-                "promptGuidelines": getattr(
-                    entry["definition"], "promptGuidelines", None
-                ),
-                "sourceInfo": entry["sourceInfo"],
-            }
-            for entry in self._tool_definitions.values()
-        ]
+        tools: list[ToolInfo] = []
+        for entry in self._tool_definitions.values():
+            definition = entry["definition"]
+            info = ToolInfo(
+                name=definition.get("name") or "",
+                description=definition.get("description") or "",
+                parameters=definition.get("parameters"),
+                sourceInfo=entry["sourceInfo"],
+            )
+            guidelines = definition.get("promptGuidelines")
+            if guidelines:
+                info["promptGuidelines"] = guidelines
+            tools.append(info)
+        return tools
 
     def getToolDefinition(self, name: str) -> ToolDefinition | None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """按名称返回已注册的工具定义。"""
@@ -2622,7 +2624,7 @@ class AgentSession:
             if is_allowed_tool(name)
         }
         for tool in all_custom_tools:
-            definition_registry[tool["definition"].name] = {
+            definition_registry[tool["definition"]["name"]] = {
                 "definition": tool["definition"],
                 "sourceInfo": tool["sourceInfo"],
             }
@@ -2631,9 +2633,7 @@ class AgentSession:
         self._tool_prompt_snippets = {}
         for entry in definition_registry.values():
             definition = entry["definition"]
-            snippet = self._normalize_prompt_snippet(
-                getattr(definition, "promptSnippet", None)
-            )
+            snippet = self._normalize_prompt_snippet(definition.get("promptSnippet"))
             if snippet:
                 self._tool_prompt_snippets[definition["name"]] = snippet
 
@@ -2641,7 +2641,7 @@ class AgentSession:
         for entry in definition_registry.values():
             definition = entry["definition"]
             guidelines = self._normalize_prompt_guidelines(
-                getattr(definition, "promptGuidelines", None)
+                definition.get("promptGuidelines")
             )
             if len(guidelines) > 0:
                 self._tool_prompt_guidelines[definition["name"]] = guidelines

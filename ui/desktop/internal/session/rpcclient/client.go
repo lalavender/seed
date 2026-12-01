@@ -23,11 +23,12 @@ import (
 )
 
 const (
-	requestTimeout  = 30 * time.Second
-	shutdownGrace   = 5 * time.Second
-	maxLineBytes    = 16 << 20
-	eventsBuffer    = 4096
-	stderrTailBytes = 8 << 10
+	requestTimeout    = 30 * time.Second
+	compactionTimeout = 2 * time.Minute
+	shutdownGrace     = 5 * time.Second
+	maxLineBytes      = 16 << 20
+	eventsBuffer      = 4096
+	stderrTailBytes   = 8 << 10
 )
 
 // Options 配置 seed 子进程。
@@ -341,6 +342,56 @@ func (c *Client) SetThinking(ctx context.Context, level string) error {
 	return err
 }
 
+// Compact 手动压缩当前会话上下文；压缩可能超过普通请求时限。
+func (c *Client) Compact(ctx context.Context, instructions string) error {
+	command := map[string]any{"type": "compact"}
+	if instructions != "" {
+		command["customInstructions"] = instructions
+	}
+	_, err := c.requestWithTimeout(ctx, command, compactionTimeout)
+	return err
+}
+
+// ForkMessages 返回可供分叉的用户消息。
+func (c *Client) ForkMessages(ctx context.Context) ([]session.ForkMessage, error) {
+	resp, err := c.request(ctx, map[string]any{"type": "get_fork_messages"})
+	if err != nil {
+		return nil, err
+	}
+	var data struct {
+		Messages []struct {
+			EntryID string `json:"entryId"`
+			Text    string `json:"text"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(resp.Data, &data); err != nil {
+		return nil, fmt.Errorf("解码分叉消息：%w", err)
+	}
+	messages := make([]session.ForkMessage, 0, len(data.Messages))
+	for _, message := range data.Messages {
+		if message.EntryID == "" {
+			continue
+		}
+		messages = append(messages, session.ForkMessage{
+			EntryID: message.EntryID,
+			Text:    message.Text,
+		})
+	}
+	return messages, nil
+}
+
+// Fork 在指定用户消息之前创建新分支。
+func (c *Client) Fork(ctx context.Context, entryID string) error {
+	_, err := c.request(ctx, map[string]any{"type": "fork", "entryId": entryID})
+	return err
+}
+
+// Clone 在当前叶节点创建新分支。
+func (c *Client) Clone(ctx context.Context) error {
+	_, err := c.request(ctx, map[string]any{"type": "clone"})
+	return err
+}
+
 // Commands 拉取可通过提示词触发的斜杠命令。
 func (c *Client) Commands(ctx context.Context) ([]session.Command, error) {
 	resp, err := c.request(ctx, map[string]any{"type": "get_commands"})
@@ -499,6 +550,11 @@ func (c *Client) Close() error {
 
 // request 发送命令并等待同 id 的响应；事件由读取协程另行投递。
 func (c *Client) request(ctx context.Context, command map[string]any) (rpc.Response, error) {
+	return c.requestWithTimeout(ctx, command, requestTimeout)
+}
+
+// requestWithTimeout 发送命令并按指定上限等待响应。
+func (c *Client) requestWithTimeout(ctx context.Context, command map[string]any, timeout time.Duration) (rpc.Response, error) {
 	id := fmt.Sprintf("d%d", c.nextID.Add(1))
 	command["id"] = id
 	data, err := json.Marshal(command)
@@ -524,7 +580,7 @@ func (c *Client) request(ctx context.Context, command map[string]any) (rpc.Respo
 	if err != nil {
 		return rpc.Response{}, fmt.Errorf("发送命令：%w", err)
 	}
-	timer := time.NewTimer(requestTimeout)
+	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	select {
 	case resp := <-ch:

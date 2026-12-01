@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -18,13 +19,15 @@ var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh"
 func Composer(c *myui.Context, m components.Model) {
 	p := m.Palette
 	myui.Column(c).Padding(10, 24, 8, 24).Gap(8).Children(func() {
-		if _, active := slashQuery(m); active {
-			if len(m.Current.Commands) == 0 {
+		if m.Current.Slash != nil {
+			if m.Actions.EnsureCommands != nil {
 				m.Actions.EnsureCommands()
 			}
 			if matches := slashMatches(m); len(matches) > 0 {
 				slashPalette(c, m, matches)
 			}
+		} else if m.Current.Mention != nil {
+			mentionPalette(c, m)
 		}
 		card := components.ContentColumn(c).Background(p.Surface()).Radius(12).
 			Border(1, p.Border())
@@ -33,7 +36,65 @@ func Composer(c *myui.Context, m components.Model) {
 				Lines(2, 8).Padding(12, 12, 0, 12).AutoFocus().
 				PlaceholderColor(p.Muted()).CaretColor(p.AccentInk()).
 				SelectionColor(p.Selection())
+			start, end := in.TextSelection()
+			atStart := start == 0 && end == 0
 			in.OnTextKey(func(k myui.TextKey) bool {
+				if slash := m.Current.Slash; slash != nil && slash.Selected != nil {
+					if matches := slashMatches(m); len(matches) > 0 {
+						switch {
+						case k.Key == myui.KeyUp && k.Mods == 0:
+							m.Actions.MoveSlash(k.Text(), -1)
+							return true
+						case k.Key == myui.KeyDown && k.Mods == 0:
+							m.Actions.MoveSlash(k.Text(), 1)
+							return true
+						case k.Key == myui.KeyEscape && k.Mods == 0:
+							m.Actions.DismissSlash(k.Text())
+							return true
+						case k.Key == myui.KeyTab && k.Mods == 0:
+							if text := m.Actions.PickSlash(k.Text()); text != "" {
+								k.SetText(text)
+								return true
+							}
+						case k.Key == myui.KeyEnter && k.Mods == 0:
+							if text := m.Actions.PickSlash(k.Text()); text != "" {
+								m.Actions.Send(text)
+								k.SetText("")
+								return true
+							}
+						}
+					}
+				}
+				if mention := m.Current.Mention; mention != nil && len(mention.Rows) > 0 {
+					switch {
+					case k.Key == myui.KeyUp && k.Mods == 0:
+						m.Actions.MoveMention(k.Text(), -1)
+						return true
+					case k.Key == myui.KeyDown && k.Mods == 0:
+						m.Actions.MoveMention(k.Text(), 1)
+						return true
+					case k.Key == myui.KeyEscape && k.Mods == 0:
+						m.Actions.DismissMention(k.Text())
+						return true
+					case (k.Key == myui.KeyTab || k.Key == myui.KeyEnter) && k.Mods == 0:
+						k.SetText(m.Actions.PickMention(k.Text(), -1))
+						return true
+					}
+				}
+				if k.Mods == 0 && m.Actions.History != nil {
+					switch k.Key {
+					case myui.KeyUp:
+						if text, handled := m.Actions.History(k.Text(), -1, atStart); handled {
+							k.SetText(text)
+							return true
+						}
+					case myui.KeyDown:
+						if text, handled := m.Actions.History(k.Text(), 1, atStart); handled {
+							k.SetText(text)
+							return true
+						}
+					}
+				}
 				if k.Mods == myui.Cmd {
 					switch k.Key {
 					case myui.KeyUp:
@@ -82,11 +143,7 @@ func slashQuery(m components.Model) (string, bool) {
 	if draft == nil {
 		return "", false
 	}
-	text := *draft
-	if !strings.HasPrefix(text, "/") || strings.ContainsAny(text, " \n") {
-		return "", false
-	}
-	return strings.ToLower(strings.TrimPrefix(text, "/")), true
+	return components.SlashQuery(*draft)
 }
 
 // slashMatches 返回与输入开头斜杠片段匹配的命令。
@@ -95,46 +152,139 @@ func slashMatches(m components.Model) []session.Command {
 	if !active {
 		return nil
 	}
-	matches := make([]session.Command, 0, len(m.Current.Commands))
-	for _, command := range m.Current.Commands {
-		if strings.HasPrefix(strings.ToLower(command.Name), query) {
-			matches = append(matches, command)
-		}
-	}
-	if len(matches) > 8 {
-		matches = matches[:8]
-	}
-	return matches
+	return components.SlashMatches(m.Current.Commands, query)
 }
 
-// slashPalette 是输入区上方的斜杠命令候选，点击插入命令。
+// slashPalette 是输入区上方的斜杠命令候选；↑↓ 选择，Tab 补全，Enter 执行。
 func slashPalette(c *myui.Context, m components.Model, commands []session.Command) {
+	view := m.Current.Slash
+	if view == nil {
+		return
+	}
+	p := m.Palette
+	selected := 0
+	if view.Selected != nil {
+		selected = min(max(*view.Selected, 0), len(commands)-1)
+	}
+	panel := components.ContentColumn(c).Background(p.Surface()).Radius(8).
+		Border(1, p.Border()).Padding(4).Clip()
+	panel.Children(func() {
+		if view.List != nil {
+			view.List.Key = func(i int) any { return commands[i].Name }
+		}
+		visible := min(len(commands), candidateVisibleRows)
+		myui.List(c, view.List, len(commands), func(i int) {
+			slashRow(c, m, commands[i], i == selected)
+		}).Height(float32(visible) * candidateRowHeight).Clip()
+		myui.Row(c).FillWidth().Padding(4, 8, 2, 8).Children(func() {
+			hint := fmt.Sprintf("%d 项 · ↑↓ 选择 · Tab 补全 · Enter 执行 · Esc 关闭", len(commands))
+			if len(commands) > candidateVisibleRows {
+				hint += " · 滚轮查看"
+			}
+			components.Micro(c, hint, p.Muted())
+		})
+	})
+}
+
+// slashRow 是候选弹层的一行：命令名、说明与来源，选中的一行高亮。
+func slashRow(c *myui.Context, m components.Model, command session.Command, selected bool) {
+	p := m.Palette
+	row := myui.ButtonBase(c).FillWidth().Height(candidateRowHeight).
+		Padding(0, 8).Radius(6).Label(command.Name)
+	switch {
+	case selected:
+		row.Background(p.Selection())
+	case row.Hovered():
+		row.Background(p.SurfaceHover())
+	}
+	row.Children(func() {
+		myui.Row(c).FillWidth().Gap(8).AlignItems(myui.Center).Children(func() {
+			if selected {
+				myui.Box(c).Width(2).Height(14).Radius(999).Background(p.Accent())
+			} else {
+				myui.Box(c).Width(2)
+			}
+			components.Mono(c, "/"+command.Name, 11.5, p.Text()).Width(170)
+			myui.Text(c, command.Description).FontSize(11.5).
+				TextColor(p.Muted()).Grow(1).SingleLine()
+			if command.Source != "" {
+				components.Micro(c, command.Source, p.Muted())
+			}
+		})
+	})
+	row.OnClick(func() {
+		m.Actions.InsertCommand(command.Name)
+	})
+}
+
+// candidateRowHeight 是输入区上方候选行的固定高度。
+const candidateRowHeight float32 = 30
+
+// candidateVisibleRows 是候选弹层一屏显示的行数，其余用滚轮或方向键查看。
+const candidateVisibleRows = 8
+
+// mentionPalette 是输入区上方的 @ 文件候选；点击或按 Tab/Enter 插入路径。
+// 候选超过一屏时可滚轮滚动，↑↓ 选择时会自动滚到可见行。
+func mentionPalette(c *myui.Context, m components.Model) {
+	view := m.Current.Mention
 	p := m.Palette
 	panel := components.ContentColumn(c).Background(p.Surface()).Radius(8).
 		Border(1, p.Border()).Padding(4).Clip()
 	panel.Children(func() {
-		myui.Column(c).Gap(2).Children(func() {
-			for _, command := range commands {
-				row := myui.ButtonBase(c).FillWidth().Padding(5, 8).Radius(6).
-					Label(command.Name)
-				if row.Hovered() {
-					row.Background(p.SurfaceHover())
-				}
-				row.Children(func() {
-					myui.Row(c).FillWidth().Gap(10).AlignItems(myui.Center).Children(func() {
-						components.Mono(c, "/"+command.Name, 11.5, p.Text()).Width(170)
-						myui.Text(c, command.Description).FontSize(11.5).
-							TextColor(p.Muted()).Grow(1).SingleLine()
-						if command.Source != "" {
-							components.Micro(c, command.Source, p.Muted())
-						}
-					})
-				})
-				row.OnClick(func() {
-					m.Actions.InsertCommand(command.Name)
-				})
+		visible := min(len(view.Rows), candidateVisibleRows)
+		myui.List(c, view.List, len(view.Rows), func(i int) {
+			mentionRow(c, m, i, i == view.Selected)
+		}).Height(float32(visible) * candidateRowHeight).Clip()
+		myui.Row(c).FillWidth().Padding(4, 8, 2, 8).Children(func() {
+			count := fmt.Sprintf("%d", len(view.Rows))
+			if view.More {
+				count += "+"
+			}
+			hint := count + " 项 · ↑↓ 选择 · Tab/Enter 插入 · Esc 关闭"
+			if len(view.Rows) > candidateVisibleRows {
+				hint += " · 滚轮查看"
+			}
+			components.Micro(c, hint, p.Muted())
+		})
+	})
+}
+
+// mentionRow 是候选弹层的一行：图标、名称与父目录，选中的一行高亮并带左侧强调条。
+func mentionRow(c *myui.Context, m components.Model, index int, selected bool) {
+	row := m.Current.Mention.Rows[index]
+	p := m.Palette
+	item := myui.ButtonBase(c).FillWidth().Height(candidateRowHeight).
+		Padding(0, 8).Radius(6).Label("@" + row.Path)
+	switch {
+	case selected:
+		item.Background(p.Selection())
+	case item.Hovered():
+		item.Background(p.SurfaceHover())
+	}
+	item.Children(func() {
+		myui.Row(c).FillWidth().Gap(8).AlignItems(myui.Center).Children(func() {
+			if selected {
+				myui.Box(c).Width(2).Height(14).Radius(999).Background(p.Accent())
+			} else {
+				myui.Box(c).Width(2)
+			}
+			icon := components.IconFile
+			color := p.Muted()
+			if row.Dir {
+				icon = components.IconFolder
+				color = p.AccentInk()
+			}
+			myui.Icon(c, icon).FontSize(12).TextColor(color)
+			myui.Text(c, row.Name).FontSize(12).TextColor(p.Text()).
+				SingleLine().Grow(1)
+			if row.Detail != "" {
+				components.Mono(c, row.Detail, 9, p.Muted()).
+					SingleLine().MaxWidth(260)
 			}
 		})
+	})
+	item.OnClick(func() {
+		*m.Current.Draft = m.Actions.PickMention(*m.Current.Draft, index)
 	})
 }
 

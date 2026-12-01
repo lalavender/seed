@@ -22,13 +22,6 @@ from .utils import (
 )
 
 
-class CompactionDetails(TypedDict, total=False):
-    """保存在生成的 compaction 条目上的文件操作详情。"""
-
-    readFiles: list[str]
-    modifiedFiles: list[str]
-
-
 def extract_file_operations(
     messages: list[Any],
     entries: list[Any],
@@ -70,13 +63,6 @@ class CompactionSettings(TypedDict):
     keepRecentTokens: int
 
 
-DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
-    "enabled": True,
-    "reserveTokens": 16384,
-    "keepRecentTokens": 20000,
-}
-
-
 def calculate_context_tokens(usage: Usage) -> int:
     """根据 provider 的 usage 计算上下文总 token 数。"""
     return usage.get("totalTokens") or (
@@ -97,17 +83,6 @@ def get_assistant_usage(msg: Any) -> Usage | None:
         and calculate_context_tokens(msg["usage"]) > 0
     ):
         return msg["usage"]
-    return None
-
-
-def get_last_assistant_usage(entries: list[Any]) -> Usage | None:
-    """返回会话条目中最后一条有效 assistant 消息的 usage。"""
-    for index in range(len(entries) - 1, -1, -1):
-        entry = entries[index]
-        if entry["type"] == "message":
-            usage = get_assistant_usage(entry["message"])
-            if usage:
-                return usage
     return None
 
 

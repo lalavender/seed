@@ -44,7 +44,14 @@ func assistantMessage(c *myui.Context, m components.Model, b domain.Block) {
 				markdown.View(c, b.Text, m.Markdown)
 			}
 		})
-		components.CopyReplyButton(c, m, b.ID, "复制回答", p).AlignSelf(myui.Start)
+		actions := myui.Row(c).Gap(4).AlignItems(myui.Center).AlignSelf(myui.Start)
+		actions.Children(func() {
+			components.CopyReplyButton(c, m, b.ID, "复制回答", p)
+			branch := components.BranchReplyButton(c, m, b.ID, "分叉会话", p)
+			if m.Current.Busy || b.Streaming {
+				branch.Disabled(true).Tooltip("生成结束后可分叉")
+			}
+		})
 	})
 }
 

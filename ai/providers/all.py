@@ -1,8 +1,5 @@
 """内置 provider 注册表。"""
 
-import json
-from datetime import datetime
-from pathlib import Path
 from typing import Any, cast
 
 from ..api import (
@@ -19,15 +16,8 @@ from ..api import (
     pi_messages,
 )
 from ..model.models import CreateModelsOptions, Models, Provider, create_models
-from ..model.models_generated import CLASSIFIER_MODELS, IMAGE_MODELS, MODELS
-from ..types import (
-    AnyModel,
-    Api,
-    ClassifierModel,
-    ImageModel,
-    Model,
-    ProviderStreams,
-)
+from ..model.models_generated import MODELS
+from ..types import Api, Model, ProviderStreams
 from .amazon_bedrock import amazon_bedrock_provider
 from .ant_ling import ant_ling_provider
 from .anthropic import anthropic_provider
@@ -91,53 +81,14 @@ def get_builtin_api_implementation(api: Api) -> ProviderStreams | None:
     return _BUILTIN_API_IMPLEMENTATIONS.get(api)
 
 
-_model_data_manifest: dict[str, Any] = json.loads(
-    (Path(__file__).parent / "data" / ".manifest.json").read_text(encoding="utf-8")
-)
-
-
 def _provider_catalog(
     catalog: dict[str, dict[str, Any]], provider: str
 ) -> dict[str, Any]:
     return catalog.get(provider) or {}
 
 
-def get_builtin_model(provider: str, model_id: str) -> Model[Any] | None:
-    """Typed read of one generated built-in chat model."""
-    return cast("Model[Any]", _provider_catalog(MODELS, provider).get(model_id))
-
-
-def get_builtin_image_model(provider: str, model_id: str) -> ImageModel[Any] | None:
-    """Typed read of one generated built-in image model."""
-    return cast(
-        "ImageModel[Any]", _provider_catalog(IMAGE_MODELS, provider).get(model_id)
-    )
-
-
-def get_builtin_classifier_model(
-    provider: str, model_id: str
-) -> ClassifierModel[Any] | None:
-    """Typed read of one generated built-in classifier model."""
-    return cast(
-        "ClassifierModel[Any]",
-        _provider_catalog(CLASSIFIER_MODELS, provider).get(model_id),
-    )
-
-
 def get_builtin_providers() -> list[str]:
     return list(MODELS.keys())
-
-
-def get_builtin_model_data_generated_at() -> int | None:
-    """Generation timestamp shared by all built-in provider catalogs."""
-    generated_at = _model_data_manifest.get("generatedAt")
-    if not isinstance(generated_at, str):
-        return None
-    try:
-        parsed = datetime.fromisoformat(generated_at)
-    except ValueError:
-        return None
-    return int(parsed.timestamp() * 1000)
 
 
 def get_builtin_models(provider: str) -> list[Model[Any]]:
@@ -145,28 +96,6 @@ def get_builtin_models(provider: str) -> list[Model[Any]]:
         cast("Model[Any]", model)
         for model in _provider_catalog(MODELS, provider).values()
     ]
-
-
-def get_builtin_image_models(provider: str) -> list[ImageModel[Any]]:
-    return [
-        cast("ImageModel[Any]", model)
-        for model in _provider_catalog(IMAGE_MODELS, provider).values()
-    ]
-
-
-def get_builtin_classifier_models(provider: str) -> list[ClassifierModel[Any]]:
-    return [
-        cast("ClassifierModel[Any]", model)
-        for model in _provider_catalog(CLASSIFIER_MODELS, provider).values()
-    ]
-
-
-def get_all_builtin_models(provider: str) -> list[AnyModel]:
-    models: list[AnyModel] = []
-    models.extend(cast("Any", get_builtin_models(provider)))
-    models.extend(cast("Any", get_builtin_image_models(provider)))
-    models.extend(cast("Any", get_builtin_classifier_models(provider)))
-    return models
 
 
 def builtin_providers() -> list[Provider]:

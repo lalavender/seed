@@ -11,27 +11,15 @@ class AbortSignal:
     """Minimal AbortSignal equivalent backed by a threading event."""
 
     def __init__(self) -> None:
-        """Create an unaborted signal with no listeners."""
+        """Create an unaborted signal."""
         self._event = threading.Event()
-        self._callbacks: list[Callable[[], None]] = []
 
     @property
     def aborted(self) -> bool:
         return self._event.is_set()
 
-    def add_listener(self, callback: Callable[[], None]) -> None:
-        if self.aborted:
-            callback()
-            return
-        self._callbacks.append(callback)
-
     def _abort(self) -> None:
-        if self._event.is_set():
-            return
         self._event.set()
-        for callback in list(self._callbacks):
-            callback()
-        self._callbacks.clear()
 
 
 class CancellableLoader(Loader):

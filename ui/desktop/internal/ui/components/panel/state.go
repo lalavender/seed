@@ -14,6 +14,7 @@ import (
 
 	"seed-desktop/internal/fonts"
 	"seed-desktop/internal/ui/components"
+	ws "seed-desktop/internal/workspace"
 )
 
 const (
@@ -47,12 +48,6 @@ const (
 	// compactChatWidth 低于该会话宽度时输入区进入紧凑模式。
 	compactChatWidth float32 = 520
 )
-
-// skipDirs 是搜索时跳过的依赖与缓存目录。
-var skipDirs = map[string]bool{
-	".git": true, ".venv": true, "node_modules": true, "__pycache__": true,
-	".uv-cache": true, ".pytest_cache": true, ".ruff_cache": true, ".hypothesis": true,
-}
 
 // Host 是面板操作对应用外壳的依赖。
 type Host interface {
@@ -217,7 +212,7 @@ func OpenTerminal(s *State, workspace string, host Host) {
 	s.open = true
 	if s.term == nil {
 		term, err := terminal.New(terminal.Options{
-			Dir:              expandHome(workspace),
+			Dir:              ws.ExpandHome(workspace),
 			ShellIntegration: true,
 			Font:             terminal.Font{Family: fonts.Mono, Size: 12},
 			Padding:          terminal.Padding{X: 6, Y: 6},
@@ -334,7 +329,7 @@ func SearchRows(s *State, workspace, query string) ([]components.PanelRow, bool)
 	if s.resultsFor == q {
 		return s.results, s.resultsFull
 	}
-	root := expandHome(workspace)
+	root := ws.ExpandHome(workspace)
 	sep := string(filepath.Separator)
 	rows := make([]components.PanelRow, 0, 32)
 	full := false
@@ -351,7 +346,7 @@ func SearchRows(s *State, workspace, query string) ([]components.PanelRow, bool)
 			}
 		}
 		if entry.IsDir() {
-			if path != root && skipDirs[entry.Name()] {
+			if path != root && ws.SkipDir(entry.Name()) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -376,7 +371,7 @@ func SearchRows(s *State, workspace, query string) ([]components.PanelRow, bool)
 // FileRows 把文件树展开为可见行；目录内容按需读取并缓存。
 func FileRows(s *State, workspace string) []components.PanelRow {
 	rows := make([]components.PanelRow, 0, 32)
-	appendRows(s, expandHome(workspace), 0, &rows)
+	appendRows(s, ws.ExpandHome(workspace), 0, &rows)
 	return rows
 }
 
@@ -429,15 +424,4 @@ func listDir(s *State, dir string) ([]fileEntry, error) {
 	})
 	s.entries[dir] = entries
 	return entries, nil
-}
-
-// expandHome 把 ~ 前缀展开为用户主目录；其他路径原样返回。
-func expandHome(path string) string {
-	path = strings.TrimSpace(path)
-	if path == "~" || strings.HasPrefix(path, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(home, strings.TrimPrefix(path, "~"))
-		}
-	}
-	return path
 }

@@ -45,14 +45,40 @@ type SessionView struct {
 	Approval      string
 	Blocks        []domain.Block
 	Commands      []session.Command
+	Slash         *SlashView
+	Mention       *MentionView
 	Expanded      map[string]bool
 	List          *myui.ListState
 	Turns         []Turn
 	Rail          *RailState
 	Usage         session.ContextUsage
 	Panel         *PanelView
+	Goal          string
 	Compact       bool
 	Latest        bool
+}
+
+// MentionView 是输入框上方的 @ 文件候选；List 保存滚动位置并由动作滚动。
+type MentionView struct {
+	Rows     []MentionRow
+	Selected int
+	List     *myui.ListState
+	// More 报告匹配数超过展示上限，提示用户继续输入缩小范围。
+	More bool
+}
+
+// SlashView 是输入框上方的斜杠命令候选；Selected 与 List 由控件原地更新。
+type SlashView struct {
+	Selected *int
+	List     *myui.ListState
+}
+
+// MentionRow 是 @ 候选弹层的一行；Name 是末段名称，Detail 是父目录。
+type MentionRow struct {
+	Name   string
+	Path   string
+	Detail string
+	Dir    bool
 }
 
 // PanelView 是右侧面板的只读视图；关闭时 Model 里为 nil。
@@ -113,10 +139,18 @@ type Actions struct {
 	SetThinking      func(level string)
 	InsertCommand    func(name string)
 	EnsureCommands   func()
+	History          func(text string, delta int, atStart bool) (string, bool)
+	MoveSlash        func(text string, delta int)
+	PickSlash        func(text string) string
+	DismissSlash     func(text string)
+	PickMention      func(text string, index int) string
+	MoveMention      func(text string, delta int)
+	DismissMention   func(text string)
 	SetApproval      func(mode string)
 	AttachFiles      func()
 	Copy             func(text string)
 	CopyReply        func(id string)
+	ForkReply        func(id string)
 	SetTheme         func(source mygo.ThemeSource)
 	ToggleSidebar    func()
 	ResizeSidebar    func(delta float32)
@@ -130,6 +164,7 @@ type Actions struct {
 	JumpTop      func()
 	JumpLatest   func()
 
+	RunGoalCommand func(text string)
 	TogglePanel    func()
 	ShowPanelHome  func()
 	ShowPanelFiles func()

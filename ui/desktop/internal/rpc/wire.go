@@ -143,10 +143,10 @@ type toolExecWire struct {
 	IsError       bool                 `json:"isError"`
 }
 
-// queueWire 覆盖 queue_update。
+// queueWire 覆盖 queue_update；服务端发送的是排队消息文本，而非消息对象。
 type queueWire struct {
-	Steering []messageWire `json:"steering"`
-	FollowUp []messageWire `json:"followUp"`
+	Steering []string `json:"steering"`
+	FollowUp []string `json:"followUp"`
 }
 
 // compactionEndWire 覆盖 compaction_end。
@@ -184,11 +184,14 @@ type thinkingLevelWire struct {
 
 // extensionUIWire 覆盖 extension_ui_request。
 type extensionUIWire struct {
-	ID      string   `json:"id"`
-	Method  string   `json:"method"`
-	Title   string   `json:"title"`
-	Message string   `json:"message"`
-	Options []string `json:"options"`
+	ID         string   `json:"id"`
+	Method     string   `json:"method"`
+	Title      string   `json:"title"`
+	Message    string   `json:"message"`
+	Options    []string `json:"options"`
+	StatusKey  string   `json:"statusKey"`
+	StatusText *string  `json:"statusText"`
+	NotifyType string   `json:"notifyType"`
 }
 
 // extensionErrorWire 覆盖 extension_error。

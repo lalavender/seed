@@ -14,10 +14,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from agent.harness.session import (
+    list_sessions_for_cwd,
+)
+from agent.harness.session.manager import (
     SessionListError,
     build_session_info,
     get_message_activity_time,
-    list_sessions_for_cwd,
     parse_session_entry_line,
 )
 from coding_agent.modes.interactive.components.session_selector import (

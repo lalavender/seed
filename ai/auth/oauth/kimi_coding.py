@@ -2,7 +2,6 @@
 
 import math
 from typing import Any, TypedDict
-from urllib.parse import urlencode
 
 from ...utils.abort_signal import AbortSignal
 from ...utils.clock import now_ms
@@ -47,10 +46,6 @@ def get_oauth_host() -> str:
         "KIMI_OAUTH_HOST"
     )
     return (override or DEFAULT_OAUTH_HOST).rstrip("/")
-
-
-def form_url_encode(fields: dict[str, str]) -> str:
-    return urlencode(fields)
 
 
 def _read_json(response: HttpResponse) -> dict[str, Any] | None:

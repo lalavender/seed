@@ -48,15 +48,6 @@ class AbortSignal:
         if self.aborted:
             raise AbortError()
 
-    # snake_case 别名
-    def add_listener(self, listener: Callable[[], Any], once: bool = False) -> None:
-        """添加 abort 监听器的别名。"""
-        self.add_event_listener("abort", listener, once)
-
-    def remove_listener(self, listener: Callable[[], Any]) -> None:
-        """移除 abort 监听器的别名。"""
-        self.remove_event_listener("abort", listener)
-
     def _fire(self) -> None:
         listeners = self._listeners
         self._listeners = []

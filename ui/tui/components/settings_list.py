@@ -67,12 +67,6 @@ class SettingsList(Component):
         self.submenu_component: Component | None = None
         self.submenu_item_index: int | None = None
 
-    def update_value(self, id: str, new_value: str) -> None:
-        for item in self.items:
-            if item.id == id:
-                item.current_value = new_value
-                return
-
     def invalidate(self) -> None:
         if self.submenu_component is not None:
             invalidate = getattr(self.submenu_component, "invalidate", None)

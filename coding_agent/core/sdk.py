@@ -120,7 +120,9 @@ def _convert_to_llm_with_block_images(
     messages: list[AgentMessage], settings_manager: SettingsManager
 ) -> list[dict[str, Any]]:
     """``convert_to_llm`` wrapper that filters images when ``blockImages`` is enabled."""
-    converted = convert_to_llm(messages)
+    converted: list[dict[str, Any]] = cast(
+        list[dict[str, Any]], convert_to_llm(messages)
+    )
     # Check setting dynamically so mid-session changes take effect
     if not settings_manager.get_block_images():
         return converted
