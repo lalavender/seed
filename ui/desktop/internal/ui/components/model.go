@@ -167,6 +167,7 @@ type Actions struct {
 	EndSidebarResize func()
 	OpenSettings     func()
 	OpenPlugins      func()
+	InstallUpdate    func()
 
 	JumpBlock    func(id string)
 	PreviousTurn func()
@@ -215,6 +216,9 @@ type Model struct {
 	SelectedSessionID string
 	SidebarCollapsed  bool
 	SidebarWidth      float32
+	UpdateVersion     string
+	Updating          bool
+	UpdateProgress    float64
 	Rename            *RenameState
 	Current           SessionView
 	Actions           Actions

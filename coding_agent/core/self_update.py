@@ -1,12 +1,22 @@
-"""自身更新：安装方式检测、更新命令构造与执行。"""
+"""自身更新：安装方式检测、GitHub 发布查询、更新命令构造与执行。"""
 
 import asyncio
+import os
+import shutil
 import signal as signal_module
+import sys
+from pathlib import Path
 from typing import Required, TypedDict
 
-from ..config import APP_NAME, PACKAGE_NAME, VERSION
+from ..config import APP_NAME, VERSION, get_package_json_path
+from ..env import SEED_DESKTOP
 from ..utils.child_process import spawn_process
-from ..utils.version_check import get_latest_pi_release, is_newer_package_version
+from ..utils.version_check import (
+    GITHUB_REPOSITORY,
+    RELEASES_URL,
+    get_latest_release,
+    is_newer_package_version,
+)
 
 
 class SelfUpdateCommandStep(TypedDict, total=False):
@@ -23,49 +33,46 @@ class SelfUpdateCommand(SelfUpdateCommandStep, total=False):
     steps: list[SelfUpdateCommandStep]
 
 
-type SelfUpdatePackageTarget = str | dict[str, str]
-
-
 class SelfUpdatePlan(TypedDict, total=False):
     """自更新计划；``shouldRun`` 为假时表示无需更新。"""
 
-    packageName: Required[str]
-    installSpec: Required[str]
     version: Required[str]
+    tag: Required[str]
     shouldRun: Required[bool]
+    url: str
     note: str
 
 
+def project_root() -> Path:
+    """返回源码仓库根目录；安装包里退回 site-packages。"""
+    return Path(get_package_json_path()).parent
+
+
 def detect_install_method() -> str:
-    """判断安装方式；Python 移植版始终返回 ``"unknown"``。"""
-    return "unknown"
-
-
-def get_self_update_command(
-    package_name: str,
-    npm_command: list[str] | None = None,
-    update_package_target: SelfUpdatePackageTarget | None = None,
-) -> SelfUpdateCommand | None:
-    """返回自更新命令；Python 移植版不由 npm 管理，始终返回 ``None``。"""
-    return None
+    """判断当前 seed 的安装方式：desktop、git、uv 或 pip。"""
+    if os.environ.get(SEED_DESKTOP):
+        return "desktop"
+    root = project_root()
+    if (root / ".git").exists():
+        return "git"
+    if shutil.which("uv"):
+        return "uv"
+    return "pip"
 
 
 def get_self_update_unavailable_instruction(
-    package_name: str,
-    npm_command: list[str] | None = None,
-    update_package_target: SelfUpdatePackageTarget | None = None,
+    install_method: str, plan: SelfUpdatePlan
 ) -> str:
-    """返回自更新不可用时的提示文本。"""
-    target = _normalize_self_update_package_target(
-        update_package_target or package_name
-    )
-    return f"Update {target['installSpec']} using the package manager, wrapper, or source checkout that provides this installation."
+    """返回无法自动更新时的提示文本。"""
+    if install_method == "desktop":
+        return "This installation is managed by the desktop app. Use its update button."
+    return f"Update {APP_NAME} {plan['version']} manually from {RELEASES_URL}."
 
 
 async def get_self_update_plan(force: bool) -> SelfUpdatePlan:
-    """查询最新版本并生成自更新计划。"""
+    """查询 GitHub 最新发布并生成自更新计划。"""
     try:
-        latest_release = await get_latest_pi_release(VERSION)
+        latest_release = await get_latest_release(VERSION)
     except Exception as error:
         raise RuntimeError(
             f"Could not determine latest {APP_NAME} version: {error}"
@@ -77,30 +84,76 @@ async def get_self_update_plan(force: bool) -> SelfUpdatePlan:
     if not latest_version:
         raise RuntimeError(f"Could not determine latest {APP_NAME} version.")
 
-    package_name = latest_release.get("packageName") or PACKAGE_NAME
-    install_spec = f"{package_name}@{latest_version}"
-    if (
-        force
-        or package_name != PACKAGE_NAME
-        or is_newer_package_version(latest_version, VERSION)
-    ):
-        plan: SelfUpdatePlan = {
-            "packageName": package_name,
-            "installSpec": install_spec,
-            "version": latest_version,
-            "shouldRun": True,
-        }
-        note = latest_release.get("note")
-        if note:
-            plan["note"] = note
-        return plan
-
-    return {
-        "packageName": package_name,
-        "installSpec": install_spec,
+    plan: SelfUpdatePlan = {
         "version": latest_version,
-        "shouldRun": False,
+        "tag": latest_release.get("tag") or latest_version,
+        "shouldRun": force or is_newer_package_version(latest_version, VERSION),
     }
+    url = latest_release.get("url")
+    if url:
+        plan["url"] = url
+    note = latest_release.get("note")
+    if note:
+        plan["note"] = note
+    return plan
+
+
+def get_self_update_command(
+    install_method: str, plan: SelfUpdatePlan
+) -> SelfUpdateCommand | None:
+    """按安装方式返回更新命令；无法自动更新时返回 ``None``。"""
+    if install_method == "desktop":
+        return None
+
+    if install_method == "git":
+        root = str(project_root())
+        steps: list[SelfUpdateCommandStep] = [
+            {
+                "command": "git",
+                "args": ["-C", root, "pull", "--ff-only"],
+                "display": f"git -C {root} pull --ff-only",
+            }
+        ]
+        if shutil.which("uv") and (Path(root) / "uv.lock").exists():
+            steps.append(
+                {
+                    "command": "uv",
+                    "args": ["sync", "--directory", root],
+                    "display": f"uv sync --directory {root}",
+                }
+            )
+        return {"steps": steps}
+
+    tag = plan.get("tag") or plan["version"]
+    source = f"git+https://github.com/{GITHUB_REPOSITORY}.git@{tag}"
+    if install_method == "uv" and shutil.which("uv"):
+        return {
+            "steps": [
+                {
+                    "command": "uv",
+                    "args": [
+                        "pip",
+                        "install",
+                        "--python",
+                        sys.executable,
+                        "--upgrade",
+                        source,
+                    ],
+                    "display": "uv pip install --upgrade seed",
+                }
+            ]
+        }
+    if install_method == "pip":
+        return {
+            "steps": [
+                {
+                    "command": sys.executable,
+                    "args": ["-m", "pip", "install", "--upgrade", source],
+                    "display": "pip install --upgrade seed",
+                }
+            ]
+        }
+    return None
 
 
 async def run_self_update(command: SelfUpdateCommand) -> None:
@@ -120,14 +173,3 @@ async def run_self_update(command: SelfUpdateCommand) -> None:
                 f"{display} terminated by signal {signal_module.Signals(-return_code).name}"
             )
         raise RuntimeError(f"{display} exited with code {return_code}")
-
-
-def _normalize_self_update_package_target(
-    target: SelfUpdatePackageTarget,
-) -> dict[str, str]:
-    if isinstance(target, str):
-        return {"packageName": target, "installSpec": target}
-    return {
-        "packageName": target["packageName"],
-        "installSpec": target.get("installSpec", target["packageName"]),
-    }

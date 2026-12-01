@@ -109,7 +109,7 @@ from coding_agent.utils.paths import get_cwd_relative_path
 from coding_agent.utils.seed_user_agent import get_seed_user_agent
 from coding_agent.utils.shell import kill_tracked_detached_children
 from coding_agent.utils.tools_manager import ensure_tool
-from coding_agent.utils.version_check import LatestPiRelease, check_for_new_pi_version
+from coding_agent.utils.version_check import LatestRelease, check_for_new_release
 from ui.tui import (
     TUI,
     AutocompleteItem,
@@ -971,7 +971,7 @@ class InteractiveMode:
 
     async def _run_version_check(self) -> None:
         try:
-            new_release = await check_for_new_pi_version(self.version)
+            new_release = await check_for_new_release(self.version)
         except Exception:  # noqa: BLE001 - mirrors the TS promise chain's implicit swallow
             return
         if new_release:
@@ -3970,19 +3970,21 @@ class InteractiveMode:
         )
         self.ui.request_render()
 
-    def show_new_version_notification(self, release: LatestPiRelease) -> None:
+    def show_new_version_notification(self, release: LatestRelease) -> None:
         action = theme.fg("accent", f"{APP_NAME} update")
         update_instruction = (
             theme.fg("muted", f"New version {release['version']} is available. Run ")
             + action
         )
-        changelog_url = "https://pi.dev/changelog"
-        changelog_link = (
-            hyperlink(theme.fg("accent", changelog_url), changelog_url)
-            if get_capabilities().hyperlinks
-            else theme.fg("accent", changelog_url)
+        release_url = (
+            release.get("url") or "https://github.com/lalavender/seed/releases"
         )
-        changelog_line = theme.fg("muted", "Changelog: ") + changelog_link
+        release_link = (
+            hyperlink(theme.fg("accent", release_url), release_url)
+            if get_capabilities().hyperlinks
+            else theme.fg("accent", release_url)
+        )
+        changelog_line = theme.fg("muted", "Release: ") + release_link
         note = (release.get("note") or "").strip()
 
         self.chat_container.add_child(Spacer(1))

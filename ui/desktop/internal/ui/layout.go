@@ -21,6 +21,10 @@ func (a *app) view(c *myui.Context) {
 
 // layout 构建整窗布局：设置页，或项目侧栏 +（会话、插件页）+ 重命名浮层。
 func (a *app) layout(c *myui.Context) {
+	if a.updateError != "" {
+		c.AddToast(myui.Toast{Title: a.updateError, Type: "error"})
+		a.updateError = ""
+	}
 	p := components.NewPalette(c.Theme())
 	if a.settings.Open {
 		settings.Page(c, settings.View{
@@ -139,6 +143,9 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 		SelectedSessionID: selectedID,
 		SidebarCollapsed:  a.side.Collapsed,
 		SidebarWidth:      a.side.Width,
+		UpdateVersion:     a.updateVersion,
+		Updating:          a.updating.Load(),
+		UpdateProgress:    a.updateProgress,
 		Rename:            rename,
 		Current: components.SessionView{
 			Title:         s.displayTitle(),
@@ -318,6 +325,7 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			EndSidebarResize: a.saveConfig,
 			OpenSettings:     a.openSettings,
 			OpenPlugins:      a.openPlugins,
+			InstallUpdate:    a.installUpdate,
 			JumpBlock: func(id string) {
 				sessionui.ToBlock(&s.jump, id)
 				a.refresh()

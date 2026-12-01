@@ -8,7 +8,7 @@ from typing import Required, TypedDict
 
 from ui.tui import Markdown, MarkdownTheme
 
-from ..config import APP_NAME, CONFIG_DIR_NAME, PACKAGE_NAME, VERSION, get_agent_dir
+from ..config import APP_NAME, CONFIG_DIR_NAME, VERSION, get_agent_dir
 from ..core.extensions.types import ExtensionFactory
 from ..core.package_manager import (
     ConfiguredPackage,
@@ -19,7 +19,7 @@ from ..core.project_trust import AppMode, resolve_project_trusted
 from ..core.resource_loader import DefaultResourceLoader
 from ..core.self_update import (
     SelfUpdateCommand,
-    SelfUpdatePackageTarget,
+    SelfUpdatePlan,
     detect_install_method,
     get_self_update_command,
     get_self_update_plan,
@@ -411,15 +411,10 @@ def update_target_includes_extensions(target: UpdateTarget) -> bool:
     return target["type"] == "all" or target["type"] == "extensions"
 
 
-def print_self_update_unavailable(
-    npm_command: list[str] | None = None,
-    update_package_target: SelfUpdatePackageTarget = PACKAGE_NAME,
-) -> None:
+def print_self_update_unavailable(install_method: str, plan: SelfUpdatePlan) -> None:
     print(f"error: {APP_NAME} cannot self-update this installation.", file=sys.stderr)
     print(
-        get_self_update_unavailable_instruction(
-            PACKAGE_NAME, npm_command, update_package_target
-        ),
+        get_self_update_unavailable_instruction(install_method, plan),
         file=sys.stderr,
     )
 
@@ -691,7 +686,6 @@ async def handle_package_command(
         _mark_failure()
         return True
     report_settings_errors(settings_manager, "package command")
-    self_update_npm_command = settings_manager.get_global_settings().get("npmCommand")
 
     package_manager = DefaultPackageManager(
         {"cwd": cwd, "agentDir": agent_dir, "settingsManager": settings_manager}
@@ -785,36 +779,11 @@ async def handle_package_command(
                     print(chalk.green(f"{APP_NAME} is already up to date (v{VERSION})"))
                     return True
                 install_method = detect_install_method()
-                if (
-                    sys.platform == "win32"
-                    and install_method != "npm"
-                    and install_method != "pnpm"
-                ):
-                    print(
-                        chalk.red(
-                            f"{APP_NAME} self-update on Windows is only supported for npm and pnpm installs."
-                        ),
-                        file=sys.stderr,
-                    )
-                    print(
-                        chalk.dim(
-                            f"Detected install method: {install_method}. Update {APP_NAME} manually."
-                        ),
-                        file=sys.stderr,
-                    )
-                    _mark_failure()
-                    return True
-                self_update_target = {
-                    "packageName": self_update_plan["packageName"],
-                    "installSpec": self_update_plan["installSpec"],
-                }
                 self_update_command = get_self_update_command(
-                    PACKAGE_NAME, self_update_npm_command, self_update_target
+                    install_method, self_update_plan
                 )
                 if self_update_command is None:
-                    print_self_update_unavailable(
-                        self_update_npm_command, self_update_target
-                    )
+                    print_self_update_unavailable(install_method, self_update_plan)
                     _mark_failure()
                     return True
                 note = self_update_plan.get("note")
@@ -837,6 +806,10 @@ async def handle_package_command(
                     chalk.green(
                         f"Updated {APP_NAME} from {VERSION} to {self_update_plan['version']}"
                     )
+                )
+                print(
+                    chalk.dim("Restart seed to use the new version."),
+                    file=sys.stderr,
                 )
             return True
     except Exception as error:  # noqa: BLE001 - mirrors the source's catch

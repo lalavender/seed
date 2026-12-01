@@ -3,6 +3,8 @@
 package sidebar
 
 import (
+	"fmt"
+
 	"seed-desktop/internal/ui/components"
 
 	myui "github.com/egoist/mygo/ui"
@@ -23,6 +25,7 @@ func Sidebar(c *myui.Context, m components.Model) {
 		myui.Row(c).Padding(8, 12).BorderWidth(1, 0, 0, 0).BorderColor(p.Border()).
 			AlignItems(myui.Center).Gap(6).Children(func() {
 			themeButton(c, m)
+			updateButton(c, m)
 			settings := components.IconButton(c, p, components.IconSettings, "设置", 28)
 			if settings.Clicked() {
 				m.Actions.OpenSettings()
@@ -245,6 +248,21 @@ func sessionMenu(menu *myui.Menu, m components.Model, item components.SessionIte
 	}
 }
 
+// updateButton 在设置旁展示可用更新；点击开始下载并安装。
+func updateButton(c *myui.Context, m components.Model) {
+	if m.UpdateVersion == "" {
+		return
+	}
+	label := "更新到 " + m.UpdateVersion
+	if m.Updating {
+		label = fmt.Sprintf("更新中 %d%%", int(m.UpdateProgress*100))
+	}
+	update := components.IconButton(c, m.Palette, components.IconUpdate, label, 28)
+	if !m.Updating && update.Clicked() {
+		m.Actions.InstallUpdate()
+	}
+}
+
 // collapsedSidebar 是收起后的窄条：项目图标在顶部，主题与展开按钮在底部。
 func collapsedSidebar(c *myui.Context, m components.Model) {
 	p := m.Palette
@@ -281,6 +299,7 @@ func collapsedSidebar(c *myui.Context, m components.Model) {
 			if plugins.Clicked() {
 				m.Actions.OpenPlugins()
 			}
+			updateButton(c, m)
 			settings := components.IconButton(c, p, components.IconSettings, "设置", 28)
 			if settings.Clicked() {
 				m.Actions.OpenSettings()

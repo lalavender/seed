@@ -1,4 +1,4 @@
-"""查询最新发布版本并比较语义化版本号。"""
+"""查询 GitHub 最新发布并比较语义化版本号。"""
 
 import re
 from typing import TypedDict
@@ -8,8 +8,11 @@ import httpx
 from ..env import version_check_disabled
 from .seed_user_agent import get_seed_user_agent
 
-LATEST_VERSION_URL = "https://pi.dev/api/latest-version"
+GITHUB_REPOSITORY = "lalavender/seed"
+LATEST_RELEASE_URL = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/releases/latest"
+RELEASES_URL = f"https://github.com/{GITHUB_REPOSITORY}/releases"
 DEFAULT_VERSION_CHECK_TIMEOUT_MS = 10_000
+TAG_PREFIXES = ("desktop-v", "seed-v", "v")
 
 _SEMVER_RE = re.compile(
     r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$"
@@ -18,11 +21,12 @@ _SEMVER_RE = re.compile(
 type _VersionTuple = tuple[int, int, int, str | None]
 
 
-class LatestPiRelease(TypedDict, total=False):
-    """最新发布信息；字段名与接口响应保持一致。"""
+class LatestRelease(TypedDict, total=False):
+    """GitHub 最新发布；``version`` 已去掉标签前缀。"""
 
     version: str
-    packageName: str
+    tag: str
+    url: str
     note: str
 
 
@@ -75,21 +79,53 @@ def is_newer_package_version(candidate_version: str, current_version: str) -> bo
     return candidate_version.strip() != current_version.strip()
 
 
-async def get_latest_pi_release(
+def version_from_tag(tag: str) -> str:
+    """去掉 GitHub 标签里的 ``desktop-v``、``seed-v`` 或 ``v`` 前缀。"""
+    tag = tag.strip()
+    for prefix in TAG_PREFIXES:
+        if tag.startswith(prefix):
+            return tag[len(prefix) :]
+    return tag
+
+
+def release_from_payload(data: object) -> LatestRelease | None:
+    """把 GitHub release API 的响应投影为 ``LatestRelease``。"""
+    if not isinstance(data, dict):  # 线路数据校验
+        return None
+    tag = data.get("tag_name")
+    if not isinstance(tag, str) or not tag.strip():
+        return None
+    version = version_from_tag(tag)
+    if _valid(version) is None:
+        return None
+    release: LatestRelease = {"version": version, "tag": tag.strip()}
+    url = data.get("html_url")
+    if isinstance(url, str) and url.strip():
+        release["url"] = url.strip()
+    note = data.get("body")
+    if isinstance(note, str) and note.strip():
+        release["note"] = note.strip()
+    return release
+
+
+async def get_latest_release(
     current_version: str, options: VersionCheckOptions | None = None
-) -> LatestPiRelease | None:
-    """查询最新发布；离线、请求失败或响应无效时返回 ``None``。"""
+) -> LatestRelease | None:
+    """查询 GitHub 最新发布；离线、请求失败或响应无效时返回 ``None``。"""
     if version_check_disabled():
         return None
 
     timeout_ms = (options or {}).get("timeoutMs") or DEFAULT_VERSION_CHECK_TIMEOUT_MS
     try:
-        async with httpx.AsyncClient(timeout=timeout_ms / 1000) as client:
+        async with httpx.AsyncClient(
+            timeout=timeout_ms / 1000, follow_redirects=True
+        ) as client:
             response = await client.get(
-                LATEST_VERSION_URL,
+                LATEST_RELEASE_URL,
                 headers={
                     "User-Agent": get_seed_user_agent(current_version),
-                    "accept": "application/json",
+                    "Accept": "application/vnd.github+json",
+                    "X-GitHub-Api-Version": "2022-11-28",
                 },
             )
     except httpx.HTTPError:
@@ -102,26 +138,13 @@ async def get_latest_pi_release(
         data = response.json()
     except ValueError:
         return None
-    if not isinstance(data, dict):  # 线路数据校验
-        return None
-
-    version = data.get("version")
-    if not isinstance(version, str) or not version.strip():
-        return None
-    package_name = data.get("packageName")
-    note = data.get("note")
-    release: LatestPiRelease = {"version": version.strip()}
-    if isinstance(package_name, str) and package_name.strip():
-        release["packageName"] = package_name.strip()
-    if isinstance(note, str) and note.strip():
-        release["note"] = note.strip()
-    return release
+    return release_from_payload(data)
 
 
-async def check_for_new_pi_version(current_version: str) -> LatestPiRelease | None:
+async def check_for_new_release(current_version: str) -> LatestRelease | None:
     """返回可用的新版本；查询过程出错时返回 ``None``。"""
     try:
-        latest_release = await get_latest_pi_release(current_version)
+        latest_release = await get_latest_release(current_version)
         version = latest_release.get("version") if latest_release else None
         if version and is_newer_package_version(version, current_version):
             return latest_release

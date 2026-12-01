@@ -8,8 +8,20 @@
   "linux": {
     "webview": false,
     "comment": "seed AI coding agent",
-    "categories": ["Development"],
-    "formats": ["deb", "rpm", "pkgbuild"],
+    "categories": [
+      "Development"
+    ],
+    "formats": [
+      "deb",
+      "rpm",
+      "pkgbuild"
+    ],
     "command": "seed-desktop"
+  },
+  "updates": {
+    "publicKey": "j1PfzzKE2hrQKuL34PDmjPLDBO+b9LHeS93C4mdWRuQ=",
+    "github": "lalavender/seed",
+    "tagPrefix": "desktop-v",
+    "deltas": 3
   }
 }

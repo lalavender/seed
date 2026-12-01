@@ -43,10 +43,10 @@ jobs:
       matrix:
         include:
           - name: macOS
-            os: macos-latest
+            os: macos-15-intel
             platforms: "darwin-arm64 darwin-amd64"
             targets: "darwin/arm64,darwin/amd64"
-            smoke: "darwin-arm64/seed.app/Contents/Resources/seed-runtime/python/bin/python3"
+            smoke: "darwin-amd64/seed.app/Contents/Resources/seed-runtime/python/bin/python3"
           - name: Windows
             os: windows-latest
             platforms: "windows-amd64 windows-arm64"
