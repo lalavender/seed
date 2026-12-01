@@ -56,6 +56,7 @@ type Client struct {
 	events     chan domain.Event
 	stderr     *tailBuffer
 	stderrDone chan struct{}
+	readDone   chan struct{}
 
 	mu      sync.Mutex
 	writeMu sync.Mutex
@@ -125,6 +126,7 @@ func New(opts Options) (*Client, error) {
 		events:     make(chan domain.Event, eventsBuffer),
 		stderr:     &tailBuffer{limit: stderrTailBytes},
 		stderrDone: make(chan struct{}),
+		readDone:   make(chan struct{}),
 		pending:    map[string]chan rpc.Response{},
 		done:       make(chan struct{}),
 	}
@@ -638,6 +640,7 @@ func (c *Client) exitError(command string) error {
 
 // read 解码子进程输出，分发响应与事件。
 func (c *Client) read(r io.Reader) {
+	defer close(c.readDone)
 	defer c.closeEvents()
 	scanner := bufio.NewScanner(r)
 	scanner.Buffer(make([]byte, 64<<10), maxLineBytes)
@@ -727,10 +730,12 @@ func (c *Client) relay() {
 	}
 }
 
-// wait 等待进程退出并收尾；先收完 stderr，保证退出错误携带诊断。
+// wait 等待进程退出并收尾；先收完输出，避免 cmd.Wait 关闭管道与读取竞争，
+// 再收回 stderr，保证退出错误携带诊断。
 func (c *Client) wait() {
-	err := c.cmd.Wait()
+	<-c.readDone
 	<-c.stderrDone
+	err := c.cmd.Wait()
 	c.mu.Lock()
 	c.exitErr = err
 	c.closed = true
