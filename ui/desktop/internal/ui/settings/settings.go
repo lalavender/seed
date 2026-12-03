@@ -85,6 +85,9 @@ func nav(c *myui.Context, v View) {
 	p := v.Palette
 	myui.Column(c).Width(220).FillHeight().Background(p.Sidebar()).
 		Radius(12).Border(1, p.Border()).Padding(8, 8).Gap(2).Children(func() {
+		myui.Row(c).Padding(4, 6, 6, 6).Children(func() {
+			components.BrandLockup(c, p, 22, "")
+		})
 		back := myui.ButtonBase(c).FillWidth().Padding(6, 8).Radius(6).Label("返回")
 		if back.Hovered() {
 			back.Background(p.RowHover())

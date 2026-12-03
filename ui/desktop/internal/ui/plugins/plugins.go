@@ -177,8 +177,11 @@ func header(c *myui.Context, v View) {
 			})
 		})
 		back.OnClick(v.OnClose)
-		myui.Text(c, "插件").FontSize(18).FontWeight(700).TextColor(p.Text())
-		myui.Text(c, "管理技能与扩展").FontSize(12).TextColor(p.Muted())
+		components.BrandMark(c, p, 26)
+		myui.Column(c).Gap(1).Children(func() {
+			myui.Text(c, "插件").FontSize(18).FontWeight(700).TextColor(p.Text())
+			myui.Text(c, "管理技能与扩展").FontSize(12).TextColor(p.Muted())
+		})
 		myui.Spacer(c)
 		if v.State.Tab == TabSkills {
 			add := myui.PrimaryButton(c, "添加技能").Disabled(v.State.Loading)

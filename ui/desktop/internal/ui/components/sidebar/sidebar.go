@@ -40,10 +40,8 @@ func Sidebar(c *myui.Context, m components.Model) {
 
 // brandRow 是顶部品牌区：logo 方块与名称。
 func brandRow(c *myui.Context, m components.Model) {
-	p := m.Palette
-	myui.Row(c).Padding(12, 14).Gap(8).AlignItems(myui.Center).Children(func() {
-		components.BrandTile(c, p, 24)
-		myui.Text(c, "seed").FontSize(14).FontWeight(700)
+	myui.Row(c).Padding(12, 14).Children(func() {
+		components.BrandLockup(c, m.Palette, 24, "")
 	})
 }
 
@@ -276,7 +274,7 @@ func collapsedSidebar(c *myui.Context, m components.Model) {
 	myui.Column(c).Width(52).FillHeight().Background(p.Sidebar()).
 		Radius(12).Border(1, p.Border()).Children(func() {
 		myui.Column(c).Padding(10, 8).Gap(4).AlignItems(myui.Center).Children(func() {
-			components.BrandTile(c, p, 24)
+			components.BrandMark(c, p, 30)
 			myui.Box(c).Width(24).Height(1).Background(p.Border()).MarginY(4)
 			for i, project := range m.Projects {
 				active := i == m.ActiveProject

@@ -70,3 +70,19 @@ func TestProcessGroupFoldsWithoutChangingInnerState(t *testing.T) {
 		t.Fatalf("单独展开工具后应显示输出：%v", tt.Texts())
 	}
 }
+
+func TestTranscriptWelcomeShowsBrand(t *testing.T) {
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current:     components.SessionView{},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Transcript(c, m)
+	}, 900, 700)
+	for _, text := range []string{"seed", "本地 AI 编程代理", "输入问题开始"} {
+		if !tt.HasText(text) {
+			t.Fatalf("欢迎页缺少 %q：%v", text, tt.Texts())
+		}
+	}
+}

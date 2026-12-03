@@ -11,6 +11,10 @@ import (
 
 // Transcript 渲染投影后的转录行，并保持滚动跟随末尾。
 func Transcript(c *myui.Context, m components.Model) {
+	if len(m.Current.Rows) == 0 {
+		welcome(c, m)
+		return
+	}
 	m.Current.List.Key = func(i int) any { return m.Current.Rows[i].ID }
 	m.Current.List.FollowEnd = true
 	// 跟随用短时缓出曲线而不是弹簧：工具输出每 100ms 一批到达，弹簧在换目标时
@@ -21,6 +25,17 @@ func Transcript(c *myui.Context, m components.Model) {
 	myui.List(c, m.Current.List, len(m.Current.Rows), func(i int) {
 		transcriptRow(c, m, m.Current.Rows[i])
 	}).Grow(1).FillHeight().Padding(26, 24).Gap(30).Justify(myui.Start)
+}
+
+// welcome 是空白新会话的品牌欢迎页。
+func welcome(c *myui.Context, m components.Model) {
+	p := m.Palette
+	myui.Column(c).Grow(1).FillWidth().Justify(myui.Center).AlignItems(myui.Center).
+		Gap(14).Children(func() {
+		components.BrandLockup(c, p, 44, "本地 AI 编程代理")
+		myui.Text(c, "输入问题开始，或使用 @ 引用工作区文件").FontSize(11.5).
+			TextColor(p.Muted()).Opacity(0.8)
+	})
 }
 
 // transcriptRow 按行类型分发到对应消息组件。

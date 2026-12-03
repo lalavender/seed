@@ -2,7 +2,8 @@
   "name": "seed",
   "slug": "seed",
   "identifier": "run.seed.desktop",
-  "version": "0.1.4",
+  "version": "0.1.5",
+  "icon": "internal/ui/assets/icon.png",
   "main": "./cmd/seed-desktop",
   "out": "build",
   "linux": {
@@ -22,6 +23,6 @@
     "publicKey": "j1PfzzKE2hrQKuL34PDmjPLDBO+b9LHeS93C4mdWRuQ=",
     "github": "lalavender/seed",
     "tagPrefix": "desktop-v",
-    "deltas": 3
+    "deltas": 1
   }
 }

@@ -10,7 +10,7 @@ import (
 
 func TestIconsParse(t *testing.T) {
 	icons := map[string]any{
-		"sprout":        IconSprout,
+		"logo":          IconLogo,
 		"plus":          IconPlus,
 		"chevron down":  IconChevronDown,
 		"chevron right": IconChevronRight,

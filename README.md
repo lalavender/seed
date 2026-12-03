@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="ui/desktop/resources/icon.png" width="128" alt="seed">
+</p>
+
 ## seed agent
 
 ## 运行

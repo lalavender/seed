@@ -144,6 +144,9 @@ func Run(opts Options) error {
 			BackgroundColor: "light-dark(#FEFAE0, #131316)",
 			Content:         myui.View(a.view),
 		})
+		// 图标已嵌入二进制；窗口或 Dock 图标设置失败不阻止启动。
+		_ = a.win.SetIcon(iconPNG)
+		_ = mygo.App.Dock.SetIcon(iconPNG)
 		a.win.OnClosed(a.close)
 		a.ensure(a.current())
 		go a.checkForUpdate()

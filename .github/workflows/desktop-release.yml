@@ -43,10 +43,10 @@ jobs:
       matrix:
         include:
           - name: macOS
-            os: macos-15-intel
+            os: macos-15
             platforms: "darwin-arm64 darwin-amd64"
             targets: "darwin/arm64,darwin/amd64"
-            smoke: "darwin-amd64/seed.app/Contents/Resources/seed-runtime/python/bin/python3"
+            smoke: "darwin-arm64/seed.app/Contents/Resources/seed-runtime/python/bin/python3"
           - name: Windows
             os: windows-latest
             platforms: "windows-amd64 windows-arm64"
@@ -59,6 +59,11 @@ jobs:
             smoke: "linux-amd64/seed-runtime/python/bin/python3"
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Go toolchain
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/go/1.27.3
+          key: go-1.27.3-${{ runner.os }}-${{ runner.arch }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: ui/desktop/go.mod
@@ -69,6 +74,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
+      - name: Cache Python build archives
+        uses: actions/cache@v4
+        with:
+          path: runtime/.cache
+          key: pbs-${{ runner.os }}-${{ hashFiles('scripts/stage_runtime.py') }}
       - name: Resolve version
         id: version
         shell: bash
@@ -228,6 +238,7 @@ jobs:
           name: seed-desktop-${{ matrix.name }}
           path: artifacts/*
           if-no-files-found: error
+          compression-level: 0
 
   release:
     name: Publish release

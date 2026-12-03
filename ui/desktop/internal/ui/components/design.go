@@ -169,14 +169,27 @@ func (p Palette) Danger() myui.Color { return p.danger }
 // IsDark 报告当前调色板是否为深色。
 func (p Palette) IsDark() bool { return p.dark }
 
-// BrandTile 是品牌标记：实色方块 + 幼苗，不使用渐变。
-func BrandTile(c *myui.Context, p Palette, size float32) myui.Element {
-	tile := myui.Box(c).Size(size, size).Radius(size * 0.28).
-		Background(p.accent).Center()
-	tile.Children(func() {
-		myui.Icon(c, IconSprout).FontSize(size * 0.58).TextColor(p.accentText)
+// brandSerif 是品牌字标使用的衬线字体栈。
+const brandSerif = "Baskerville, Georgia, Times New Roman, serif"
+
+// BrandMark 是绿色小芽标志，随主题使用可读的绿色。
+func BrandMark(c *myui.Context, p Palette, size float32) myui.Element {
+	return myui.Icon(c, IconLogo).FontSize(size).TextColor(p.Success())
+}
+
+// BrandLockup 渲染绿色小芽与衬线字标；subtitle 为空时只显示字标。
+func BrandLockup(c *myui.Context, p Palette, size float32, subtitle string) myui.Element {
+	row := myui.Row(c).Gap(size * 0.32).AlignItems(myui.Center)
+	row.Children(func() {
+		BrandMark(c, p, size*1.2)
+		myui.Column(c).Gap(1).Children(func() {
+			myui.Text(c, "seed").Font(brandSerif).FontSize(size * 1.12).TextColor(p.text)
+			if subtitle != "" {
+				myui.Text(c, subtitle).FontSize(10).TextColor(p.muted)
+			}
+		})
 	})
-	return tile
+	return row
 }
 
 func IconButton(c *myui.Context, p Palette, icon *myui.SVG, label string, size float32) myui.Element {
