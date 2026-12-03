@@ -15,7 +15,7 @@ class ImagesApiProvider[
     TProviderApi: ImageApi = ImageApi,
     TOptions: ImagesOptions = ImagesOptions,
 ](Protocol):
-    """An image API implementation, registered under its ``api`` identifier."""
+    """一个图片 API 实现，按其 ``api`` 标识注册。"""
 
     api: TProviderApi
 
@@ -51,7 +51,7 @@ images_api_provider_registry: dict[str, _RegisteredImagesApiProvider] = {}
 def wrap_generate_images(
     api: ImageApi, generate_images: Callable[..., Any]
 ) -> ImagesApiFunction:
-    """Wrap an implementation so it rejects models of another API."""
+    """包装实现，使其拒绝其他 API 的模型。"""
 
     def wrapped(
         model: ImageModel[ImageApi],

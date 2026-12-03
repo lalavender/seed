@@ -4,7 +4,6 @@ import re
 
 from ui.tui.images import (
     allocate_image_id,
-    delete_all_kitty_images,
     delete_kitty_image,
     encode_kitty,
     is_image_line,
@@ -70,10 +69,6 @@ def test_encoded_kitty_sequence_is_detected_as_image_line():
 
 def test_delete_kitty_image_sequence():
     assert delete_kitty_image(42) == "\x1b_Ga=d,d=I,i=42,q=2\x1b\\"
-
-
-def test_delete_all_kitty_images_sequence():
-    assert delete_all_kitty_images() == "\x1b_Ga=d,d=A,q=2\x1b\\"
 
 
 def test_allocate_image_id_is_in_kitty_range():

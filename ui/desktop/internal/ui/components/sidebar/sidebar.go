@@ -178,7 +178,6 @@ func projectMenu(menu *myui.Menu, m components.Model, index int, project compone
 	}
 	menu.Separator()
 	remove := menu.Item("移除工作区")
-	remove.Disabled(len(m.Projects) <= 1)
 	if remove.Chosen() {
 		m.Actions.RemoveWorkspace(index)
 	}

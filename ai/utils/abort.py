@@ -19,15 +19,14 @@ def abort_reason(signal: AbortSignal) -> BaseException:
 
 
 def operation_signal(signal: AbortSignal | None = None) -> AbortSignal:
-    """Create an operation-local signal for public APIs whose signal is optional."""
+    """为 signal 可选的公开 API 创建操作级 signal。"""
     return signal if signal is not None else AbortController().signal
 
 
 async def race_with_abort_signal[T](operation: Awaitable[T], signal: AbortSignal) -> T:
-    """Stop waiting for an operation when its signal aborts.
+    """signal 中止时停止等待操作。
 
-    The abandoned awaitable keeps running and its result is observed, so a later
-    failure is always handled.
+    被放弃的 awaitable 会继续运行，其结果会被观察，因此后续失败总会被处理。
     """
     if signal.aborted:
         _observe(operation)
@@ -48,7 +47,7 @@ async def race_with_abort_signal[T](operation: Awaitable[T], signal: AbortSignal
         )
         if task in done:
             return task.result()
-        # Aborted while waiting: keep observing the abandoned task.
+        # 等待时已中止：继续观察被放弃的任务。
         task.add_done_callback(lambda future: future.cancelled() or future.exception())
         raise abort_reason(signal)
     finally:

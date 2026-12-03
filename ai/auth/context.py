@@ -7,10 +7,9 @@ from .types import AuthContext
 
 
 def default_provider_auth_context() -> AuthContext:
-    """Default auth context: env vars from the process, files via ``pathlib``.
+    """默认 auth context：环境变量来自进程，文件通过 ``pathlib`` 访问。
 
-    Upstream loads ``node:fs/promises`` dynamically to stay browser-safe; a
-    browser build replaces this context instead.
+    上游动态加载 ``node:fs/promises`` 以保持浏览器安全；浏览器构建会替换此 context。
     """
 
     class _DefaultAuthContext(AuthContext):

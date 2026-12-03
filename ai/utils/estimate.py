@@ -1,11 +1,11 @@
 """估算上下文与消息的 token 用量。"""
 
-import json
 import math
 from collections.abc import Sequence
 from typing import Any, TypedDict
 
 from ..types import AssistantMessage, ImageContent, Message, TextContent, Usage
+from .error_body import safe_json_stringify
 from .text import get_system_message_text
 
 CHARS_PER_TOKEN = 3.5
@@ -13,13 +13,13 @@ ESTIMATED_IMAGE_CHARS = 4800
 
 
 class ContextUsageEstimate(TypedDict):
-    # Estimated total context tokens.
+    # 估算的上下文 token 总数。
     tokens: int
-    # Tokens reported by the most recent applicable assistant usage block.
+    # 最近适用的 assistant usage 块报告的 token 数。
     usageTokens: int
-    # Estimated tokens after the most recent applicable assistant usage block.
+    # 最近适用的 assistant usage 块之后的估算 token 数。
     trailingTokens: int
-    # Index of the applicable message that provided usage, or None when none exists.
+    # 提供 usage 的适用消息索引；不存在时为 None。
     lastUsageIndex: int | None
 
 
@@ -27,14 +27,6 @@ def calculate_context_tokens(usage: Usage) -> int:
     return usage.get("totalTokens") or (
         usage["input"] + usage["output"] + usage["cacheRead"] + usage["cacheWrite"]
     )
-
-
-def safe_json_stringify(value: Any) -> str:
-    try:
-        serialized = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
-    except TypeError, ValueError:
-        return "[unserializable]"
-    return "undefined" if serialized is None else serialized
 
 
 def estimate_text_and_image_content_chars(
@@ -51,13 +43,13 @@ def estimate_text_and_image_content_chars(
 
 
 def estimate_text_tokens(text: str) -> int:
-    return _ceil(len(text) / CHARS_PER_TOKEN)
+    return math.ceil(len(text) / CHARS_PER_TOKEN)
 
 
 def estimate_text_and_image_content_tokens(
     content: str | Sequence[TextContent | ImageContent],
 ) -> int:
-    return _ceil(estimate_text_and_image_content_chars(content) / CHARS_PER_TOKEN)
+    return math.ceil(estimate_text_and_image_content_chars(content) / CHARS_PER_TOKEN)
 
 
 def estimate_message_tokens(message: Message) -> int:
@@ -81,7 +73,7 @@ def estimate_message_tokens(message: Message) -> int:
             chars += len(block["thinking"])
         else:
             chars += len(block["name"]) + len(safe_json_stringify(block["arguments"]))
-    return _ceil(chars / CHARS_PER_TOKEN)
+    return math.ceil(chars / CHARS_PER_TOKEN)
 
 
 def _get_last_assistant_usage_info(
@@ -93,8 +85,8 @@ def _get_last_assistant_usage_info(
     for index, message in enumerate(messages):
         if message["role"] == "assistant":
             assistant: AssistantMessage = message
-            # A newer prefix message was inserted after this response (for example,
-            # a compaction summary), so its usage cannot describe the current prefix.
+            # 此后插入了更新的前缀消息（例如压缩摘要），
+            # 因此其 usage 无法描述当前前缀。
             usage_applies_to_prefix = assistant["timestamp"] >= latest_prefix_timestamp
             if (
                 usage_applies_to_prefix
@@ -140,7 +132,3 @@ def _estimate_tools_tokens(tools: Sequence[Any] | None) -> int:
     if not tools:
         return 0
     return estimate_text_tokens(safe_json_stringify(tools))
-
-
-def _ceil(value: float) -> int:
-    return math.ceil(value)

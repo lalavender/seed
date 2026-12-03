@@ -249,7 +249,7 @@ async def refresh_token(
                 signal=signal,
                 timeout_ms=REQUEST_TIMEOUT_MS,
             )
-        except Exception as error:  # noqa: BLE001 - retried below
+        except Exception as error:  # noqa: BLE001 - 下面会重试
             last_error = (
                 error if isinstance(error, RuntimeError) else RuntimeError(str(error))
             )
@@ -259,7 +259,7 @@ async def refresh_token(
         if response.ok:
             return parse_token_response(json, "refresh")
 
-        # Unauthorized: the stored credential is dead; Models clears it and prompts re-login.
+        # Unauthorized：存储的凭据已失效；Models 会清除它并提示重新登录。
         if response.status in (401, 403) or (
             json is not None and json.get("error") == "invalid_grant"
         ):

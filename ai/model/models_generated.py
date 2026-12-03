@@ -1,7 +1,6 @@
-"""Generated static model catalogs.
+"""生成的静态模型目录。
 
-Data lives in ``providers/data/<provider>.json`` and is keyed by API and
-``type:id``; the provider modules flatten it by model type.
+数据位于 ``providers/data/<provider>.json``，按 API 和 ``type:id`` 键控；provider 模块按模型类型展开。
 """
 
 from typing import Any

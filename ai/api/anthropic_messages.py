@@ -1,8 +1,7 @@
-"""Message and request conversion for the Anthropic Messages API.
+"""Anthropic Messages API 的消息与请求转换。
 
-Holds the Claude Code compatibility layer, message and tool conversion,
-beta-feature selection, ``buildParams()``, SSE decoding, federation auth, and the
-streaming loop.
+包含 Claude Code 兼容层、消息与工具转换、beta 功能选择、
+``buildParams()``、SSE 解码、联邦鉴权和流式循环。
 """
 
 import asyncio
@@ -85,11 +84,11 @@ THINKING_BINDING_CONTROLS_BETA = "thinking-binding-controls-2026-08-01"
 INLINE_TOOLS_BETA = "inline-tools-2026-09-15"
 MESSAGE_THREADS_BETA = "message-threads-2026-08-12"
 
-#: Stable deferred tool declared whenever native tool changes are in use.
+#: 使用原生工具变更时声明的稳定 deferred tool 占位符。
 #:
-#: Anthropic adds hidden prompt scaffolding for mid-conversation tool changes;
-#: declaring this placeholder from the first request keeps that scaffolding in
-#: the cached prefix, so the first tool change does not invalidate the cache.
+#: Anthropic 会为会话中途的工具变更添加隐藏的 prompt 脚手架；
+#: 从第一次请求就声明该占位符，可让脚手架保留在
+#: 缓存前缀中，因此第一次工具变更不会使缓存失效。
 DEFERRED_TOOL_PLACEHOLDER: dict[str, Any] = {
     "name": "__pi_deferred_placeholder__",
     "description": "Reserved placeholder. Never available. Never call this.",
@@ -97,7 +96,7 @@ DEFERRED_TOOL_PLACEHOLDER: dict[str, Any] = {
     "defer_loading": True,
 }
 
-# Stealth mode: mimic Claude Code's tool naming exactly.
+# 隐身模式：完全模仿 Claude Code 的工具命名。
 claude_code_version = "2.1.322"
 claude_code_tools = [
     "Read",
@@ -193,7 +192,7 @@ class AnthropicCompatResolved(TypedDict):
 def get_anthropic_compat(
     model: Model[Literal["anthropic-messages"]],
 ) -> AnthropicCompatResolved:
-    compat: dict[str, Any] = cast("dict[str, Any]", model.get("compat") or {})
+    compat: dict[str, Any] = model.get("compat") or {}
     is_open_router = (
         model["provider"] == "openrouter" or "openrouter.ai" in model["baseUrl"]
     )
@@ -213,9 +212,9 @@ def get_anthropic_compat(
             "supportsMidConvoSystemMessages", False
         ),
         "supportsMidConvoToolChanges": compat.get("supportsMidConvoToolChanges", False),
-        # Gateways that drop unknown request fields would silently turn a
-        # `continue` into a request without the earlier conversation, so the
-        # default is limited to Anthropic's own endpoint.
+        # 丢弃未知请求字段的网关会静默地把
+        # `continue` 变成缺少先前对话的请求，因此
+        # 默认仅限 Anthropic 自己的端点。
         "supportsMessageThreads": compat.get(
             "supportsMessageThreads", "api.anthropic.com" in model["baseUrl"]
         ),
@@ -233,7 +232,7 @@ def get_anthropic_compat(
 def should_use_server_side_fallback_beta(
     model: Model[Literal["anthropic-messages"]],
 ) -> bool:
-    compat: dict[str, Any] = cast("dict[str, Any]", model.get("compat") or {})
+    compat: dict[str, Any] = model.get("compat") or {}
     return len(compat.get("allowedFallbackModels") or []) > 0
 
 
@@ -251,7 +250,7 @@ def convert_image_block(image: ImageContent) -> dict[str, Any]:
 def convert_content_blocks(
     content: list[TextContent | ImageContent],
 ) -> str | list[dict[str, Any]]:
-    """Convert content blocks to the Anthropic API format."""
+    """将内容块转换为 Anthropic API 格式。"""
     has_images = any(block["type"] == "image" for block in content)
     if not has_images:
         return sanitize_surrogates(
@@ -264,7 +263,7 @@ def convert_content_blocks(
         else convert_image_block(block)
         for block in content
     ]
-    # If only images (no text), add a placeholder text block.
+    # 如果只有图片（没有文本），添加一个占位文本块。
     if not any(block["type"] == "text" for block in blocks):
         blocks.insert(0, {"type": "text", "text": "(see attached image)"})
     return blocks
@@ -275,7 +274,7 @@ def is_o_auth_token(api_key: str) -> bool:
 
 
 def normalize_tool_call_id(id: str) -> str:
-    """Normalize tool call IDs to Anthropic's required pattern and length."""
+    """将工具调用 ID 规范化为 Anthropic 要求的模式和长度。"""
     return re.sub(r"[^a-zA-Z0-9_-]", "_", id)[:64]
 
 
@@ -306,11 +305,11 @@ def convert_messages(
     managed_provider: str | None = None,
     convert_tool_definitions: Any = None,
 ) -> ConvertedAnthropicMessages:
-    """Convert a transcript to Anthropic message params."""
+    """把对话记录转换为 Anthropic 消息参数。"""
     params: list[dict[str, Any]] = []
     assistant_levels: dict[int, AnthropicEffort] = {}
-    # Later system messages are held back and emitted directly before the next
-    # assistant message that is sent (or at the end of the transcript).
+    # 后续 system 消息会被暂存，并直接发在下一条
+    # assistant 消息之前（或对话记录末尾）。
     pending_system_messages: list[dict[str, Any]] = []
 
     def flush_pending_system_messages() -> None:
@@ -322,8 +321,8 @@ def convert_messages(
         msg = transformed_messages[index]
 
         if msg["role"] == "system":
-            # Later system messages only reach this point when the model accepts
-            # them natively; otherwise the transcript was collapsed beforehand.
+            # 只有当模型原生支持时，后续 system 消息才会到达这里；
+            # 否则对话记录已提前折叠。
             text = render_system_message_update(msg)
             blocks: list[dict[str, Any]] = []
             if text:
@@ -332,7 +331,7 @@ def convert_messages(
                 added = msg.get("toolsAdded") or []
                 redefined = {tool["name"] for tool in added}
                 for tool in msg.get("toolsRemoved") or []:
-                    # A new definition under the same name replaces the old one.
+                    # 同名的新定义会替换旧定义。
                     if tool["name"] in redefined:
                         continue
                     blocks.append(
@@ -392,7 +391,7 @@ def convert_messages(
                         {"type": "text", "text": sanitize_surrogates(block["text"])}
                     )
                 elif block["type"] == "thinking":
-                    # Redacted thinking: pass the opaque payload back.
+                    # Redacted thinking：把不透明载荷原样传回。
                     if block.get("redacted"):
                         redacted_block: dict[str, Any] = {"type": "redacted_thinking"}
                         if (
@@ -407,8 +406,8 @@ def convert_messages(
                     )
                     if not block["thinking"].strip() and not has_thinking_signature:
                         continue
-                    # If the signature is missing (e.g. from an aborted stream),
-                    # convert to plain text unless the model accepts empty ones.
+                    # 如果签名缺失（例如来自中止的流），
+                    # 除非模型接受空块，否则转换为纯文本。
                     if not has_thinking_signature:
                         if allow_empty_signature:
                             blocks.append(
@@ -460,8 +459,8 @@ def convert_messages(
 
         elif msg["role"] == "toolResult":
             tool_results: list[dict[str, Any]] = []
-            # Anthropic rejects error tool results that contain anything but
-            # text, so their images follow all tool results of the turn.
+            # Anthropic 会拒绝包含非文本内容的错误工具结果，
+            # 因此这些图片会放在该轮所有工具结果之后。
             error_images: list[dict[str, Any]] = []
             next_index = index
             while (
@@ -492,7 +491,7 @@ def convert_messages(
 
     flush_pending_system_messages()
 
-    # Add cache_control to the last user or system message to cache conversation history.
+    # 在最后一条 user 或 system 消息上添加 cache_control，以缓存对话历史。
     if cache_control is not None and params:
         last_message = params[-1]
         if last_message["role"] in ("user", "system"):
@@ -549,7 +548,7 @@ def should_use_fine_grained_tool_streaming_beta(
     )
 
 
-# Keywords Anthropic strict tool use rejects with a 400 for the whole request.
+# Anthropic 严格工具模式会因这些关键字而拒绝整个请求并返回 400。
 ANTHROPIC_STRICT_UNSUPPORTED_KEYWORDS = {
     "minimum",
     "maximum",
@@ -609,10 +608,10 @@ def convert_tools(
         )
         parameters = get_json_schema_tool_parameters(tool, strict)
         schema: dict[str, Any] = parameters if isinstance(parameters, dict) else {}
-        # Keep shared definitions so property $refs still resolve, and
-        # additionalProperties so the model knows whether extra arguments are
-        # allowed. Other root keywords stay out: Anthropic rejects root
-        # anyOf/oneOf/allOf with a 400.
+        # 保留共享定义，使属性 $ref 仍可解析，并保留
+        # additionalProperties，让模型知道是否允许额外参数。
+        # 其他根关键字不保留：Anthropic 会拒绝根级的
+        # anyOf/oneOf/allOf 并返回 400。
         legacy_input_schema: dict[str, Any] = {
             "type": "object",
             "properties": schema.get("properties") or {},
@@ -691,9 +690,9 @@ def map_thinking_level_to_effort(
 
 class BetaFeatureFlags(TypedDict, total=False):
     isOAuthToken: bool
-    # Tool changes are sent as native tool_addition / tool_removal blocks.
+    # 工具变更以原生 tool_addition / tool_removal 块发送。
     nativeToolChanges: bool
-    # The session uses message threads.
+    # 该会话使用 message threads。
     messageThreads: bool
 
 
@@ -725,7 +724,7 @@ def get_beta_features(
         features.extend(["claude-code-20250219", "oauth-2025-04-20"])
     if should_use_fine_grained_tool_streaming_beta(model, context):
         features.append(FINE_GRAINED_TOOL_STREAMING_BETA)
-    compat: dict[str, Any] = cast("dict[str, Any]", model.get("compat") or {})
+    compat: dict[str, Any] = model.get("compat") or {}
     if (
         model.get("reasoning")
         and options.get("thinkingEnabled") is True
@@ -747,10 +746,10 @@ def get_beta_features(
 
 
 class BuildParamsFlags(TypedDict, total=False):
-    # Send strict: "prefer" tools without strict schemas after Anthropic
-    # rejected them in this request or session.
+    # 发送 strict：在 Anthropic 本次请求或会话中拒绝过
+    # 没有严格 schema 的 "prefer" 工具之后。
     disablePreferredStrictTools: bool
-    # The session uses message threads, so the threads beta is sent.
+    # 该会话使用 message threads，因此发送 threads beta。
     messageThreads: bool
 
 
@@ -761,7 +760,7 @@ def build_params(
     options: AnthropicOptions | None,
     flags: BuildParamsFlags,
 ) -> dict[str, Any]:
-    """Build the Messages API request; returns params plus bookkeeping fields."""
+    """构建 Messages API 请求；返回参数及内部簿记字段。"""
     options = options or {}
     cache = get_cache_control(model, options.get("cacheRetention"), options.get("env"))
     cache_control = cache.get("cacheControl")
@@ -782,7 +781,7 @@ def build_params(
     )
 
     has_preferred_strict_tools = {"value": False}
-    compat_raw: dict[str, Any] = cast("dict[str, Any]", model.get("compat") or {})
+    compat_raw: dict[str, Any] = model.get("compat") or {}
 
     def convert_tool_definitions(
         tools: list[Tool], tool_cache_control: dict[str, Any] | None = None
@@ -815,8 +814,8 @@ def build_params(
         and options.get("thinkingEnabled") is False
         and (model.get("thinkingLevelMap") or {}).get("off") is not None
     )
-    # Effort cannot change between messages while thinking is disabled, so "off"
-    # sends no effort markers.
+    # 禁用 thinking 时，effort 不能在消息之间变化，因此 "off"
+    # 不发送 effort 标记。
     effort_messages = (
         compat_raw.get("supportsMidConvoEffort") is True and not thinking_disabled
     )
@@ -851,7 +850,7 @@ def build_params(
     if beta_features:
         params["betas"] = beta_features
 
-    # For OAuth tokens, we MUST include the Claude Code identity.
+    # 使用 OAuth token 时，必须包含 Claude Code 身份。
     if is_o_auth_token:
         system: list[dict[str, Any]] = [
             {
@@ -876,8 +875,8 @@ def build_params(
             block["cache_control"] = cache_control
         params["system"] = [block]
 
-    # Temperature is incompatible with extended thinking and unsupported on
-    # Claude Opus 4.7+.
+    # Temperature 与扩展 thinking 不兼容，且
+    # Claude Opus 4.7+ 不支持。
     temperature_value = options.get("temperature")
     if (
         temperature_value is not None
@@ -891,8 +890,8 @@ def build_params(
         cache_control if compat["supportsCacheControlOnTools"] else None
     )
     if native_tool_changes:
-        # Initial tools stay active with the cache breakpoint on the last one,
-        # followed by the placeholder. The list never changes afterwards.
+        # 初始工具保持激活，缓存断点设在最后一个工具上，
+        # 其后是占位符。此后列表不再变化。
         params["tools"] = [
             *convert_tool_definitions(initial_tools, tool_cache_control),
             DEFERRED_TOOL_PLACEHOLDER,
@@ -905,20 +904,20 @@ def build_params(
             )
 
     if thinking_disabled:
-        # No effort is sent, so the model default applies. Anthropic rejects
-        # `block_binding` with disabled thinking.
+        # 不发送 effort，因此使用模型默认值。Anthropic 会拒绝
+        # 禁用 thinking 时的 `block_binding`。
         params["thinking"] = {"type": "disabled"}
     elif effort_messages:
-        # Managed effort models use adaptive thinking so prefix mismatches can
-        # be dropped instead of surfacing as persistent 400 responses.
+        # 托管 effort 的模型使用自适应 thinking，使前缀不匹配可以
+        # 被丢弃，而不是持续表现为 400 响应。
         params["thinking"] = {
             "type": "adaptive",
             "display": options.get("thinkingDisplay") or "summarized",
             "block_binding": {"prefix_mismatch_behavior": "drop_block"},
         }
-        # Effort markers set the level for every reply. The top-level effort is
-        # part of the cached prompt, so it stays fixed at "low": organizations
-        # can cap effort and reject requests above the cap.
+        # Effort 标记为每次回复设定级别。顶层 effort 是
+        # 缓存 prompt 的一部分，因此固定为 "low"：组织
+        # 可以限制 effort 并拒绝超过上限的请求。
         params["output_config"] = {"effort": "low"}
     elif model.get("reasoning") and options.get("thinkingEnabled"):
         display = options.get("thinkingDisplay") or "summarized"
@@ -1002,7 +1001,7 @@ __all__ = [
 
 
 # ---------------------------------------------------------------------------
-# SSE decoding
+# SSE 解码
 # ---------------------------------------------------------------------------
 
 
@@ -1061,7 +1060,7 @@ def decode_sse_line(line: str, state: dict[str, Any]) -> ServerSentEvent | None:
 async def iterate_sse_messages(
     lines: AsyncIterator[str], signal: Any = None
 ) -> AsyncIterator[ServerSentEvent]:
-    """Decode raw response lines into server-sent events."""
+    """把原始响应行解码为 server-sent events。"""
     state: dict[str, Any] = {"event": None, "data": [], "raw": []}
     async for line in lines:
         if signal is not None and signal.aborted:
@@ -1077,7 +1076,7 @@ async def iterate_sse_messages(
 async def iterate_anthropic_events(
     lines: AsyncIterator[str], signal: Any = None
 ) -> AsyncIterator[dict[str, Any]]:
-    """Yield parsed Anthropic message events; error events abort the stream."""
+    """产出解析后的 Anthropic 消息事件；错误事件会中止流。"""
     saw_message_start = False
     saw_message_end = False
 
@@ -1108,26 +1107,26 @@ async def iterate_anthropic_events(
 
 
 # ---------------------------------------------------------------------------
-# Message threads
+# 消息线程
 # ---------------------------------------------------------------------------
 
 
 class ThreadEntry(TypedDict):
-    # Number of messages in the last full request as sent plus the converted reply.
+    # 上一次完整请求中的消息数，加上转换后的回复。
     prefixCount: int
-    # `hashThreadPrefix()` of the request's settings and those messages.
+    # 请求设置和这些消息的 `hashThreadPrefix()`。
     prefixHash: str
-    # Id of the reply to continue from.
+    # 要继续的回复 ID。
     replyId: str
 
 
-#: Per session: where the next request can continue, or "off" after the endpoint
-#: rejected threads.
+#: 按会话记录：下一次请求可从何处继续；端点
+#: 拒绝 threads 后为 "off"。
 thread_state: dict[str, ThreadEntry | str] = {}
 MAX_THREAD_STATE_ENTRIES = 10_000
 
-#: Rejections of a `continue` that a new thread fixes: expired, raced, or a fixed
-#: setting changed.
+#: 新 thread 可修复的 `continue` 拒绝：过期、竞态，或固定
+#: 设置发生变化。
 NEW_THREAD_ERRORS = {
     "thread_not_found",
     "thread_already_continued",
@@ -1137,7 +1136,7 @@ NEW_THREAD_ERRORS = {
 
 
 def set_thread_state(session_id: str, value: ThreadEntry | str) -> None:
-    """Set a session's thread state, keeping at most ``MAX_THREAD_STATE_ENTRIES``."""
+    """设置会话的 thread 状态，最多保留 ``MAX_THREAD_STATE_ENTRIES`` 条。"""
     thread_state.pop(session_id, None)
     thread_state[session_id] = value
     if len(thread_state) > MAX_THREAD_STATE_ENTRIES:
@@ -1159,12 +1158,12 @@ _SKIP = object()
 
 
 def _normalize_for_thread_hash(key: str | None, value: Any) -> Any:
-    # Cache markers don't change what a message means, but they move between
-    # requests, so they are excluded from the hash.
+    # 缓存标记不改变消息含义，但它们会在
+    # 请求之间移动，因此不参与哈希。
     if key == "cache_control":
         return _SKIP
-    # The newest user message's string content is sent as one text block when it
-    # carries a cache marker; the next request sends the same message as a string.
+    # 最新 user 消息的字符串内容在带有缓存标记时
+    # 作为单个文本块发送；下一次请求会以字符串发送同一条消息。
     if key == "content" and isinstance(value, str):
         return [{"type": "text", "text": value}]
     if isinstance(value, dict):
@@ -1184,7 +1183,7 @@ def hash_thread_prefix(
     params: dict[str, Any],
     messages: list[Any],
 ) -> str:
-    """Hash of everything a `continue` builds on: fixed settings plus held messages."""
+    """对 `continue` 所依赖的内容计算哈希：固定设置加上暂存消息。"""
     settings = json.dumps(
         [
             model["provider"],
@@ -1233,8 +1232,8 @@ def prepare_thread_request(
         and hash_thread_prefix(model, params, messages[: state["prefixCount"]])
         == state["prefixHash"]
     ):
-        # Each reply can be continued once; deleting also keeps a concurrent
-        # request from trying.
+        # 每条回复只能续接一次；删除也能阻止并发
+        # 请求尝试续接。
         thread_state.pop(session_id, None)
         rest = {
             key: value
@@ -1253,7 +1252,7 @@ def prepare_thread_request(
 
 
 def get_thread_error_code(error: BaseException) -> str | None:
-    """The ``error_code`` Anthropic puts in ``error.details`` of thread rejections."""
+    """Anthropic 放在 thread 拒绝的 ``error.details`` 中的 ``error_code``。"""
     body = getattr(error, "body", None)
     if not isinstance(body, str):
         return None
@@ -1305,7 +1304,7 @@ async def send_thread_request(
     output: dict[str, Any],
     signal: Any = None,
 ) -> dict[str, Any]:
-    """Send a thread request, resending once when the rejection is about the thread."""
+    """发送 thread 请求；若拒绝与 thread 有关，则重发一次。"""
     try:
         return {"response": await send(thread.body), "thread": thread}
     except HttpStatusError as error:
@@ -1313,8 +1312,8 @@ async def send_thread_request(
             raise
         error_code = get_thread_error_code(error)
         start_new_thread = error_code is not None and error_code in NEW_THREAD_ERRORS
-        # The endpoint can't use threads: it can't thread this request, or it
-        # doesn't know the `thread` field and rejects it without a code.
+        # 该端点无法使用 threads：它无法为本次请求建立 thread，或者
+        # 不认识 `thread` 字段并会在无错误码的情况下拒绝。
         threads_unsupported = error_code == "thread_unsupported_request" or (
             error_code is None
             and error.status == 400
@@ -1322,7 +1321,7 @@ async def send_thread_request(
         )
         if not start_new_thread and not threads_unsupported:
             raise
-        # Recorded before the resend, so a failed resend keeps it.
+        # 在重发前记录，因此重发失败时仍保留。
         append_assistant_message_diagnostic(
             output,
             {
@@ -1335,7 +1334,7 @@ async def send_thread_request(
         if start_new_thread:
             created = create_thread_request(thread.session_id, params)
             return {"response": await send(created.body), "thread": created}
-        # With the threads beta, a request without `thread` is a normal request.
+        # 启用 threads beta 时，不带 `thread` 的请求是普通请求。
         response = await send(params)
         set_thread_state(thread.session_id, "off")
         return {"response": response, "thread": None}
@@ -1349,13 +1348,13 @@ def record_thread_reply(
     is_o_auth: bool,
     allow_empty_signature: bool,
 ) -> None:
-    """Record where the session's next request can continue."""
-    # `responseModel` is set only when a fallback model answered; the server does
-    # not store those replies, so they cannot be continued.
+    """记录会话下一次请求可以继续的位置。"""
+    # 只有回退模型作答时才会设置 `responseModel`；服务器不会
+    # 存储这些回复，因此它们无法续接。
     if output.get("responseId") is None or output.get("responseModel") is not None:
         return
-    # Convert the reply like the next request will, keeping only the assistant
-    # message (transformMessages adds placeholder results for trailing tool calls).
+    # 按下一次请求的方式转换回复，只保留 assistant
+    # 消息（transformMessages 会为末尾的工具调用补占位结果）。
     transformed = transform_messages(
         [cast("Any", output)],
         cast("Model[Any]", model),
@@ -1380,7 +1379,7 @@ def record_thread_reply(
 
 
 # ---------------------------------------------------------------------------
-# Client and streaming
+# 客户端与流式传输
 # ---------------------------------------------------------------------------
 
 
@@ -1416,10 +1415,10 @@ def get_anthropic_federation(
     headers: ProviderHeaders | None,
     env: ProviderEnv | None = None,
 ) -> dict[str, Any] | None:
-    """Workload identity federation configuration, as documented by Anthropic.
+    """Anthropic 文档中描述的工作负载身份联合配置。
 
-    There is no SDK here: the configuration is reported and the caller raises a
-    clear error instead of silently falling back to unauthenticated requests.
+    这里没有 SDK：只报告配置，由调用方抛出明确错误，
+    而不是静默回退到未认证请求。
     """
     if model["provider"] != "anthropic" or has_request_auth(api_key, headers):
         return None
@@ -1465,8 +1464,8 @@ def create_client(
     session_id: str | None = None,
     identity: ClientIdentity | None = None,
 ) -> AnthropicClientConfig:
-    """Header/auth configuration replacing the Anthropic SDK client."""
-    # Copilot: Bearer auth.
+    """替代 Anthropic SDK 客户端的请求头/鉴权配置。"""
+    # Copilot：Bearer 鉴权。
     if model["provider"] == "github-copilot":
         return AnthropicClientConfig(
             model["baseUrl"],
@@ -1483,7 +1482,7 @@ def create_client(
             False,
         )
 
-    # OAuth: Bearer auth, Claude Code identity headers instead of the client identity.
+    # OAuth：Bearer 鉴权，使用 Claude Code 身份头而非客户端身份。
     if api_key and is_o_auth_token(api_key):
         return AnthropicClientConfig(
             model["baseUrl"],
@@ -1500,7 +1499,7 @@ def create_client(
             True,
         )
 
-    # API key or header-owned auth.
+    # API key 或由请求头提供的鉴权。
     compat = get_anthropic_compat(model)
     session_affinity_headers: dict[str, str] = {}
     if session_id and compat["sendSessionAffinityHeaders"]:
@@ -1563,7 +1562,7 @@ def stream(
     context: TranscriptContext,
     options: AnthropicOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """Stream a Claude message through the Anthropic Messages API."""
+    """通过 Anthropic Messages API 流式传输 Claude 消息。"""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     compat = get_anthropic_compat(model)
@@ -1722,8 +1721,8 @@ def stream(
 
             event_stream.push({"type": "start", "partial": cast("Any", output)})
 
-            # Stream state per Anthropic block index, kept off the content blocks so
-            # it never reaches partials.
+            # 按 Anthropic 块索引保存的流状态，不挂在内容块上，
+            # 因此不会进入 partial 结果。
             open_blocks: dict[int, dict[str, Any]] = {}
 
             def open_block(anthropic_index: int) -> dict[str, Any] | None:
@@ -1752,9 +1751,7 @@ def stream(
                     response_model = message.get("model")
                     if response_model and response_model != model["id"]:
                         output["responseModel"] = response_model
-                    compat_raw: dict[str, Any] = cast(
-                        "dict[str, Any]", model.get("compat") or {}
-                    )
+                    compat_raw: dict[str, Any] = model.get("compat") or {}
                     fallback_cost = (
                         next(
                             (
@@ -1787,7 +1784,7 @@ def stream(
                     output["usage"]["cacheWrite1h"] = (
                         usage.get("cache_creation") or {}
                     ).get("ephemeral_1h_input_tokens") or 0
-                    # Anthropic doesn't provide total_tokens, compute from components.
+                    # Anthropic 不提供 total_tokens，由各分量计算。
                     output["usage"]["totalTokens"] = (
                         output["usage"]["input"]
                         + output["usage"]["output"]
@@ -1991,8 +1988,8 @@ def stream(
                             "errorMessage"
                         ):
                             output["errorMessage"] = error_message_value
-                    # Only update usage fields if present (not null). Preserves
-                    # input_tokens from message_start when proxies omit it.
+                    # 仅在字段存在（非 null）时更新 usage。保留
+                    # message_start 中的 input_tokens，以防代理省略它。
                     usage = event.get("usage")
                     if isinstance(usage, dict):
                         if (
@@ -2021,7 +2018,7 @@ def stream(
                         ).get("thinking_tokens")
                         if thinking_tokens is not None:
                             output["usage"]["reasoning"] = thinking_tokens
-                    # Anthropic doesn't provide total_tokens, compute from components.
+                    # Anthropic 不提供 total_tokens，由各分量计算。
                     output["usage"]["totalTokens"] = (
                         output["usage"]["input"]
                         + output["usage"]["output"]
@@ -2082,7 +2079,7 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             signal = options.get("signal")
             output["stopReason"] = (
                 "aborted" if signal is not None and signal.aborted else "error"
@@ -2108,7 +2105,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """Stream with a seed thinking level mapped to Anthropic thinking options."""
+    """使用映射到 Anthropic thinking 选项的 seed thinking 级别进行流式传输。"""
     options = options or {}
     reasoning_value = options.get("reasoning")
     if (
@@ -2132,17 +2129,17 @@ def stream_simple(
         base["thinkingEnabled"] = False
         return stream(model, context, base)
 
-    compat_raw: dict[str, Any] = cast("dict[str, Any]", model.get("compat") or {})
-    # For models with adaptive thinking: use an effort level. For older models:
-    # use budget-based thinking.
+    compat_raw: dict[str, Any] = model.get("compat") or {}
+    # 对自适应 thinking 模型：使用 effort 级别。对较旧模型：
+    # 使用基于 budget 的 thinking。
     if compat_raw.get("forceAdaptiveThinking") is True:
         base["thinkingEnabled"] = True
         base["effort"] = map_thinking_level_to_effort(model, reasoning_value)
         return stream(model, context, base)
 
-    # None means the caller did not request an output cap; let the helper use the
-    # model cap. Do not coerce to 0, or the thinking budget would become the
-    # entire max_tokens value.
+    # None 表示调用方未请求输出上限；让 helper 使用
+    # 模型上限。不要强制转成 0，否则 thinking budget 会变成
+    # 整个 max_tokens 值。
     adjusted = adjust_max_tokens_for_thinking(
         base.get("maxTokens"),
         model["maxTokens"],

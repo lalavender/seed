@@ -14,7 +14,7 @@ class HttpResponse:
     status: int
     body: Any
     text: str
-    # False when the body was not valid JSON.
+    # body 不是合法 JSON 时为 False。
     json_valid: bool
     status_text: str = ""
     headers: dict[str, str] | None = None
@@ -36,7 +36,7 @@ async def request(
     timeout_ms: float = 30_000,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> HttpResponse:
-    """Send one HTTP request and return status, parsed JSON (if any), and raw text."""
+    """发送一次 HTTP 请求，返回状态、解析后的 JSON（如有）和原始文本。"""
 
     async def send() -> HttpResponse:
         async with httpx.AsyncClient(

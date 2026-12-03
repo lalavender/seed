@@ -1,8 +1,6 @@
-"""Flattens the ``type:id``-keyed groups of a generated catalog file into the
-per-type ``{id: model}`` maps a provider exposes.
+"""把生成目录文件中按 ``type:id`` 键控的分组展开为 provider 暴露的按类型 ``{id: model}`` 映射。
 
-The maps are ``dict[str, Model[Api]]`` and friends; the provider modules narrow
-them.
+这些映射是 ``dict[str, Model[Api]]`` 及类似类型；provider 模块会对它们收窄。
 """
 
 from typing import Any

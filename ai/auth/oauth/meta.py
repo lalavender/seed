@@ -17,7 +17,7 @@ from .device_code import OAuthDeviceCodePollOptions, poll_o_auth_device_code_flo
 from .oauth_http import HttpResponse, request
 from .trusted_url import trusted_http_url
 
-# Muse Code CLI client id.
+# Muse Code CLI 客户端 ID。
 CLIENT_ID = "1031625952748946"
 AUTH_HOST = "https://auth.meta.com"
 DEVICE_AUTHORIZATION_URL = f"{AUTH_HOST}/oidc/device/authorization/"
@@ -157,7 +157,7 @@ async def poll_for_identity_token(
 
 
 async def mint_api_key(identity_token: str, signal: AbortSignal) -> OAuthCredential:
-    """Exchange an identity token for a Model API key. Keys are valid for about a day."""
+    """用 identity token 交换 Model API key。Key 有效期约一天。"""
     response = await request(
         "POST",
         API_KEY_MINT_URL,
@@ -173,7 +173,7 @@ async def mint_api_key(identity_token: str, signal: AbortSignal) -> OAuthCredent
     )
     json = _json(response)
     if response.status in (401, 403):
-        # The identity token is not renewable; only a fresh device flow helps.
+        # identity token 不可续期；只有新的设备流程才有帮助。
         raise RuntimeError(
             f"Meta session expired (status {response.status}). Run `/login meta` to sign in "
             f"again.{error_detail(json)}"
@@ -218,7 +218,7 @@ async def login_meta(
         )
         return await mint_api_key(identity_token, interaction.signal)
     except Exception:
-        # An in-flight request rejects on abort; the login UI matches on this message.
+        # 进行中的请求会因中止而拒绝；登录 UI 根据此消息匹配。
         if interaction.signal.aborted:
             raise RuntimeError("Login cancelled") from None
         raise

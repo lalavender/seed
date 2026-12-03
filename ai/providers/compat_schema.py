@@ -1127,10 +1127,9 @@ ProviderCompatPropertyOverrides: Properties = {
 def merge_compat_properties(
     property_groups: list[Properties], overrides: Properties
 ) -> Properties:
-    """Merge every API's compat properties into one API-agnostic superset.
+    """把所有 API 的 compat 属性合并成一个与 API 无关的超集。
 
-    Every duplicate property requires explicit generic metadata, while API-specific
-    schemas retain their own defaults and descriptions.
+    每个重复属性都需要显式的通用元数据，而 API 特定 schema 保留自己的默认值和描述。
     """
     merged: dict[str, Any] = {}
     duplicate_names: set[str] = set()
@@ -1155,8 +1154,8 @@ def merge_compat_properties(
     return merged
 
 
-# Compatibility schema for each API whose models accept compat. Mirrors the compat
-# type of Model.
+# 每个接受 compat 的 API 的兼容性 schema。对应 Model 的 compat
+# 类型。
 CompatSchemasByApi: dict[str, Schema] = {
     "openai-completions": OpenAICompletionsCompatSchema,
     "openai-responses": OpenAIResponsesCompatSchema,
@@ -1190,18 +1189,18 @@ ProviderCompatSchema = open_object(
 )
 
 # ---------------------------------------------------------------------------
-# Types (TS: Static<typeof ...Schema> or interfaces extending it)
+# 类型（TS: Static<typeof ...Schema> 或扩展它的接口）
 # ---------------------------------------------------------------------------
 
-# Compatibility settings for OpenAI-compatible completions APIs.
+# OpenAI 兼容 completions API 的兼容性设置。
 type OpenAICompletionsCompat = dict[str, Any]
-# Compatibility settings for OpenAI Responses APIs.
+# OpenAI Responses API 的兼容性设置。
 type OpenAIResponsesCompat = dict[str, Any]
-# Compatibility settings for Anthropic Messages-compatible APIs.
+# Anthropic Messages 兼容 API 的兼容性设置。
 type AnthropicMessagesCompat = dict[str, Any]
-# Compatibility settings for Amazon Bedrock models.
+# Amazon Bedrock 模型的兼容性设置。
 type BedrockCompat = dict[str, Any]
-# Compatibility settings for the Mistral chat API.
+# Mistral chat API 的兼容性设置。
 type MistralConversationsCompat = dict[str, Any]
-# Compatibility settings for System One classifier APIs.
+# System One 分类器 API 的兼容性设置。
 type SystemOneCompat = dict[str, Any]

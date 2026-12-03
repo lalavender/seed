@@ -9,7 +9,7 @@ type Content = TextContent | ImageContent | ThinkingContent | ToolCall
 
 
 def content_text(content: str | Sequence[Content], separator: str = "\n") -> str:
-    """Extract and join text from message content."""
+    """从消息内容中提取并连接文本。"""
     if isinstance(content, str):
         return content
     texts = [block["text"] for block in content if block["type"] == "text"]
@@ -17,7 +17,7 @@ def content_text(content: str | Sequence[Content], separator: str = "\n") -> str
 
 
 def get_system_message_text(message: Any) -> str:
-    """Render a system message as a complete prompt: its content followed by its sections."""
+    """把 system 消息渲染为完整 prompt：其内容后跟其 sections。"""
     parts = [content_text(message["content"])]
     parts.extend(
         text for text in (message.get("sections") or {}).values() if text is not None
@@ -26,10 +26,9 @@ def get_system_message_text(message: Any) -> str:
 
 
 def render_system_message_update(message: Any) -> str:
-    """Render a later system message for APIs that accept system messages mid-conversation.
+    """为接受会话中途 system 消息的 API 渲染后续 system 消息。
 
-    Section changes are framed by name so the model can relate them to the leading
-    prompt. This framing is request-time only and may change between versions.
+    用名称框定 section 变化，使模型能把它们与开头的 prompt 关联起来。此框定仅在请求时使用，可能随版本变化。
     """
     parts: list[str] = []
     text = content_text(message["content"])
@@ -42,11 +41,3 @@ def render_system_message_update(message: Any) -> str:
             else f'Updated system prompt section "{name}":\n\n{value}'
         )
     return "\n\n".join(parts)
-
-
-def owned_slice(text: str, start: int, end: int | None = None) -> str:
-    """``text.slice(start, end)`` as a string of its own.
-
-    Python slices already copy, so this is a plain slice.
-    """
-    return text[start:] if end is None else text[start:end]

@@ -1,7 +1,4 @@
-"""OpenAI Responses adapter: ChatGPT sign-in awareness, prompt-cache fields,
-``configuration_update`` items for mid-conversation effort, service-tier
-pricing, and the shared Responses stream normalizer.
-"""
+"""OpenAI Responses 适配器：ChatGPT 登录感知、prompt-cache 字段、用于会话中途 effort 的 ``configuration_update`` 项、service-tier 定价，以及共享的 Responses 流归一化。"""
 
 import asyncio
 import json
@@ -41,8 +38,6 @@ from .github_copilot_headers import (
 from .openai_compat import resolve_cache_retention
 from .openai_prompt_cache import clamp_open_ai_prompt_cache_key
 from .openai_responses_shared import (
-    ConvertResponsesMessagesOptions,
-    OpenAIResponsesStreamOptions,
     convert_responses_messages,
     convert_responses_tools,
     get_responses_tool_support,
@@ -50,14 +45,14 @@ from .openai_responses_shared import (
 )
 
 OPENAI_TOOL_CALL_PROVIDERS = {"openai", "openai-codex", "opencode"}
-# OpenAI Responses rejects max_output_tokens below 16.
+# OpenAI Responses 拒绝低于 16 的 max_output_tokens。
 OPENAI_RESPONSES_MIN_OUTPUT_TOKENS = 16
 CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage"
 CHATGPT_WORKSPACE_LIMIT_HINT = (
     "You've reached your ChatGPT workspace's usage limit. Ask your workspace admin to increase it "
     "at admin.openai.com → Workspace → Usage limits."
 )
-# Fixed reasoning.effort while configuration_update items carry the thinking level.
+# 固定 reasoning.effort，同时由 configuration_update 项携带 thinking 级别。
 CONFIGURATION_UPDATE_REQUEST_EFFORT = "medium"
 
 
@@ -85,7 +80,7 @@ class OpenAIResponsesOptions(StreamOptions, total=False):
 
 @dataclass
 class ResponsesClientConfig:
-    """What ``createClient()`` hands the transport (replaces the OpenAI SDK client)."""
+    """``createClient()`` 交给传输层的配置（替代 OpenAI SDK 客户端）。"""
 
     api_key: str
     base_url: str
@@ -95,7 +90,7 @@ class ResponsesClientConfig:
 def is_chat_gpt_sign_in(
     model: Model[Literal["openai-responses"]], api_key: str | None
 ) -> bool:
-    """A non-``sk-`` credential sent directly to OpenAI is a Sign in with ChatGPT token."""
+    """直接发送给 OpenAI 的非 ``sk-`` 凭据是 Sign in with ChatGPT token。"""
     return (
         model["provider"] == "openai"
         and model["baseUrl"] == "https://api.openai.com/v1"
@@ -139,7 +134,7 @@ def detect_session_affinity_format(
 def get_compat(
     model: Model[Literal["openai-responses"]],
 ) -> OpenAIResponsesCompatResolved:
-    compat: dict[str, Any] = cast("dict[str, Any]", model.get("compat") or {})
+    compat: dict[str, Any] = model.get("compat") or {}
     resolved: OpenAIResponsesCompatResolved = {
         "supportsDeveloperRole": compat.get("supportsDeveloperRole", True),
         "supportsMidConvoSystemMessages": compat.get(
@@ -167,12 +162,12 @@ def get_configuration_update_effort(
     options: OpenAIResponsesOptions | None,
     compat: OpenAIResponsesCompatResolved,
 ) -> str | None:
-    """Effort to send in configuration_update items, or None to send reasoning.effort."""
+    """要在 configuration_update 项中发送的 effort；为 None 时改为发送 reasoning.effort。"""
     reasoning_effort = (options or {}).get("reasoningEffort")
     if (
         not compat["supportsMidConvoEffort"]
         or not reasoning_effort
-        # Sign in with ChatGPT rejects configuration_update items.
+        # Sign in with ChatGPT 拒绝 configuration_update 项。
         or is_chat_gpt_sign_in(model, (options or {}).get("apiKey"))
     ):
         return None
@@ -236,7 +231,7 @@ def create_client(
                 headers["session-id"] = session_id
             headers["x-client-request-id"] = session_id
 
-    # Merge options headers last so they can override defaults.
+    # 最后合并 options 的请求头，使它们可以覆盖默认值。
     if options_headers:
         headers.update(options_headers)
 
@@ -265,26 +260,21 @@ def build_params(
         cast("Model[Any]", model),
         context,
         OPENAI_TOOL_CALL_PROVIDERS,
-        cast(
-            "ConvertResponsesMessagesOptions",
-            {
-                "grammarToolInputProperties": grammar_tool_input_properties,
-                "supportsMidConvoSystemMessages": compat[
-                    "supportsMidConvoSystemMessages"
-                ],
-                "supportsAdditionalTools": compat["supportsAdditionalTools"],
-                "supportsToolSearch": compat["supportsToolSearch"],
-                "toolOptions": {
-                    "supportsStrictMode": compat["supportsStrictMode"],
-                    "supportsOpenAIGrammarTools": compat["supportsOpenAIGrammarTools"],
-                },
-                **(
-                    {"configurationUpdateEffort": configuration_update_effort}
-                    if configuration_update_effort is not None
-                    else {}
-                ),
+        {
+            "grammarToolInputProperties": grammar_tool_input_properties,
+            "supportsMidConvoSystemMessages": compat["supportsMidConvoSystemMessages"],
+            "supportsAdditionalTools": compat["supportsAdditionalTools"],
+            "supportsToolSearch": compat["supportsToolSearch"],
+            "toolOptions": {
+                "supportsStrictMode": compat["supportsStrictMode"],
+                "supportsOpenAIGrammarTools": compat["supportsOpenAIGrammarTools"],
             },
-        ),
+            **(
+                {"configurationUpdateEffort": configuration_update_effort}
+                if configuration_update_effort is not None
+                else {}
+            ),
+        },
     )
 
     cache_retention = resolve_cache_retention(
@@ -293,7 +283,7 @@ def build_params(
     send_prompt_cache_key = (
         cache_retention != "none" and compat["promptCacheKeyMode"] != "disabled"
     )
-    # Sign in with ChatGPT rejects these request fields.
+    # Sign in with ChatGPT 拒绝这些请求字段。
     omit_unsupported_fields = is_chat_gpt_sign_in(model, options.get("apiKey"))
 
     params: dict[str, Any] = {
@@ -367,7 +357,7 @@ def build_params(
         if model["provider"] == "xai":
             params["include"] = ["reasoning.encrypted_content"]
 
-    # Last, so model and request sampling parameters override named request fields.
+    # 放在最后，使模型和请求采样参数覆盖命名的请求字段。
     sampling_params = resolve_sampling_params(
         model, reasoning_effort or "off", options.get("samplingParams")
     )
@@ -445,7 +435,7 @@ def stream(
     context: TranscriptContext,
     options: OpenAIResponsesOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """Generate a response with the OpenAI Responses API."""
+    """使用 OpenAI Responses API 生成响应。"""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     compat = get_compat(model)
@@ -546,31 +536,28 @@ def stream(
                 output,
                 event_stream,
                 cast("Model[Any]", model),
-                cast(
-                    "OpenAIResponsesStreamOptions",
-                    {
-                        "grammarToolInputProperties": grammar_tool_input_properties,
-                        "applyServiceTierPricing": lambda usage, service_tier: (
-                            apply_service_tier_pricing(usage, service_tier, model)
-                        ),
-                        **(
-                            {"onProviderStreamEvent": on_provider_stream_event}
-                            if (
-                                on_provider_stream_event := options.get(
-                                    "onProviderStreamEvent"
-                                )
+                {
+                    "grammarToolInputProperties": grammar_tool_input_properties,
+                    "applyServiceTierPricing": lambda usage, service_tier: (
+                        apply_service_tier_pricing(usage, service_tier, model)
+                    ),
+                    **(
+                        {"onProviderStreamEvent": on_provider_stream_event}
+                        if (
+                            on_provider_stream_event := options.get(
+                                "onProviderStreamEvent"
                             )
-                            is not None
-                            else {}
-                        ),
-                        **(
-                            {"serviceTier": service_tier_value}
-                            if (service_tier_value := options.get("serviceTier"))
-                            is not None
-                            else {}
-                        ),
-                    },
-                ),
+                        )
+                        is not None
+                        else {}
+                    ),
+                    **(
+                        {"serviceTier": service_tier_value}
+                        if (service_tier_value := options.get("serviceTier"))
+                        is not None
+                        else {}
+                    ),
+                },
             )
 
             signal = options.get("signal")
@@ -593,7 +580,7 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             signal = options.get("signal")
             output["stopReason"] = (
                 "aborted" if signal is not None and signal.aborted else "error"
@@ -602,7 +589,7 @@ def stream(
                 normalize_provider_error(error),
                 f"{'OpenAI' if model['provider'] == 'openai' else model['provider']} API error",
             )
-            # Sign in with ChatGPT shares the subscription's usage limit with other apps.
+            # Sign in with ChatGPT 与其他应用共享订阅的用量限制。
             if "subscription_sharing_usage_limit_exceeded" in error_message:
                 output["errorMessage"] = (
                     f"{error_message}\nCheck your ChatGPT usage: {CHATGPT_USAGE_URL}"

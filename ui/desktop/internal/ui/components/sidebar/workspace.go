@@ -64,9 +64,6 @@ func Add(host WorkspaceHost, st *State, path string) {
 
 // Remove 确认后从侧栏与配置移除工作区；不删除磁盘文件。
 func Remove(host WorkspaceHost, st *State, workspace string) {
-	if len(st.Workspaces) <= 1 {
-		return
-	}
 	result, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent:             host.Window(),
 		Title:              "移除工作区",
@@ -84,9 +81,6 @@ func Remove(host WorkspaceHost, st *State, workspace string) {
 
 // RemoveNow 从侧栏与配置移除工作区；不删除磁盘上的会话文件。
 func RemoveNow(host WorkspaceHost, st *State, workspace string) {
-	if len(st.Workspaces) <= 1 {
-		return
-	}
 	index := -1
 	for i, known := range st.Workspaces {
 		if known == workspace {

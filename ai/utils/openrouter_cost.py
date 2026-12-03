@@ -1,35 +1,36 @@
 """OpenRouter 成本计算。"""
 
-from typing import Any, TypedDict
+import math
+from typing import Any, TypedDict, TypeGuard
 
 from ..types import Usage
 
 
 class OpenRouterCostDetails(TypedDict, total=False):
-    # Total inference cost billed through the user's upstream provider account, when available.
+    # 通过用户上游 provider 账户计费的总推理成本（如有）。
     upstream_inference_cost: float | None
-    # Upstream cost for prompt processing, including any provider-side cache pricing.
+    # 上游 prompt 处理成本，包括 provider 侧缓存定价。
     upstream_inference_prompt_cost: float
-    # Upstream cost for completion generation.
+    # 上游 completion 生成成本。
     upstream_inference_completions_cost: float
-    # Metered server-tool cost already included in OpenRouter's charged ``cost``.
+    # 已包含在 OpenRouter 收取的 ``cost`` 中的计量服务工具成本。
     server_tool_cost: float | None
 
 
 class OpenRouterUsageAccounting(TypedDict):
-    # Amount charged to the user's OpenRouter account.
+    # 向用户 OpenRouter 账户收取的金额。
     cost: float | None
-    # Whether OpenRouter used the user's upstream provider key.
+    # OpenRouter 是否使用了用户的上游 provider key。
     is_byok: bool
     cost_details: OpenRouterCostDetails | None
 
 
-def _is_valid_cost(value: Any) -> bool:
+def _is_valid_cost(value: Any) -> TypeGuard[int | float]:
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
         and value >= 0
-        and value != float("inf")
+        and math.isfinite(value)
     )
 
 
@@ -42,12 +43,12 @@ def is_open_router_model(model: dict[str, Any]) -> bool:
 def apply_open_router_reported_cost(
     usage: Usage, reported: OpenRouterUsageAccounting
 ) -> None:
-    """Replace the catalog total with OpenRouter's billed cost when the response has valid accounting."""
+    """当响应包含有效计费信息时，用 OpenRouter 收取的成本替换目录总成本。"""
     cost = reported.get("cost")
     if not _is_valid_cost(cost):
         return
 
-    cost_value = float(cost)  # type: ignore[arg-type]
+    cost_value = float(cost)
     if reported.get("is_byok") is False:
         usage["cost"]["total"] = cost_value
         usage["cost"]["totalFromProvider"] = True
@@ -63,7 +64,7 @@ def apply_open_router_reported_cost(
             completions_cost = details.get("upstream_inference_completions_cost")
             if not _is_valid_cost(prompt_cost) or not _is_valid_cost(completions_cost):
                 return
-            upstream_cost = prompt_cost + completions_cost  # type: ignore[operator]
+            upstream_cost = prompt_cost + completions_cost
         if not _is_valid_cost(upstream_cost):
             return
         usage["cost"]["total"] = cost_value + float(upstream_cost)

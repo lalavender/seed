@@ -8,7 +8,6 @@ __pycache__/
 .codegraph/
 .uv-cache/
 
-.basedpyright/
 .hypothesis/
 .ropeproject/
 /seed.egg-info/

@@ -10,7 +10,7 @@ type OAuthFlowLoaders = dict[str, Callable[..., Any]]
 
 _bundled_loaders: OAuthFlowLoaders | None = None
 
-# module (relative to this package), exported attribute
+# 模块（相对此包）及导出的属性
 _FLOWS: dict[str, tuple[str, str]] = {
     "anthropic": (".anthropic", "anthropicOAuth"),
     "openaiCodex": (".openai_codex", "openaiCodexOAuth"),
@@ -24,7 +24,7 @@ _FLOWS: dict[str, tuple[str, str]] = {
 
 
 def register_bundled_o_auth_flow_loaders(loaders: OAuthFlowLoaders) -> None:
-    """Register statically bundled OAuth flows for standalone binaries."""
+    """为独立二进制注册静态打包的 OAuth 流程。"""
     global _bundled_loaders
     _bundled_loaders = loaders
 

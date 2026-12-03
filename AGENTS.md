@@ -51,7 +51,7 @@
 
 ## 命令
 
-- 代码更改后（非文档）：`ruff check .`、`ruff format --check .`、`mypy .`（或 `pyright`；或项目定义的 `scripts/check.sh`；完整输出，不截尾）。提交前修复所有错误和警告。不运行测试。
+- 代码更改后（非文档）：`ruff check .`、`ruff format --check .`、`ty check`（或项目定义的 `scripts/check.sh`；完整输出，不截尾）。提交前修复所有错误和警告。不运行测试。
 - 子项目 `apps/<name>` 可能不在根检查和根测试范围内。更改后还要运行 `cd apps/<name> && ./scripts/check.sh`；其测试套件是 `cd apps/<name> && pytest`。
 - 当需要构建产物（wheel/sdist 或 `dist/`）时运行 `uv build` 或 `python -m build`：导入已构建包的测试或基准测试需要它。永远不要用它来类型检查或 lint：那是 `scripts/check.sh`，首选检查。
 - 除非用户要求，永远不要运行完整的 `pytest`。

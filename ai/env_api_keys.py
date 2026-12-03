@@ -29,8 +29,8 @@ def has_vertex_adc_credentials(env: ProviderEnv | None = None) -> bool:
         return os.path.exists(explicit_credentials_path)
 
     if _cached_vertex_adc_credentials_exists is None:
-        # Check GOOGLE_APPLICATION_CREDENTIALS first (the standard way), then the
-        # default ADC path written by `gcloud auth application-default login`.
+        # 先检查 GOOGLE_APPLICATION_CREDENTIALS（标准方式），然后检查
+        # `gcloud auth application-default login` 写入的默认 ADC 路径。
         gac_path = get_provider_env_value("GOOGLE_APPLICATION_CREDENTIALS", env)
         if gac_path:
             _cached_vertex_adc_credentials_exists = os.path.exists(gac_path)
@@ -49,8 +49,8 @@ def get_api_key_env_vars(provider: str) -> list[str] | None:
     if provider == "github-copilot":
         return ["COPILOT_GITHUB_TOKEN"]
 
-    # ANTHROPIC_AUTH_TOKEN participates in env discovery/status, but getEnvApiKey()
-    # skips it because requests must pass it as `Authorization: Bearer`.
+    # ANTHROPIC_AUTH_TOKEN 参与环境发现/状态，但 getEnvApiKey()
+    # 会跳过它，因为请求必须以 `Authorization: Bearer` 传递。
     if provider == "anthropic":
         return [
             ANTHROPIC_AUTH_TOKEN_ENV,
@@ -118,10 +118,9 @@ def get_api_key_env_vars(provider: str) -> list[str] | None:
 def find_env_keys(
     provider: KnownProvider | str, env: ProviderEnv | None = None
 ) -> list[str] | None:
-    """Find configured environment variables that can provide an API key for a provider.
+    """查找可为 provider 提供 API key 的已配置环境变量。
 
-    Only actual API key variables are reported; ambient credential sources such as
-    AWS profiles, AWS IAM credentials, and Google ADC are excluded.
+    只报告实际的 API key 变量；AWS profile、AWS IAM 凭据和 Google ADC 等环境凭据来源不包括在内。
     """
     env_vars = get_api_key_env_vars(provider)
     if not env_vars:
@@ -133,9 +132,9 @@ def find_env_keys(
 def get_env_api_key(
     provider: KnownProvider | str, env: ProviderEnv | None = None
 ) -> str | None:
-    """API key for a provider from known environment variables, e.g. ``OPENAI_API_KEY``.
+    """从已知环境变量（如 ``OPENAI_API_KEY``）获取 provider 的 API key。
 
-    Never returns OAuth tokens.
+    绝不返回 OAuth token。
     """
     env_keys = find_env_keys(provider, env)
     api_key_env = None
@@ -148,8 +147,8 @@ def get_env_api_key(
     if api_key_env:
         return get_provider_env_value(api_key_env, env)
 
-    # Vertex AI supports either an explicit API key or Application Default
-    # Credentials, configured via `gcloud auth application-default login`.
+    # Vertex AI 支持显式 API key 或 Application Default
+    # Credentials，通过 `gcloud auth application-default login` 配置。
     if provider == "google-vertex":
         has_credentials = has_vertex_adc_credentials(env)
         has_project = bool(
@@ -160,13 +159,13 @@ def get_env_api_key(
         if has_credentials and has_project and has_location:
             return AMBIENT_AUTH_MARKER
 
-    if provider == "amazon-bedrock":  # noqa: SIM102 - keeps the listed credential sources together
-        # 1. AWS_PROFILE - named profile from ~/.aws/credentials
-        # 2. AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY - standard IAM keys
-        # 3. AWS_BEARER_TOKEN_BEDROCK - Bedrock bearer token
-        # 4. AWS_CONTAINER_CREDENTIALS_RELATIVE_URI - ECS task roles
-        # 5. AWS_CONTAINER_CREDENTIALS_FULL_URI - ECS task roles (full URI)
-        # 6. AWS_WEB_IDENTITY_TOKEN_FILE - IRSA (IAM Roles for Service Accounts)
+    if provider == "amazon-bedrock":  # noqa: SIM102 - 保持列出的凭据来源在一起
+        # 1. AWS_PROFILE - ~/.aws/credentials 中的命名 profile
+        # 2. AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY - 标准 IAM key
+        # 3. AWS_BEARER_TOKEN_BEDROCK - Bedrock 的 bearer token
+        # 4. AWS_CONTAINER_CREDENTIALS_RELATIVE_URI - ECS 任务角色
+        # 5. AWS_CONTAINER_CREDENTIALS_FULL_URI - ECS 任务角色（完整 URI）
+        # 6. AWS_WEB_IDENTITY_TOKEN_FILE - IRSA（IAM Roles for Service Accounts，服务账户 IAM 角色）
         if (
             get_provider_env_value("AWS_PROFILE", env)
             or (

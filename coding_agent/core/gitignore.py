@@ -3,7 +3,7 @@
 import os
 import re
 
-from agent.harness.ignore import IgnoreMatcher
+from coding_agent.utils.ignore import IgnoreMatcher
 from coding_agent.utils.paths import to_posix_path
 
 IGNORE_FILE_NAMES = [".gitignore", ".ignore", ".fdignore"]

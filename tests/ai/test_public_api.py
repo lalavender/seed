@@ -43,7 +43,6 @@ def test_exports_cover_the_index_surface() -> None:
         "lazy_stream",
         "create_assistant_message_event_stream",
         "faux_provider",
-        "string_enum",
         "calculate_cost",
         "clamp_thinking_level",
     ):

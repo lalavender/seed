@@ -56,7 +56,7 @@ def openrouter_provider() -> Provider:
                 "openai-completions": as_streams(openai_completions),
             },
             images={"openrouter-images": openrouter_images},
-            # OpenRouter serves TypeSafe's System One protocol at /api/v1/systemone.
+            # OpenRouter 在 /api/v1/systemone 提供 TypeSafe 的 System One 协议。
             classifiers={"typesafe-system-one": typesafe_system_one},
         )
     )

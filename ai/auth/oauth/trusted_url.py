@@ -7,11 +7,9 @@ _ALLOWED_SCHEMES = ("https", "http")
 
 
 def trusted_http_url(value: Any) -> str | None:
-    """The ``http:``/``https:`` URL ``value`` names, or None.
+    """``value`` 指向的 ``http:``/``https:`` URL，否则为 None。
 
-    Login flows open server-supplied URLs with the platform URL handler, which
-    would also launch a ``file:`` URL or a custom protocol handler. Only URLs with
-    a scheme, a host, and no embedded credentials are trusted.
+    登录流程会用平台 URL 处理器打开服务端提供的 URL，这也会启动 ``file:`` URL 或自定义协议处理器。只信任带 scheme、带 host 且不含内嵌凭据的 URL。
     """
     if not isinstance(value, str) or not value:
         return None

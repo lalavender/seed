@@ -2,17 +2,15 @@
 
 import asyncio
 
-from ui.tui.component import CURSOR_MARKER  # noqa: F401 - imported by parity checks
 from ui.tui.components.image import Image, ImageOptions, ImageTheme
 from ui.tui.images import (
     CellDimensions,
     ImageDimensions,
     TerminalCapabilities,
     is_image_line,
-    reset_capabilities_cache,
-    set_capabilities,
     set_cell_dimensions,
 )
+from ui.tui.images import capabilities as capabilities_module
 from ui.tui.terminals.virtual import VirtualTerminal
 from ui.tui.tui import TUI
 
@@ -34,8 +32,8 @@ class ImageLines:
 
 
 def use_kitty() -> None:
-    set_capabilities(
-        TerminalCapabilities(images="kitty", true_color=True, hyperlinks=True)
+    capabilities_module._cached_capabilities = TerminalCapabilities(
+        images="kitty", true_color=True, hyperlinks=True
     )
     set_cell_dimensions(CellDimensions(width_px=10, height_px=10))
 
@@ -53,9 +51,9 @@ def test_image_component_returns_kitty_sequence_and_rows():
         lines = image.render(40)
         assert "\x1b_G" in lines[0]
         assert all(line == "" for line in lines[1:])
-        assert image.get_image_id() is not None
+        assert image.image_id is not None
     finally:
-        reset_capabilities_cache()
+        capabilities_module._cached_capabilities = None
 
 
 def test_kitty_image_rows_are_reserved_and_cursor_returns():
@@ -80,7 +78,7 @@ def test_kitty_image_rows_are_reserved_and_cursor_returns():
             assert "\x1b[?2026h" in output
             tui.stop()
         finally:
-            reset_capabilities_cache()
+            capabilities_module._cached_capabilities = None
 
     asyncio.run(scenario())
 
@@ -106,12 +104,12 @@ def test_removed_kitty_image_id_is_deleted_on_change():
         assert "i=1234" in terminal.output
         assert "a=d" in terminal.output
     finally:
-        reset_capabilities_cache()
+        capabilities_module._cached_capabilities = None
 
 
 def test_image_fallback_without_capabilities():
-    set_capabilities(
-        TerminalCapabilities(images=None, true_color=True, hyperlinks=True)
+    capabilities_module._cached_capabilities = TerminalCapabilities(
+        images=None, true_color=True, hyperlinks=True
     )
     image = Image(
         PNG_BASE64,

@@ -7,12 +7,17 @@ import (
 	"seed-desktop/internal/ui/components"
 )
 
-// Turns 把每条用户消息投影为左缘刻度栏的一项；Row 是它在转录中的行号。
+// Turns 把每条用户消息投影为左缘刻度栏的一项；Row 是投影后转录行的下标。
 func Turns(blocks []domain.Block) []components.Turn {
+	return TurnsFromRows(components.TranscriptRows(blocks))
+}
+
+// TurnsFromRows 从转录行中挑出用户消息，Row 是行下标。
+func TurnsFromRows(rows []components.TranscriptRow) []components.Turn {
 	turns := make([]components.Turn, 0)
-	for i, b := range blocks {
-		if b.Kind == domain.BlockUser {
-			turns = append(turns, components.Turn{ID: b.ID, Row: i})
+	for i, row := range rows {
+		if row.Kind == components.RowUser {
+			turns = append(turns, components.Turn{ID: row.Block.ID, Row: i})
 		}
 	}
 	return turns

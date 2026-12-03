@@ -12,7 +12,17 @@
 """
 
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING, Any, Literal, Protocol, Required, TypedDict, TypeGuard
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    NotRequired,
+    Protocol,
+    Required,
+    TypedDict,
+    TypeGuard,
+    cast,
+)
 
 from agent.harness.compaction import CompactionPreparation, CompactionResult
 from agent.harness.session import (
@@ -45,22 +55,17 @@ if TYPE_CHECKING:
     )
     from coding_agent.core.bash_executor import BashResult
     from coding_agent.core.model_registry import ModelRegistry
-    from coding_agent.core.tools.bash import BashOperations
-    from coding_agent.core.tools.edit import EditToolDetails
-    from coding_agent.core.tools.index import (
+    from coding_agent.core.tools.bash import (
+        BashOperations,
         BashToolDetails,
         BashToolInput,
-        EditToolInput,
-        FindToolDetails,
-        FindToolInput,
-        GrepToolDetails,
-        GrepToolInput,
-        LsToolDetails,
-        LsToolInput,
-        ReadToolDetails,
-        ReadToolInput,
-        WriteToolInput,
     )
+    from coding_agent.core.tools.edit import EditToolDetails, EditToolInput
+    from coding_agent.core.tools.find import FindToolDetails, FindToolInput
+    from coding_agent.core.tools.grep import GrepToolDetails, GrepToolInput
+    from coding_agent.core.tools.ls import LsToolDetails, LsToolInput
+    from coding_agent.core.tools.read import ReadToolDetails, ReadToolInput
+    from coding_agent.core.tools.write import WriteToolInput
     from coding_agent.modes.interactive.theme.theme import Theme
     from ui.tui import (
         TUI,
@@ -657,7 +662,7 @@ class ToolDefinition(TypedDict, total=False):
     executionMode: ToolExecutionMode | None
     """每工具执行模式覆盖（``"sequential"`` / ``"parallel"``）。"""
 
-    execute: Callable[..., Awaitable[AgentToolResult]]
+    execute: Callable[..., Awaitable[Any]]
     """执行工具：``execute(toolCallId, params, signal, onUpdate, ctx)``。"""
 
     renderCall: Callable[..., Any] | None
@@ -667,16 +672,13 @@ class ToolDefinition(TypedDict, total=False):
     """工具结果显示的自定义渲染：``renderResult(result, options, theme, context)``。"""
 
 
-AnyToolDefinition = ToolDefinition
-
-
 def defineTool(tool: ToolDefinition | dict[str, Any]) -> ToolDefinition:  # noqa: N802 - 扩展 API/协议名
     """保留独立工具定义的参数推断。
 
     在将工具赋值给变量或通过数组
     （如 ``customTools``）传递时使用。
     """
-    return tool if isinstance(tool, dict) else ToolDefinition(tool)
+    return cast("ToolDefinition", tool)
 
 
 # ============================================================================
@@ -737,7 +739,7 @@ class SessionStartEvent(TypedDict):
     reason: Literal["startup", "reload", "new", "resume", "fork"]
     """此次会话启动发生的原因。"""
 
-    previousSessionFile: str | None
+    previousSessionFile: NotRequired[str | None]
     """之前活动的会话文件。对 "new"、"resume" 和 "fork" 存在。"""
 
 
@@ -746,7 +748,7 @@ class SessionBeforeSwitchEvent(TypedDict, total=False):
 
     type: Literal["session_before_switch"]
     reason: Literal["new", "resume"]
-    targetSessionFile: str
+    targetSessionFile: str | None
 
 
 class SessionBeforeForkEvent(TypedDict, total=False):
@@ -763,7 +765,7 @@ class SessionBeforeCompactEvent(TypedDict, total=False):
     type: Literal["session_before_compact"]
     preparation: CompactionPreparation
     branchEntries: list[SessionEntry]
-    customInstructions: str
+    customInstructions: str | None
     reason: Literal["manual", "threshold", "overflow"]
     """触发压缩的原因：手动 /compact、上下文阈值或上下文溢出恢复。"""
 
@@ -803,13 +805,13 @@ class TreePreparation(TypedDict, total=False):
     commonAncestorId: str | None
     entriesToSummarize: list[SessionEntry]
     userWantsSummary: bool
-    customInstructions: str
+    customInstructions: str | None
     """摘要的自定义指令。"""
 
-    replaceInstructions: bool
+    replaceInstructions: bool | None
     """为 true 时，customInstructions 替换默认提示，而不是追加。"""
 
-    label: str
+    label: str | None
     """要附加到分支摘要条目的标签。"""
 
 
@@ -827,8 +829,8 @@ class SessionTreeEvent(TypedDict, total=False):
     type: Literal["session_tree"]
     newLeafId: str | None
     oldLeafId: str | None
-    summaryEntry: BranchSummaryEntry
-    fromExtension: bool
+    summaryEntry: BranchSummaryEntry | None
+    fromExtension: bool | None
 
 
 SessionEvent = (
@@ -1795,6 +1797,21 @@ class ExtensionRuntime:
     ``ExtensionActions`` 处理器匹配。
     """
 
+    sendMessage: SendMessageHandler
+    sendUserMessage: SendUserMessageHandler
+    appendEntry: AppendEntryHandler
+    setSessionName: SetSessionNameHandler
+    getSessionName: GetSessionNameHandler
+    setLabel: SetLabelHandler
+    getActiveTools: GetActiveToolsHandler
+    getAllTools: GetAllToolsHandler
+    setActiveTools: SetActiveToolsHandler
+    refreshTools: RefreshToolsHandler
+    getCommands: GetCommandsHandler
+    setModel: SetModelHandler
+    getThinkingLevel: GetThinkingLevelHandler
+    setThinkingLevel: SetThinkingLevelHandler
+
     flagValues: dict[str, bool | str]  # noqa: N815 - 扩展 API/协议名
     pendingProviderRegistrations: list[PendingProviderRegistration]  # noqa: N815 - 扩展 API/协议名
     staleMessage: str | None  # noqa: N815 - 扩展 API/协议名
@@ -1906,4 +1923,4 @@ class ExtensionError(TypedDict, total=False):
     extensionPath: str
     event: str
     error: str
-    stack: str
+    stack: str | None

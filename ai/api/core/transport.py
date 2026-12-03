@@ -1,15 +1,11 @@
-"""SSE streaming transport for the provider adapters (Python-specific).
+"""provider 适配器的 SSE 流式传输（Python 专用）。
+Python 移植把所有流式请求集中到 :func:`streamSse`，在 ``httpx`` 上实现 WHATWG event-stream 解析规则：
 
-Upstream adapters use provider SDKs or ``fetch`` with their own SSE parsers.
-The Python port funnels every streaming request through :func:`streamSse`, which
-implements the WHATWG event-stream parsing rules over ``httpx``:
-
-* ``data:`` lines accumulate and join with ``"\\n"``; the event dispatches on a
-  blank line (or at end of stream) and only when data was collected;
-* ``event:``, ``id:``, and ``retry:`` fields are parsed;
-* comment lines (``: keep-alive``) are ignored;
-* a single leading space after the colon is stripped;
-* aborting the signal closes the connection and raises :class:`AbortError`.
+* ``data:`` 行累积并用 ``"\\n"`` 连接；事件在空行（或流结束）且已收集到数据时分发；
+* 解析 ``event:``、``id:`` 和 ``retry:`` 字段；
+* 忽略注释行（``: keep-alive``）；
+* 冒号后的单个前导空格会被去掉；
+* 中止 signal 会关闭连接并抛出 :class:`AbortError`。
 """
 
 import asyncio
@@ -27,7 +23,7 @@ _DEFAULT_TIMEOUT_MS = 10 * 60 * 1000
 
 @dataclass
 class SseEvent:
-    """One dispatched server-sent event."""
+    """一个已分发的 server-sent 事件。"""
 
     data: str
     event: str | None = None
@@ -36,7 +32,7 @@ class SseEvent:
 
 
 class HttpStatusError(Exception):
-    """A non-2xx response; carries the status, headers, and body text."""
+    """非 2xx 响应；携带状态码、请求头和响应体文本。"""
 
     def __init__(
         self,
@@ -59,7 +55,7 @@ class HttpStatusError(Exception):
 
 
 def _parse_line(line: str, state: dict[str, Any]) -> SseEvent | None:
-    """Consume one line; return an event when the line completes one."""
+    """消费一行；当该行完成一个事件时返回事件。"""
     if line == "":
         if not state["data"]:
             state["event"] = None
@@ -75,7 +71,7 @@ def _parse_line(line: str, state: dict[str, Any]) -> SseEvent | None:
         return event
 
     if line.startswith(":"):
-        return None  # comment / keep-alive
+        return None  # 注释 / keep-alive
 
     field, sep, value = line.partition(":")
     if sep and value.startswith(" "):
@@ -104,10 +100,9 @@ async def stream_sse(
     transport: httpx.AsyncBaseTransport | None = None,
     on_open: Callable[[int, dict[str, str]], None] | None = None,
 ) -> AsyncIterator[SseEvent]:
-    """POST (or GET) a request and yield parsed SSE events as they arrive.
+    """发送 POST（或 GET）请求，并在事件到达时产出解析后的 SSE 事件。
 
-    ``onOpen`` receives the response status and headers once the request
-    succeeded, before the body is consumed.
+    ``onOpen`` 在请求成功后、消费响应体之前收到响应状态和请求头。
     """
     if signal is not None:
         signal.throw_if_aborted()
@@ -134,7 +129,7 @@ async def stream_sse(
         closed = {"value": False}
 
         async def close_on_abort() -> None:
-            # Unblocks a pending read on the stream.
+            # 解除流上挂起的读取。
             closed["value"] = True
             await response.aclose()
 
@@ -193,7 +188,7 @@ __all__ = [
 
 
 class SseOpen:
-    """A streamed response opened under ``retryProviderRequest``."""
+    """在 ``retryProviderRequest`` 下打开的流式响应。"""
 
     def __init__(
         self, generator: AsyncIterator[SseEvent], first: SseEvent | None
@@ -218,10 +213,9 @@ async def open_sse_stream(
     on_response: Callable[[int, dict[str, str]], None] | None = None,
     retry_options: ProviderRetryOptions | None = None,
 ) -> SseOpen:
-    """Open an SSE stream, retrying the request the way provider SDKs do.
+    """打开 SSE 流，像 provider SDK 一样重试请求。
 
-    The first event is read eagerly so request/status failures happen inside the
-    retry loop instead of on the first iteration.
+    第一个事件会被立即读取，使请求/状态失败发生在重试循环内部，而不是第一次迭代时。
     """
 
     async def open() -> SseOpen:
@@ -244,7 +238,7 @@ async def open_sse_stream(
 
 
 class LineOpen:
-    """A streamed response whose raw lines are opened under ``retryProviderRequest``."""
+    """原始行在 ``retryProviderRequest`` 下打开的流式响应。"""
 
     def __init__(self, generator: AsyncIterator[str], first: str | None) -> None:
         self.generator = generator
@@ -268,10 +262,9 @@ async def stream_lines(
     transport: httpx.AsyncBaseTransport | None = None,
     on_open: Callable[[int, dict[str, str]], None] | None = None,
 ) -> AsyncIterator[str]:
-    """POST (or GET) a request and yield the response body's raw lines.
+    """发送 POST（或 GET）请求，并产出响应体的原始行。
 
-    Unlike :func:`streamSse`, framing is left to the caller: blank lines, event
-    names, comments, and CRLF/LF handling are all preserved.
+    与 :func:`streamSse` 不同，分帧留给调用方：空行、事件名、注释和 CRLF/LF 处理都保留。
     """
     if signal is not None:
         signal.throw_if_aborted()
@@ -343,7 +336,7 @@ async def open_line_stream(
     on_response: Callable[[int, dict[str, str]], None] | None = None,
     retry_options: ProviderRetryOptions | None = None,
 ) -> LineOpen:
-    """Open a line stream, retrying the request the way provider SDKs do."""
+    """打开行流，像 provider SDK 一样重试请求。"""
 
     async def open() -> LineOpen:
         generator = stream_lines(
@@ -365,7 +358,7 @@ async def open_line_stream(
 
 
 class ByteOpen:
-    """A streamed response whose raw body bytes are opened under ``retryProviderRequest``."""
+    """原始响应体字节在 ``retryProviderRequest`` 下打开的流式响应。"""
 
     def __init__(self, generator: AsyncIterator[bytes], first: bytes | None) -> None:
         self.generator = generator
@@ -390,9 +383,9 @@ async def stream_bytes(
     transport: httpx.AsyncBaseTransport | None = None,
     on_open: Callable[[int, dict[str, str]], None] | None = None,
 ) -> AsyncIterator[bytes]:
-    """POST (or GET) a request and yield the response body's raw byte chunks.
+    """发送 POST（或 GET）请求，并产出响应体的原始字节块。
 
-    Framing (e.g. the AWS event-stream format) is left to the caller.
+    分帧（例如 AWS event-stream 格式）留给调用方。
     """
     if signal is not None:
         signal.throw_if_aborted()
@@ -466,7 +459,7 @@ async def open_byte_stream(
     on_response: Callable[[int, dict[str, str]], None] | None = None,
     retry_options: ProviderRetryOptions | None = None,
 ) -> ByteOpen:
-    """Open a raw byte stream, retrying the request the way provider SDKs do."""
+    """打开原始字节流，像 provider SDK 一样重试请求。"""
 
     async def open() -> ByteOpen:
         generator = stream_bytes(

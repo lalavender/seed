@@ -20,11 +20,11 @@ import (
 )
 
 func main() {
-	workspace, err := workspaceDir()
+	launchDir, err := workspaceDir()
 	if err != nil {
 		log.Fatal(err)
 	}
-	command := seedCommand(workspace)
+	command := seedCommand(launchDir)
 	env := seedEnv()
 	catalog := func(ctx context.Context, dir string) ([]session.Entry, error) {
 		entries, err := rpcclient.ListSessions(ctx, rpcclient.Options{Command: command, Dir: dir, Env: env})
@@ -51,13 +51,18 @@ func main() {
 			Env:         env,
 		})
 	}
-	if err := ui.Run(ui.Options{Factory: factory, Catalog: catalog, Workspace: workspace}); err != nil {
+	explicitWorkspace := strings.TrimSpace(os.Getenv("SEED_DESKTOP_WORKSPACE"))
+	if err := ui.Run(ui.Options{Factory: factory, Catalog: catalog, Workspace: explicitWorkspace}); err != nil {
 		log.Fatal(err)
 	}
 }
 
 // seedCommand 解析 seed 启动命令：内置运行时 > 环境变量 > 项目 venv 的 Python >
 // PATH seed > uv 回退。
+//
+// 打包后的应用只用应用自带的运行时（或系统安装的 seed）：项目里的 runtime/、.venv/、
+// pyproject.toml 都属于「被打开的工作区」，不该能替换客户端自己的代码。只有开发构建
+// （mygo dev / go run）才允许走工作区源码，那时工作区就是 seed 仓库本身。
 func seedCommand(workspace string) []string {
 	if mygo.App.IsPackaged() {
 		if resources, err := mygo.App.Path(mygo.PathResources); err == nil {
@@ -71,20 +76,24 @@ func seedCommand(workspace string) []string {
 	if value := strings.TrimSpace(os.Getenv("SEED_DESKTOP_SEED_COMMAND")); value != "" {
 		return strings.Fields(value)
 	}
-	if root := seedProjectRoot(workspace); root != "" {
-		if python := runtimePython(root); python != "" {
-			return []string{python, "-m", "coding_agent"}
-		}
-		if python := venvPython(root); python != "" {
-			return []string{python, "-m", "coding_agent"}
+	if mygo.IsDev() {
+		if root := seedProjectRoot(workspace); root != "" {
+			if python := runtimePython(root); python != "" {
+				return []string{python, "-m", "coding_agent"}
+			}
+			if python := venvPython(root); python != "" {
+				return []string{python, "-m", "coding_agent"}
+			}
 		}
 	}
 	if _, err := exec.LookPath("seed"); err == nil {
 		return []string{"seed"}
 	}
-	if _, err := exec.LookPath("uv"); err == nil {
-		if root := seedProjectRoot(workspace); root != "" {
-			return []string{"uv", "run", "--no-sync", "--project", root, "seed"}
+	if mygo.IsDev() {
+		if _, err := exec.LookPath("uv"); err == nil {
+			if root := seedProjectRoot(workspace); root != "" {
+				return []string{"uv", "run", "--no-sync", "--project", root, "seed"}
+			}
 		}
 	}
 	return []string{"seed"}
@@ -106,8 +115,17 @@ func bundledSeedCommand(resources string) []string {
 
 // seedEnv 返回 seed 子进程需要的环境变量：隔离用户 site-packages，禁止写入字节码，
 // 统一 UTF-8，并关闭 seed 自己的版本检查。
+//
+// PYTHONSAFEPATH 不可省略：子进程工作目录是用户工作区，`python -m` 会把 cwd 放在
+// sys.path 首位，工作区里任何同名顶层包（ai/、agent/、coding_agent/、ui/）都会顶替
+// 应用内置的 seed 包，导致打开一个项目就换掉了运行时。
+// PYTHONPATH 与 PYTHONHOME 同样必须清空：它们是进程继承来的，父进程带什么子进程就
+// 信什么，同样能把工作区（甚至任意目录）的代码插到内置包前面。
 func seedEnv() []string {
 	return []string{
+		"PYTHONSAFEPATH=1",
+		"PYTHONPATH=",
+		"PYTHONHOME=",
 		"PYTHONNOUSERSITE=1",
 		"PYTHONDONTWRITEBYTECODE=1",
 		"PYTHONUTF8=1",

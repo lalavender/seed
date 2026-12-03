@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Callable
-from typing import Literal
+from typing import Any, Literal, cast
 
 from ui.tui import (
     Component,
@@ -590,10 +590,11 @@ class ResourceList(Component, Focusable):
         if isinstance(pkg, str):
             pkg = {"source": pkg}
             packages[pkg_index] = pkg
+        package = cast("dict[str, Any]", pkg)
 
         # Get the resource array for this type
         array_key = item.resource_type
-        current = list(pkg.get(array_key) or [])  # type: ignore[union-attr]
+        current = list(package.get(array_key) or [])
 
         # Generate pattern relative to package root
         pattern = self.get_package_resource_pattern(item)
@@ -611,15 +612,15 @@ class ResourceList(Component, Focusable):
         else:
             updated.append(disable_pattern)
 
-        pkg[array_key] = updated if len(updated) > 0 else None  # type: ignore[index]
+        package[array_key] = updated if len(updated) > 0 else None
 
         # Clean up empty filter object
         has_filters = any(
-            pkg.get(key) is not None  # type: ignore[union-attr]
+            package.get(key) is not None
             for key in ("extensions", "skills", "prompts", "themes")
         )
         if not has_filters:
-            packages[pkg_index] = pkg["source"]  # type: ignore[index]
+            packages[pkg_index] = package["source"]
 
         if scope == "project":
             self.settings_manager.set_project_packages(packages)

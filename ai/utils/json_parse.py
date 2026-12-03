@@ -8,21 +8,10 @@ VALID_JSON_ESCAPES = frozenset(['"', "\\", "/", "b", "f", "n", "r", "t"])
 _UNICODE_ESCAPE = re.compile(r"^[0-9a-fA-F]{4}$")
 
 
-def is_control_character(char: str) -> bool:
-    code_point = ord(char)
-    return 0x00 <= code_point <= 0x1F
-
-
-def escape_control_character(char: str) -> str:
-    swap = {"\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
-    return swap.get(char) or f"\\u{ord(char):04x}"
-
-
 def repair_json(json_text: str) -> str:
-    """Repair malformed JSON string literals.
+    """修复格式错误的 JSON 字符串字面量。
 
-    Escapes raw control characters inside strings and doubles backslashes before
-    invalid escape characters.
+    转义字符串中的原始控制字符，并在无效转义字符前把反斜杠加倍。
     """
     repaired: list[str] = []
     in_string = False
@@ -67,16 +56,15 @@ def repair_json(json_text: str) -> str:
             index += 1
             continue
 
-        repaired.append(
-            escape_control_character(char) if is_control_character(char) else char
-        )
+        # 控制字符必须转义；``json.dumps`` 的单字符输出即为转义序列。
+        repaired.append(json.dumps(char)[1:-1] if char < " " else char)
         index += 1
 
     return "".join(repaired)
 
 
 def _reject_constant(name: str) -> Any:
-    """JS ``JSON.parse`` rejects ``NaN``/``Infinity``; Python accepts them by default."""
+    """JS ``JSON.parse`` 拒绝 ``NaN``/``Infinity``；Python 默认接受它们。"""
     raise ValueError(f"Unexpected token {name} in JSON")
 
 
@@ -85,7 +73,7 @@ def _parse(json_text: str) -> Any:
 
 
 def parse_json_with_repair(json_text: str) -> Any:
-    """Parse JSON, repairing malformed string literals when the first parse fails."""
+    """解析 JSON；首次解析失败时修复格式错误的字符串字面量。"""
     try:
         return _parse(json_text)
     except ValueError:
@@ -96,11 +84,9 @@ def parse_json_with_repair(json_text: str) -> Any:
 
 
 def parse_tool_call_arguments(json_text: str | None) -> dict[str, Any]:
-    """Parse the model's complete arguments text of a finished tool call.
+    """解析已完成工具调用的完整参数文本。
 
-    Never keeps a partially parsed prefix: text that is not a valid JSON object
-    means the model sent malformed arguments. ``arguments`` is then ``{}`` and
-    ``argumentsError`` describes the problem, including the text the model sent.
+    绝不保留部分解析的前缀：不是合法 JSON 对象的文本表示模型发送了格式错误的参数。此时 ``arguments`` 为 ``{}``，``argumentsError`` 描述问题，包括模型发送的文本。
     """
     if not json_text or not json_text.strip():
         return {"arguments": {}}
@@ -109,7 +95,7 @@ def parse_tool_call_arguments(json_text: str | None) -> dict[str, Any]:
         if not isinstance(parsed, dict):
             raise TypeError("Tool arguments must be a JSON object")
         return {"arguments": parsed}
-    except Exception as error:  # noqa: BLE001 - reported to the model
+    except Exception as error:  # noqa: BLE001 - 报告给模型
         return {
             "arguments": {},
             "argumentsError": f"{error}\n\nReceived arguments:\n{json_text}",
@@ -117,10 +103,9 @@ def parse_tool_call_arguments(json_text: str | None) -> dict[str, Any]:
 
 
 def parse_streaming_json(partial_json: str | None) -> Any:
-    """Parse potentially incomplete JSON during streaming; always returns a value.
+    """解析流式过程中可能不完整的 JSON；总是返回值。
 
-    Uses the tolerant :class:`ai.utils.streaming_json.StreamingJsonParser` for the
-    incomplete case (upstream uses the ``partial-json`` package).
+    对不完整情况使用容错的 :class:`ai.utils.streaming_json.StreamingJsonParser`（上游使用 ``partial-json`` 包）。
     """
     if not partial_json or not partial_json.strip():
         return {}

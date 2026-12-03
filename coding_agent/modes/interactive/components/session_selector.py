@@ -8,7 +8,7 @@ import subprocess
 import threading
 from collections.abc import Awaitable, Callable, Coroutine
 from datetime import UTC, datetime
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from agent.harness.session import SessionInfo
 from coding_agent.utils.async_utils import start_background
@@ -369,7 +369,7 @@ class SessionList(Component, Focusable):
         self.show_path = False
         self.confirmingDeletePath: str | None = None
         self.currentSessionCanonicalPath = canonicalize_path(current_session_file_path)
-        self.on_select: Callable[[str], None] | None = None
+        self.on_select: Callable[[str], Any] | None = None
         self.on_cancel: Callable[[], None] | None = None
         self.on_exit: Callable[[], None] = lambda: None
         self.onToggleScope: Callable[[], None] | None = None
@@ -386,7 +386,7 @@ class SessionList(Component, Focusable):
         # Handle Enter in search input - select current item
         self.search_input.on_submit = self._on_search_submit  # type: ignore[reportAttributeAccessIssue]
 
-    def _on_search_submit(self) -> None:
+    def _on_search_submit(self, _value: str = "") -> None:
         if self.filteredSessions[self.selected_index]:
             selected = self.filteredSessions[self.selected_index]
             if self.on_select is not None:
@@ -428,7 +428,7 @@ class SessionList(Component, Focusable):
         else:
             # Other modes or with search: flat list
             filtered = filter_and_sort_sessions(
-                name_filtered, query, cast(SortMode, self.sort_mode), "all"
+                name_filtered, query, self.sort_mode, "all"
             )
             self.filteredSessions = [
                 FlatSessionNode(
@@ -704,7 +704,7 @@ class SessionList(Component, Focusable):
         start_background(coro)
 
 
-SessionsLoader = Callable[..., object]
+SessionsLoader = Callable[..., Awaitable[list[SessionInfo]]]
 
 
 async def delete_session_file(
@@ -719,12 +719,15 @@ async def delete_session_file(
     trash_result: subprocess.CompletedProcess[str] | None = None
     trash_error: str | None = None
     try:
-        trash_result = await asyncio.to_thread(
-            subprocess.run,
-            ["trash", *trash_args],
-            capture_output=True,
-            text=True,
-            check=False,
+        trash_result = cast(
+            "subprocess.CompletedProcess[str]",
+            await asyncio.to_thread(
+                subprocess.run,
+                ["trash", *trash_args],
+                capture_output=True,
+                text=True,
+                check=False,
+            ),
         )
     except FileNotFoundError as err:
         trash_error = str(err)
@@ -767,7 +770,7 @@ class SessionSelectorComponent(Container, Focusable):
         self,
         current_sessions_loader: SessionsLoader,
         all_sessions_loader: SessionsLoader,
-        on_select: Callable[[str], None],
+        on_select: Callable[[str], Any],
         on_cancel: Callable[[], None],
         on_exit: Callable[[], None],
         request_render: Callable[[], None],
@@ -778,9 +781,12 @@ class SessionSelectorComponent(Container, Focusable):
 
         self.focused = False
         self.canRename = True
+        configured_keybindings = options.get("keybindings") if options else None
         self.keybindings = (
-            options.get("keybindings") if options else None
-        ) or KeybindingsManager.create()
+            cast("KeybindingsManager", configured_keybindings)
+            if configured_keybindings is not None
+            else KeybindingsManager.create()
+        )
         self.scope: SessionScope = "current"
         self.sort_mode: SortMode = "threaded"
         self.name_filter: NameFilter = "all"

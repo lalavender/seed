@@ -128,7 +128,7 @@ async def main(argv: list[str] | None = None) -> None:
 
 
 def run() -> None:
-    """Entry point: run ``main`` and exit non-zero on failure."""
+    """入口：运行 ``main``，失败时以非零状态退出。"""
     try:
         asyncio.run(main())
     except Exception as error:

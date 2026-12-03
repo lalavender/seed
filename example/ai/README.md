@@ -99,7 +99,7 @@ handle.setResponses(
   模型用 `models.getModelsOfType("image")` 找。
 - 结构化分类：`await models.classify(classifier_model, {"state": {...}, "questions": {...}})`，
   模型用 `models.getModelsOfType("classifier")` 找。
-- 重试 / 上下文溢出判定 / JSON 修复：`ai.utils.retry`、`ai.utils.overflow`、`ai.utils.json_parse`。
+- 上下文溢出判定 / JSON 修复：`ai.utils.overflow`、`ai.utils.json_parse`。
 
 ## 文件
 

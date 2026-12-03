@@ -1,7 +1,4 @@
-"""GitHub device flow, Copilot token exchange, and per-account model policy
-handling. The Copilot token's ``proxy-ep`` selects the account-specific API
-host, which the provider uses as ``baseUrl``.
-"""
+"""GitHub 设备流程、Copilot token 交换和按账户的模型策略处理。Copilot token 的 ``proxy-ep`` 选择账户特定的 API host，provider 将其作为 ``baseUrl``。"""
 
 import base64
 import math
@@ -49,7 +46,7 @@ class DeviceCodeResponse(TypedDict, total=False):
 
 
 class CopilotCredential(OAuthCredential, total=False):
-    """GitHub Copilot stores its enterprise host and the account's model list."""
+    """GitHub Copilot 保存其企业 host 和账户的模型列表。"""
 
     enterpriseUrl: str
     availableModelIds: list[str]
@@ -76,7 +73,7 @@ def normalize_domain(input: str) -> str | None:
         return None
     hostname = parts.hostname
     if not hostname or any(char.isspace() for char in hostname):
-        # Python's urlsplit accepts hosts JavaScript's URL rejects.
+        # Python 的 urlsplit 会接受 JavaScript URL 拒绝的 host。
         return None
     try:
         hostname.encode("idna")
@@ -94,9 +91,9 @@ def get_urls(domain: str) -> dict[str, str]:
 
 
 def get_base_url_from_token(token: str) -> str | None:
-    """Parse the ``proxy-ep`` from a Copilot token and convert it to an API base URL.
+    """从 Copilot token 解析 ``proxy-ep`` 并转换为 API base URL。
 
-    Token format: ``tid=...;exp=...;proxy-ep=proxy.individual.githubcopilot.com;...``
+    Token 格式：``tid=...;exp=...;proxy-ep=proxy.individual.githubcopilot.com;...``
     """
     match = _PROXY_EP.search(token)
     if not match:
@@ -127,7 +124,7 @@ def parse_git_hub_copilot_model_catalog(
 ) -> ModelCatalogResult:
     data = (as_record(raw) or {}).get("data")
     if not isinstance(data, list):
-        raise RuntimeError("Invalid Copilot models response")  # noqa: TRY004 - response validation, not a Python type error
+        raise RuntimeError("Invalid Copilot models response")  # noqa: TRY004 - 响应校验，不是 Python 类型错误
 
     account_models: list[dict[str, Any]] = []
     for raw_item in data:
@@ -228,8 +225,8 @@ async def fetch_git_hub_copilot_models(
     retry_policy: RetryPolicy,
 ) -> ModelCatalogResult:
     base_url = get_git_hub_copilot_base_url(copilot_token, enterprise_domain)
-    # Some Individual accounts return false for every picker flag despite explicit
-    # enabled policies. Limit the fallback to that endpoint.
+    # 有些 Individual 账户即使显式启用了策略，所有 picker 标志仍返回 false。
+    # 把回退限制在该端点。
     allow_policy_fallback = base_url == "https://api.individual.githubcopilot.com"
     response = await fetch_with_rate_limit_retry(
         f"{base_url}/models",
@@ -278,7 +275,7 @@ async def start_device_flow(domain: str, signal: AbortSignal) -> DeviceCodeRespo
     )
 
     if not isinstance(data, dict):
-        raise RuntimeError("Invalid device code response")  # noqa: TRY004 - response validation, not a Python type error
+        raise RuntimeError("Invalid device code response")  # noqa: TRY004 - 响应校验，不是 Python 类型错误
 
     device_code = data.get("device_code")
     user_code = data.get("user_code")
@@ -382,13 +379,13 @@ async def refresh_git_hub_copilot_access_token(
     )
 
     if not isinstance(raw, dict):
-        raise RuntimeError("Invalid Copilot token response")  # noqa: TRY004 - response validation, not a Python type error
+        raise RuntimeError("Invalid Copilot token response")  # noqa: TRY004 - 响应校验，不是 Python 类型错误
 
     token = raw.get("token")
     expires_at = raw.get("expires_at")
 
     if not isinstance(token, str) or not isinstance(expires_at, (int, float)):
-        raise RuntimeError("Invalid Copilot token response fields")  # noqa: TRY004 - response validation, not a Python type error
+        raise RuntimeError("Invalid Copilot token response fields")  # noqa: TRY004 - 响应校验，不是 Python 类型错误
 
     credential: CopilotCredential = {
         "type": "oauth",
@@ -420,9 +417,9 @@ async def refresh_git_hub_copilot_token(
 async def enable_git_hub_copilot_model(
     token: str, model_id: str, enterprise_domain: str | None, signal: AbortSignal
 ) -> bool:
-    """Enable a model for the user's GitHub Copilot account.
+    """为用户的 GitHub Copilot 账户启用模型。
 
-    Required for some models (like Claude, Grok) before they can be used.
+    有些模型（如 Claude、Grok）需要先启用才能使用。
     """
     base_url = get_git_hub_copilot_base_url(token, enterprise_domain)
     url = f"{base_url}/models/{model_id}/policy"
@@ -454,9 +451,9 @@ async def enable_git_hub_copilot_model(
 async def enable_git_hub_copilot_models(
     token: str, model_ids: list[str], enterprise_domain: str | None, signal: AbortSignal
 ) -> list[str]:
-    """Enable the requested models; policy updates are best effort.
+    """启用请求的模型；策略更新是尽力而为。
 
-    Exhausted rate limiting stops the batch.
+    速率限制耗尽会停止批次。
     """
     enabled_model_ids: list[str] = []
     for model_id in model_ids:
@@ -544,7 +541,7 @@ async def _refresh(credential: OAuthCredential, signal: AbortSignal) -> OAuthCre
 
 
 async def _to_auth(credential: OAuthCredential) -> ModelAuth:
-    """Derive the credential-specific proxy endpoint for each request."""
+    """为每次请求推导凭据对应的 proxy 端点。"""
     return {
         "apiKey": credential["access"],
         "baseUrl": get_git_hub_copilot_base_url(

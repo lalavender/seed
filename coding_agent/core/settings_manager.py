@@ -8,9 +8,9 @@ import time
 import uuid
 from collections.abc import Callable
 from contextlib import suppress
-from typing import Any, Literal, Protocol, TypedDict
+from typing import Any, Literal, Protocol, TypedDict, cast
 
-from ai.types import ThinkingBudgets
+from ai.types import ThinkingBudgets, Transport
 
 from ..config import CONFIG_DIR_NAME, get_agent_dir
 from ..env import clear_on_shrink_enabled, hardware_cursor_enabled
@@ -63,7 +63,10 @@ class WarningSettings(TypedDict, total=False):
 
 
 DefaultProjectTrust = Literal["ask", "always", "never"]
-TransportSetting = str  # "auto" | "sse" | "websocket" ...
+TransportSetting = Transport
+
+
+TreeFilterMode = Literal["default", "no-tools", "user-only", "labeled-only", "all"]
 
 
 class Settings(TypedDict, total=False):
@@ -72,18 +75,18 @@ class Settings(TypedDict, total=False):
     defaultModel: str
     defaultThinkingLevel: str
     transport: TransportSetting
-    steeringMode: str
-    followUpMode: str
+    steeringMode: Literal["all", "one-at-a-time"]
+    followUpMode: Literal["all", "one-at-a-time"]
     theme: str
     compaction: CompactionSettings
     branchSummary: BranchSummarySettings
     retry: RetrySettings
     hideThinkingBlock: bool
-    shellPath: str
+    shellPath: str | None
     quietStartup: bool
     defaultProjectTrust: DefaultProjectTrust
-    shellCommandPrefix: str
-    npmCommand: list[str]
+    shellCommandPrefix: str | None
+    npmCommand: list[str] | None
     collapseChangelog: bool
     enableInstallTelemetry: bool
     enableAnalytics: bool
@@ -96,9 +99,9 @@ class Settings(TypedDict, total=False):
     enableSkillCommands: bool
     terminal: TerminalSettings
     images: ImageSettings
-    enabledModels: list[str]
-    doubleEscapeAction: str
-    treeFilterMode: str
+    enabledModels: list[str] | None
+    doubleEscapeAction: Literal["fork", "tree", "none"]
+    treeFilterMode: TreeFilterMode
     thinkingBudgets: ThinkingBudgets
     editorPaddingX: int
     autocompleteMaxVisible: int
@@ -153,7 +156,7 @@ def deep_merge_settings(base: Settings, overrides: Settings) -> Settings:
             # For primitives and arrays, override value wins
             result[key] = override_value
 
-    return result  # type: ignore[return-value]
+    return cast("Settings", result)
 
 
 def parse_timeout_setting(value: Any, setting_name: str) -> int | None:
@@ -421,7 +424,7 @@ class SettingsManager:
                 }
             retry_value.pop("maxDelayMs", None)
 
-        return settings  # type: ignore[return-value]
+        return cast("Settings", settings)
 
     # -- accessors ------------------------------------------------------------
 
@@ -678,7 +681,7 @@ class SettingsManager:
     def get_steering_mode(self) -> Literal["all", "one-at-a-time"]:
         return self.settings.get("steeringMode") or "one-at-a-time"
 
-    def set_steering_mode(self, mode: str) -> None:
+    def set_steering_mode(self, mode: Literal["all", "one-at-a-time"]) -> None:
         self.globalSettings["steeringMode"] = mode
         self.mark_modified("steeringMode")
         self.save()
@@ -686,7 +689,7 @@ class SettingsManager:
     def get_follow_up_mode(self) -> Literal["all", "one-at-a-time"]:
         return self.settings.get("followUpMode") or "one-at-a-time"
 
-    def set_follow_up_mode(self, mode: str) -> None:
+    def set_follow_up_mode(self, mode: Literal["all", "one-at-a-time"]) -> None:
         self.globalSettings["followUpMode"] = mode
         self.mark_modified("followUpMode")
         self.save()
@@ -720,7 +723,7 @@ class SettingsManager:
 
     # -- transport ------------------------------------------------------------
 
-    def get_transport(self) -> TransportSetting:
+    def get_transport(self) -> Transport:
         return self.settings.get("transport") or "auto"
 
     def set_transport(self, transport: TransportSetting) -> None:
@@ -1057,12 +1060,12 @@ class SettingsManager:
         self.mark_modified("doubleEscapeAction")
         self.save()
 
-    def get_tree_filter_mode(self) -> str:
+    def get_tree_filter_mode(self) -> TreeFilterMode:
         mode = self.settings.get("treeFilterMode")
         valid = ("default", "no-tools", "user-only", "labeled-only", "all")
         return mode if mode in valid else "default"
 
-    def set_tree_filter_mode(self, mode: str) -> None:
+    def set_tree_filter_mode(self, mode: TreeFilterMode) -> None:
         self.globalSettings["treeFilterMode"] = mode
         self.mark_modified("treeFilterMode")
         self.save()
@@ -1103,9 +1106,9 @@ class SettingsManager:
         return value if value is not None else "  "
 
     def get_warnings(self) -> WarningSettings:
-        return dict(self.settings.get("warnings") or {})
+        return cast("WarningSettings", dict(self.settings.get("warnings") or {}))
 
     def set_warnings(self, warnings: WarningSettings) -> None:
-        self.globalSettings["warnings"] = dict(warnings)
+        self.globalSettings["warnings"] = cast("WarningSettings", dict(warnings))
         self.mark_modified("warnings")
         self.save()

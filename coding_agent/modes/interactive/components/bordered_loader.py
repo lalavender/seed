@@ -1,7 +1,7 @@
 """带边框的加载指示组件。"""
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, NotRequired, TypedDict
+from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict
 
 from agent import AbortController
 from coding_agent.modes.interactive.theme.theme import Theme
@@ -11,8 +11,12 @@ from .dynamic_border import DynamicBorder
 from .keybinding_hints import key_hint
 
 if TYPE_CHECKING:
-    from agent import AbortSignal
     from ui.tui import TUI
+
+
+class _AbortSignal(Protocol):
+    @property
+    def aborted(self) -> bool: ...
 
 
 class BorderedLoaderOptions(TypedDict):
@@ -63,10 +67,10 @@ class BorderedLoader(Container):
         self.add_child(DynamicBorder(border_color))
 
     @property
-    def signal(self) -> AbortSignal:
+    def signal(self) -> _AbortSignal:
         """返回取消信号。"""
-        if self.cancellable:
-            return self.loader.signal  # type: ignore[union-attr]
+        if isinstance(self.loader, CancellableLoader):
+            return self.loader.signal
         if self.signalController is not None:
             return self.signalController.signal
         return AbortController().signal
@@ -78,17 +82,18 @@ class BorderedLoader(Container):
 
     @on_abort.setter
     def on_abort(self, fn: Callable[[], None] | None) -> None:
-        if self.cancellable:
-            self.loader.on_abort = fn  # type: ignore[union-attr]
+        if isinstance(self.loader, CancellableLoader):
+            self.loader.on_abort = fn
 
     def handle_input(self, data: str) -> None:
         """把输入转发给可取消加载器。"""
-        if self.cancellable:
-            self.loader.handle_input(data)  # type: ignore[union-attr]
+        if isinstance(self.loader, CancellableLoader):
+            self.loader.handle_input(data)
 
     def dispose(self) -> None:
         """释放加载器资源。"""
-        if callable(getattr(self.loader, "dispose", None)):
-            self.loader.dispose()  # type: ignore[union-attr]
-        elif callable(getattr(self.loader, "stop", None)):
+        dispose = getattr(self.loader, "dispose", None)
+        if callable(dispose):
+            dispose()
+        else:
             self.loader.stop()

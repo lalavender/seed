@@ -134,11 +134,6 @@ def delete_kitty_image(image_id: int) -> str:
     return f"\x1b_Ga=d,d=I,i={image_id},q=2\x1b\\"
 
 
-def delete_all_kitty_images() -> str:
-    """Delete all visible Kitty graphics images, freeing their data (``d=A``)."""
-    return "\x1b_Ga=d,d=A,q=2\x1b\\"
-
-
 def encode_iterm2(
     base64_data: str,
     *,
@@ -198,17 +193,6 @@ def calculate_image_cell_size(
         columns=max(1, min(max_width, columns)),
         rows=max(1, rows if max_height is None else min(max_height, rows)),
     )
-
-
-def calculate_image_rows(
-    image_dimensions: ImageDimensions,
-    target_width_cells: int,
-    cell_dimensions: CellDimensions | None = None,
-) -> int:
-    """Return how many terminal rows an image occupies at ``target_width_cells``."""
-    return calculate_image_cell_size(
-        image_dimensions, target_width_cells, None, cell_dimensions
-    ).rows
 
 
 def render_image(

@@ -17,10 +17,9 @@ from .types import (
 
 
 def env_api_key_auth(name: str, env_vars: Sequence[str]) -> ApiKeyAuth:
-    """Standard api-key auth: a stored credential key wins, otherwise the first set env var.
+    """标准 api-key 鉴权：已存凭据中的 key 优先，否则使用第一个已设置的环境变量。
 
-    Includes a ``login`` that prompts for the key. Providers with non-standard
-    resolution (provider env, ambient files, IAM) write their own ``ApiKeyAuth``.
+    包含提示输入 key 的 ``login``。解析方式非标准的 provider（provider env、ambient 文件、IAM）会编写自己的 ``ApiKeyAuth``。
     """
 
     async def login(interaction: ProviderAuthInteraction) -> ApiKeyCredential:
@@ -53,28 +52,22 @@ def env_api_key_auth(name: str, env_vars: Sequence[str]) -> ApiKeyAuth:
 
 
 class LazyOAuthInput(TypedDict):
-    """Arguments to :func:`lazyOAuth`."""
+    """传给 :func:`lazyOAuth` 的参数。"""
 
     name: str
-    # Loads the real flow. Usually a ``load*OAuth`` coroutine function from
-    # ``ai.auth.oauth.load``, which defers the provider module import.
+    # 加载真实流程。通常是 ``ai.auth.oauth.load`` 中的 ``load*OAuth``
+    # 协程函数，它会延迟 provider 模块导入。
     load: Callable[[], Awaitable[OAuthAuth]]
     isSubscription: NotRequired[bool]
     loginLabel: NotRequired[str]
 
 
 def lazy_o_auth(input: LazyOAuthInput) -> OAuthAuth:
-    """Wrap a dynamically imported ``OAuthAuth`` so providers can advertise OAuth.
+    """包装动态导入的 ``OAuthAuth``，让 provider 可以声明 OAuth。
 
-    The flow loads on the first ``login``/``refresh``/``toAuth`` call and is then
-    reused. Only a *successful* load is cached: a failed or cancelled load leaves
-    the cache empty, so the next call retries instead of replaying the error.
+    首次 ``login``/``refresh``/``toAuth`` 调用时加载流程，之后复用。只有*成功*的加载会被缓存：失败或取消的加载会让缓存保持为空，因此下一次调用会重试而不是重放错误。
 
-    The cache deliberately holds the loaded ``OAuthAuth`` rather than the loading
-    ``asyncio.Task``. A cached task binds to whichever event loop was running at
-    first use, and providers are module-level singletons that outlive any single
-    loop. Re-loading is cheap regardless -- ``importlib`` already memoizes modules
-    in ``sys.modules``.
+    缓存刻意保存加载后的 ``OAuthAuth`` 而不是加载中的 ``asyncio.Task``。任务会绑定首次使用时的 event loop，而 provider 是模块级单例，生命周期超过任何单个 loop。重新加载成本很低——``importlib`` 已经把模块缓存在 ``sys.modules`` 中。
     """
     loaded: OAuthAuth | None = None
 

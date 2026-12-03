@@ -22,10 +22,15 @@ from ...utils.shell import (
     track_detached_child_pid,
     untrack_detached_child_pid,
 )
-from .output_accumulator import OutputAccumulator
+from .output_accumulator import OutputAccumulator, OutputSnapshot
 from .render_utils import coerce_str, get_field, get_text_output, invalid_arg_text
 from .tool_definition_wrapper import wrap_tool_definition
-from .truncate import DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, format_size
+from .truncate import (
+    DEFAULT_MAX_BYTES,
+    DEFAULT_MAX_LINES,
+    TruncationResult,
+    format_size,
+)
 
 if TYPE_CHECKING:
     from coding_agent.core.extensions.types import (
@@ -53,7 +58,7 @@ class BashToolInput(TypedDict, total=False):
 
 
 class BashToolDetails(TypedDict, total=False):
-    truncation: dict[str, Any]
+    truncation: TruncationResult
     fullOutputPath: str
 
 
@@ -247,7 +252,7 @@ class _PreviewLineComponent:
             state["cachedSkipped"] = preview["skipped_count"]
             state["cachedWidth"] = width
         cached_lines = state.get("cached_lines") or []
-        if state.get("cachedSkipped") and state["cachedSkipped"] > 0:
+        if (state.get("cachedSkipped") or 0) > 0:
             hint = (
                 theme.fg("muted", f"... ({state['cachedSkipped']} earlier lines,")
                 + " "
@@ -361,7 +366,7 @@ def create_bash_tool_definition(
         resolved_command = f"{command_prefix}\n{command}" if command_prefix else command
         spawn_context = resolve_spawn_context(resolved_command, cwd, spawn_hook)
         output = OutputAccumulator({"tempFilePrefix": "seed-bash"})
-        state = {
+        state: dict[str, Any] = {
             "acceptingOutput": True,
             "updateTimer": None,
             "updateDirty": False,
@@ -420,7 +425,7 @@ def create_bash_tool_definition(
             output.append(data)
             schedule_output_update()
 
-        async def finish_output() -> dict[str, Any]:
+        async def finish_output() -> OutputSnapshot:
             state["acceptingOutput"] = False
             output.finish()
             clear_update_timer()
@@ -430,7 +435,7 @@ def create_bash_tool_definition(
             return snapshot
 
         def format_output(
-            snapshot: dict[str, Any], empty_text: str = "(no output)"
+            snapshot: OutputSnapshot, empty_text: str = "(no output)"
         ) -> dict[str, Any]:
             truncation = snapshot["truncation"]
             text = snapshot["content"] or empty_text

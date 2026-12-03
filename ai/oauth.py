@@ -30,22 +30,20 @@ from .types import Api, Model
 from .utils.abort_signal import AbortSignal
 
 # ============================================================================
-# Types
+# 类型
 # ============================================================================
 
 type OAuthProviderId = str
 
-# @deprecated Use OAuthProviderId instead
+# @deprecated 使用 OAuthProviderId 代替
 type OAuthProvider = OAuthProviderId
 
 
 @runtime_checkable
 class OAuthProviderInterface(Protocol):
-    """A login/refresh/API-key conversion surface for one OAuth provider.
+    """一个 OAuth provider 的登录/刷新/API-key 转换接口。
 
-    ``usesCallbackServer`` and ``modifyModels`` are optional upstream; the port
-    keeps them on every built-in provider (a no-op ``modifyModels`` is
-    equivalent to not having one) so implementations stay uniform.
+    ``usesCallbackServer`` 和 ``modifyModels`` 在上游是可选的；移植版在每个内置 provider 上都保留它们（空操作的 ``modifyModels`` 等同于没有），使实现保持一致。
     """
 
     @property
@@ -58,26 +56,35 @@ class OAuthProviderInterface(Protocol):
     def uses_callback_server(self) -> bool: ...
 
     async def login(self, callbacks: OAuthLoginCallbacks) -> OAuthCredentials:
-        """Run the login flow, return credentials to persist."""
+        """获取所有已注册的 OAuth provider。"""
         ...
 
     async def refresh_token(self, credentials: OAuthCredentials) -> OAuthCredentials:
-        """Refresh expired credentials, return updated credentials to persist."""
+        """@deprecated 使用 getOAuthProviders()，它返回 OAuthProviderInterface[]"""
         ...
 
     def get_api_key(self, credentials: OAuthCredentials) -> str:
-        """Convert credentials to the provider's API key string."""
+        """刷新任意 OAuth provider 的 token。
+
+        @deprecated 使用 ``getOAuthProvider(id).refreshToken()`` 代替
+        """
         ...
 
     def modify_models(
         self, models: list[Model[Api]], credentials: OAuthCredentials
     ) -> list[Model[Api]]:
-        """Modify models for this provider (e.g. update ``baseUrl``)."""
+        """从 OAuth 凭据获取 provider 的 API key。
+
+        自动刷新过期 token。
+
+        返回 API key 和更新后的凭据；没有凭据时返回 None。
+        刷新失败时抛出异常。
+        """
         ...
 
 
 class OAuthProviderInfo(TypedDict):
-    """@deprecated Use OAuthProviderInterface instead"""
+    """运行登录流程，返回要持久化的凭据。"""
 
     id: OAuthProviderId
     name: str
@@ -90,12 +97,12 @@ class OAuthApiKeyResult(TypedDict):
 
 
 # ============================================================================
-# Flow adapters
+# 流程适配器
 # ============================================================================
 
 
 def _interaction(callbacks: OAuthLoginCallbacks) -> ProviderAuthInteraction:
-    """Adapt ``OAuthLoginCallbacks`` to the ``ProviderAuthInteraction`` flows expect."""
+    """刷新过期凭据，返回要持久化的更新凭据。"""
     on_progress = getattr(callbacks, "on_progress", None)
     on_manual_code_input = getattr(callbacks, "on_manual_code_input", None)
 
@@ -159,7 +166,7 @@ def _interaction(callbacks: OAuthLoginCallbacks) -> ProviderAuthInteraction:
 
 @dataclass(frozen=True)
 class _FlowOAuthProvider:
-    """``OAuthProviderInterface`` backed by one of the ported ``OAuthAuth`` flows."""
+    """把凭据转换为 provider 的 API key 字符串。"""
 
     id: OAuthProviderId
     name: str
@@ -170,8 +177,8 @@ class _FlowOAuthProvider:
         return await self.flow.login(_interaction(callbacks), None)
 
     async def refresh_token(self, credentials: OAuthCredentials) -> OAuthCredentials:
-        # Upstream refreshes without cancellation; a fresh signal keeps the port's
-        # flows (which all take one) callable from here.
+        # 上游刷新不带取消；新的 signal 让移植版的流程
+        # （都接受 signal）可以在这里调用。
         return await self.flow.refresh(
             cast("OAuthCredential", credentials), AbortSignal()
         )
@@ -187,7 +194,7 @@ class _FlowOAuthProvider:
 
 @dataclass(frozen=True)
 class _GitHubCopilotProvider(_FlowOAuthProvider):
-    """GitHub Copilot: the token's proxy endpoint becomes the account's baseUrl."""
+    """修改此 provider 的模型（例如更新 ``baseUrl``）。"""
 
     def modify_models(
         self, models: list[Model[Api]], credentials: OAuthCredentials
@@ -199,8 +206,8 @@ class _GitHubCopilotProvider(_FlowOAuthProvider):
             else None
         )
         base_url = get_git_hub_copilot_base_url(credentials["access"], domain)
-        # Older stored auth entries have no account-specific model IDs yet; keep
-        # their generated-catalog behavior until the next refresh/login.
+        # 较早的已存 auth 条目还没有账户特定模型 ID；保持
+        # 其生成的目录行为，直到下次刷新/登录。
         available_model_ids = credentials.get("availableModelIds")
         model_ids = (
             set(available_model_ids)
@@ -241,7 +248,7 @@ openai_codex_o_auth_provider = _FlowOAuthProvider(
 
 
 # ============================================================================
-# Provider Registry
+# Provider 注册表
 # ============================================================================
 
 _BUILT_IN_OAUTH_PROVIDERS: list[OAuthProviderInterface] = [
@@ -256,21 +263,17 @@ _oauth_provider_registry: dict[str, OAuthProviderInterface] = {
 
 
 def get_o_auth_provider(id: OAuthProviderId) -> OAuthProviderInterface | None:
-    """Get an OAuth provider by ID."""
+    """@deprecated 使用 OAuthProviderInterface 代替"""
     return _oauth_provider_registry.get(id)
 
 
 def register_o_auth_provider(provider: OAuthProviderInterface) -> None:
-    """Register a custom OAuth provider."""
+    """把 ``OAuthLoginCallbacks`` 适配为流程期望的 ``ProviderAuthInteraction``。"""
     _oauth_provider_registry[provider.id] = provider
 
 
 def unregister_o_auth_provider(id: str) -> None:
-    """Unregister an OAuth provider.
-
-    If the provider is built-in, restores the built-in implementation. Custom
-    providers are removed completely.
-    """
+    """由一个移植的 ``OAuthAuth`` 流程支持的 ``OAuthProviderInterface``。"""
     for built_in_provider in _BUILT_IN_OAUTH_PROVIDERS:
         if built_in_provider.id == id:
             _oauth_provider_registry[id] = built_in_provider
@@ -279,19 +282,19 @@ def unregister_o_auth_provider(id: str) -> None:
 
 
 def reset_o_auth_providers() -> None:
-    """Reset OAuth providers to built-ins."""
+    """GitHub Copilot：token 的 proxy 端点成为账户的 baseUrl。"""
     _oauth_provider_registry.clear()
     for provider in _BUILT_IN_OAUTH_PROVIDERS:
         _oauth_provider_registry[provider.id] = provider
 
 
 def get_o_auth_providers() -> list[OAuthProviderInterface]:
-    """Get all registered OAuth providers."""
+    """按 ID 获取 OAuth provider。"""
     return list(_oauth_provider_registry.values())
 
 
 def get_o_auth_provider_info_list() -> list[OAuthProviderInfo]:
-    """@deprecated Use getOAuthProviders() which returns OAuthProviderInterface[]"""
+    """注册自定义 OAuth provider。"""
     return [
         {"id": provider.id, "name": provider.name, "available": True}
         for provider in get_o_auth_providers()
@@ -299,7 +302,7 @@ def get_o_auth_provider_info_list() -> list[OAuthProviderInfo]:
 
 
 # ============================================================================
-# High-level API (uses provider registry)
+# 高层 API（使用 provider 注册表）
 # ============================================================================
 
 
@@ -307,9 +310,10 @@ async def refresh_o_auth_token(
     provider_id: OAuthProviderId,
     credentials: OAuthCredentials,
 ) -> OAuthCredentials:
-    """Refresh token for any OAuth provider.
+    """注销 OAuth provider。
 
-    @deprecated Use ``getOAuthProvider(id).refreshToken()`` instead
+    如果 provider 是内置的，恢复内置实现。自定义
+    provider 会被完全移除。
     """
     provider = get_o_auth_provider(provider_id)
     if provider is None:
@@ -321,13 +325,7 @@ async def get_o_auth_api_key(
     provider_id: OAuthProviderId,
     credentials: dict[str, OAuthCredentials],
 ) -> OAuthApiKeyResult | None:
-    """Get API key for a provider from OAuth credentials.
-
-    Automatically refreshes expired tokens.
-
-    Returns the API key and updated credentials, or None if no credentials.
-    Raises if the refresh fails.
-    """
+    """把 OAuth provider 重置为内置集合。"""
     provider = get_o_auth_provider(provider_id)
     if provider is None:
         raise RuntimeError(f"Unknown OAuth provider: {provider_id}")

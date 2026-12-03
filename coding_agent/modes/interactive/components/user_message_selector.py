@@ -2,7 +2,7 @@
 
 import threading
 from collections.abc import Callable
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from ui.tui import (
     Component,
@@ -50,7 +50,7 @@ class UserMessageList(Component):
             initial_index if initial_index >= 0 else max(0, len(messages) - 1)
         )
         self.max_visible = 10  # Max messages visible
-        self.on_select: Callable[[str], None] | None = None
+        self.on_select: Callable[[str], Any] | None = None
         self.on_cancel: Callable[[], None] | None = None
 
     def invalidate(self) -> None:
@@ -141,7 +141,7 @@ class UserMessageSelectorComponent(Container):
     def __init__(
         self,
         messages: list[UserMessageItem],
-        on_select: Callable[[str], None],
+        on_select: Callable[[str], Any],
         on_cancel: Callable[[], None],
         initial_selected_id: str | None = None,
     ) -> None:

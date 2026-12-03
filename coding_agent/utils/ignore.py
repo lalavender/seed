@@ -1,7 +1,6 @@
-"""用于 skill 发现流程的 Gitignore 风格匹配器。
+"""Gitignore 风格路径匹配器。
 
-源模块依赖 ``ignore`` npm 包。本移植版本实现了 ``load_skills`` 所需的
-gitignore 语义子集：注释、取反、锚定模式与 basename 模式、仅目录模式、
+实现 gitignore 语义子集：注释、取反、锚定模式与 basename 模式、仅目录模式、
 ``*``、``**``、``?`` 以及字符类。
 """
 

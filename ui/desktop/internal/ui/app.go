@@ -32,9 +32,12 @@ type ClientFactory func(workspace, sessionPath string, launch session.Launch) (s
 
 // Options 配置桌面端启动：客户端工厂、会话目录与默认工作区。
 type Options struct {
-	Factory   ClientFactory
-	Catalog   session.Catalog
+	Factory ClientFactory
+	Catalog session.Catalog
+	// Workspace 是启动时显式指定的工作区；为空时使用保存的配置或默认工作区。
 	Workspace string
+	// DefaultWorkspace 覆盖没有任何工作区时使用的目录；为空时使用 ~/.seed/workspace。
+	DefaultWorkspace string
 }
 
 // abortTimeout 是中止请求的等待上限，超时后强制断开会话进程。
@@ -92,32 +95,36 @@ type chat struct {
 
 // app 持有窗口、会话列表与客户端工厂。
 type app struct {
-	win             *mygo.Window
-	md              markdown.Options
-	factory         ClientFactory
-	catalog         session.Catalog
-	chats           []*chat
-	pending         *chat
-	side            sidebar.State
-	selected        string
-	activeProject   string
-	mdDark          bool
-	mdFont          string
-	theme           mygo.ThemeSource
-	panelWidth      float32
-	settings        settings.State
-	plugins         plugins.State
-	fontOptions     []string
-	knownModels     []session.Model
-	thinkingByModel map[string]string
-	approval        string
-	config          config.Store
-	closed          atomic.Bool
-	updateRelease   *mygo.Update
-	updateVersion   string
-	updating        atomic.Bool
-	updateProgress  float64
-	updateError     string
+	win                      *mygo.Window
+	md                       markdown.Options
+	factory                  ClientFactory
+	catalog                  session.Catalog
+	chats                    []*chat
+	pending                  *chat
+	side                     sidebar.State
+	selected                 string
+	activeProject            string
+	mdDark                   bool
+	mdFont                   string
+	theme                    mygo.ThemeSource
+	panelWidth               float32
+	settings                 settings.State
+	settingsFontList         myui.ListState
+	plugins                  plugins.State
+	fontOptions              []string
+	systemFontOptions        []string
+	fontsLoaded              bool
+	knownModels              []session.Model
+	thinkingByModel          map[string]string
+	approval                 string
+	config                   config.Store
+	defaultWorkspaceOverride string
+	closed                   atomic.Bool
+	updateRelease            *mygo.Update
+	updateVersion            string
+	updating                 atomic.Bool
+	updateProgress           float64
+	updateError              string
 }
 
 // Run 创建单窗口并进入应用事件循环。
@@ -155,31 +162,48 @@ func newApp(opts Options, store config.Store) *app {
 	if uiFont == "" {
 		uiFont = fonts.UI
 	}
-	workspace := opts.Workspace
-	if workspace == "" {
-		workspace = "~"
-	}
 	approval := saved.Approval
 	if approval == "" {
 		approval = "auto"
 	}
 	a := &app{
-		factory:         opts.Factory,
-		catalog:         opts.Catalog,
-		theme:           mygo.ThemeSystem,
-		side:            sidebar.New(),
-		panelWidth:      panelui.DefaultWidth,
-		settings:        settings.State{Font: uiFont},
-		thinkingByModel: map[string]string{},
-		approval:        approval,
-		config:          store,
+		factory:                  opts.Factory,
+		catalog:                  opts.Catalog,
+		theme:                    mygo.ThemeSystem,
+		side:                     sidebar.New(),
+		panelWidth:               panelui.DefaultWidth,
+		settings:                 settings.State{Font: uiFont},
+		thinkingByModel:          map[string]string{},
+		approval:                 approval,
+		config:                   store,
+		defaultWorkspaceOverride: opts.DefaultWorkspace,
 	}
 	for key, level := range saved.ThinkingByModel {
 		a.thinkingByModel[key] = level
 	}
-	a.rememberWorkspace(workspace)
+	launchWorkspace := ""
+	if explicit := strings.TrimSpace(opts.Workspace); explicit != "" {
+		launchWorkspace = sidebar.NormalizeWorkspace(explicit)
+	}
+	savedWorkspaces := 0
 	for _, known := range saved.Workspaces {
-		a.rememberWorkspace(known)
+		known = strings.TrimSpace(known)
+		if known == "" {
+			continue
+		}
+		a.rememberWorkspace(sidebar.NormalizeWorkspace(known))
+		savedWorkspaces++
+	}
+	if savedWorkspaces == 0 {
+		if launchWorkspace != "" {
+			a.rememberWorkspace(launchWorkspace)
+		} else {
+			fallback := prepareDefaultWorkspace(opts.DefaultWorkspace)
+			if fallback == "" {
+				fallback = sidebar.NormalizeWorkspace(".")
+			}
+			a.rememberWorkspace(fallback)
+		}
 	}
 	for _, workspace := range saved.PinnedProjects {
 		a.side.PinnedProjects[workspace] = true
@@ -220,7 +244,14 @@ func newApp(opts Options, store config.Store) *app {
 		}
 		a.panelWidth = width
 	}
-	a.pending = a.newDraftChat(workspace)
+	defaultWorkspace := sidebar.NormalizeWorkspace(".")
+	if len(a.side.Workspaces) > 0 {
+		defaultWorkspace = a.side.Workspaces[0]
+		if launchWorkspace != "" && a.side.HasWorkspace(launchWorkspace) {
+			defaultWorkspace = launchWorkspace
+		}
+	}
+	a.pending = a.newDraftChat(defaultWorkspace)
 	return a
 }
 
@@ -285,6 +316,7 @@ func (a *app) openSettings() {
 	if c := a.current(); c != nil {
 		c.panel.Close()
 	}
+	a.settingsFontList = myui.ListState{}
 	a.settings.OpenPage()
 	a.refresh()
 }
@@ -321,15 +353,20 @@ func (a *app) setUIFont(name string) {
 	a.refresh()
 }
 
-// fontChoices 列出内置与系统字体，首次调用后缓存。
-func (a *app) fontChoices() []string {
-	if a.fontOptions != nil {
-		return a.fontOptions
+// fontChoices 分别列出内置与系统字体，首次调用后缓存。
+func (a *app) fontChoices() (builtin, system []string) {
+	if a.fontsLoaded {
+		return a.fontOptions, a.systemFontOptions
 	}
+	a.fontsLoaded = true
 	for _, family := range myui.FontFamilies() {
-		a.fontOptions = append(a.fontOptions, family.Name)
+		if family.Registered {
+			a.fontOptions = append(a.fontOptions, family.Name)
+		} else {
+			a.systemFontOptions = append(a.systemFontOptions, family.Name)
+		}
 	}
-	return a.fontOptions
+	return a.fontOptions, a.systemFontOptions
 }
 
 // syncMarkdown 在明暗或界面字体变化时重建 Markdown 主题。
@@ -1186,6 +1223,7 @@ func (a *app) LoadCatalog(workspace string) { go a.loadCatalog(workspace, false)
 // DropSessions 实现 sidebar.WorkspaceHost：关闭并移除工作区内的会话，
 // 修正当前选择与草稿。
 func (a *app) DropSessions(st *sidebar.State, workspace string) {
+	a.ensureFallbackWorkspace(st)
 	var closing []session.Client
 	removed := map[string]bool{}
 	kept := make([]*chat, 0, len(a.chats))
@@ -1221,6 +1259,18 @@ func (a *app) DropSessions(st *sidebar.State, workspace string) {
 			a.pending = a.newDraftChat(st.Workspaces[0])
 		}
 	}
+}
+
+// ensureFallbackWorkspace 在移除最后一个工作区时补上默认工作区。
+func (a *app) ensureFallbackWorkspace(st *sidebar.State) {
+	if len(st.Workspaces) > 0 {
+		return
+	}
+	path := prepareDefaultWorkspace(a.defaultWorkspaceOverride)
+	if path == "" {
+		path = sidebar.NormalizeWorkspace(".")
+	}
+	st.RememberWorkspace(path)
 }
 
 // rememberWorkspace 记录出现过的项目（测试与内部复用）。

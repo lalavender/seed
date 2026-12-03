@@ -8,7 +8,7 @@ import re
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypedDict, cast
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 
 from agent.abort import AbortController
 from agent.agent import Agent
@@ -25,7 +25,6 @@ from agent.harness.compaction import (
     prepare_compaction,
     should_compact,
 )
-from agent.harness.frontmatter import strip_frontmatter
 from agent.harness.session import (
     CURRENT_SESSION_VERSION,
     SessionManager,
@@ -50,8 +49,15 @@ from ai.model.models_thinking import (
 )
 from ai.providers.model_schema import MODEL_THINKING_LEVELS
 from ai.session_resources import cleanup_session_resources
-from ai.types import ImageContent, Model, SimpleStreamOptions, TextContent
+from ai.types import (
+    AssistantMessage,
+    ImageContent,
+    Model,
+    SimpleStreamOptions,
+    TextContent,
+)
 from ai.utils.overflow import is_context_overflow
+from coding_agent.utils.frontmatter import strip_frontmatter
 
 from ..config import DEFAULT_THINKING_LEVEL
 from ..modes.interactive.theme.theme import get_theme_by_name, theme
@@ -64,7 +70,12 @@ from .auth_guidance import (
 from .bash_executor import BashResult, execute_bash_with_operations
 from .export_html import export_session_to_html
 from .export_html.tool_renderer import create_tool_html_renderer
-from .extensions.runner import ExtensionRunner, emit_session_shutdown_event
+from .extensions.runner import (
+    ExtensionErrorListener,
+    ExtensionRunner,
+    ShutdownHandler,
+    emit_session_shutdown_event,
+)
 from .extensions.types import ToolInfo
 from .extensions.wrapper import wrap_registered_tools
 from .messages import BashExecutionMessage, CustomMessage
@@ -83,16 +94,16 @@ if TYPE_CHECKING:
     from .extensions.types import (
         ContextUsage,
         ExtensionCommandContextActions,
-        ExtensionErrorListener,
         ExtensionMode,
         ExtensionUIContext,
         InputSource,
         MessageEndEvent,
         MessageStartEvent,
         MessageUpdateEvent,
+        ModelSelectSource,
+        RegisteredTool,
         ReplacedSessionContext,
         SessionStartEvent,
-        ShutdownHandler,
         ToolDefinition,
         ToolExecutionEndEvent,
         ToolExecutionStartEvent,
@@ -171,21 +182,21 @@ class AgentSessionConfig(TypedDict, total=False):
     settingsManager: SettingsManager
     cwd: str
     #: Models to cycle through with Ctrl+P (from --models flag)
-    scopedModels: list[
-        dict[str, Any]
-    ]  # {"model": Model, "thinkingLevel": ThinkingLevel}
+    scopedModels: (
+        list[dict[str, Any]] | None
+    )  # {"model": Model, "thinkingLevel": ThinkingLevel}
     #: Resource loader for skills, prompts, themes, context files, system prompt
     resourceLoader: ResourceLoader
     #: SDK custom tools registered outside extensions
-    customTools: list[ToolDefinition]
+    customTools: list[ToolDefinition] | None
     #: Model registry for API key resolution and model discovery
     modelRegistry: ModelRegistry
     #: Initial active built-in tool names. Default: [read, bash, edit, write]
     initialActiveToolNames: list[str]
     #: Optional allowlist of tool names. When provided, only these tool names are exposed.
-    allowedToolNames: list[str]
+    allowedToolNames: list[str] | None
     #: Optional denylist of tool names. When provided, these tool names are not exposed.
-    excludedToolNames: list[str]
+    excludedToolNames: list[str] | None
     #: Override base tools (useful for custom runtimes).
     #:
     #: These are synthesized into minimal ToolDefinitions internally so AgentSession can keep
@@ -194,7 +205,7 @@ class AgentSessionConfig(TypedDict, total=False):
     #: Mutable ref used by Agent to access the current ExtensionRunner
     extensionRunnerRef: dict[str, Any]  # {"current": ExtensionRunner | None}
     #: Session start event metadata emitted when extensions bind to this runtime.
-    sessionStartEvent: SessionStartEvent
+    sessionStartEvent: SessionStartEvent | None
 
 
 class ExtensionBindings(TypedDict, total=False):
@@ -203,7 +214,7 @@ class ExtensionBindings(TypedDict, total=False):
     uiContext: ExtensionUIContext
     mode: ExtensionMode
     commandContextActions: ExtensionCommandContextActions
-    abortHandler: Callable[[], None]
+    abortHandler: Callable[[], Any]
     shutdownHandler: ShutdownHandler
     onError: ExtensionErrorListener
 
@@ -214,9 +225,9 @@ class PromptOptions(TypedDict, total=False):
     #: Whether to expand file-based prompt templates (default: true)
     expandPromptTemplates: bool
     #: Image attachments
-    images: list[ImageContent]
+    images: list[ImageContent] | None
     #: When streaming, how to queue the message: "steer" (interrupt) or "followUp" (wait).
-    streamingBehavior: str
+    streamingBehavior: str | None
     #: Source of input for extension input event handlers. Defaults to "interactive".
     source: InputSource
     #: Internal hook used by RPC mode to observe prompt preflight acceptance or rejection.
@@ -414,18 +425,21 @@ class AgentSession:
         self._base_tools_override: dict[str, AgentTool] | None = opts.get(
             "baseToolsOverride"
         )
-        self._session_start_event: SessionStartEvent = opts.get(
-            "sessionStartEvent"
-        ) or {
-            "type": "session_start",
-            "reason": "startup",
-        }
+        self._session_start_event = cast(
+            "SessionStartEvent",
+            opts.get("sessionStartEvent")
+            or {
+                "type": "session_start",
+                "reason": "startup",
+                "previousSessionFile": None,
+            },
+        )
         self._extension_ui_context: ExtensionUIContext | None = None
         self._extension_mode: ExtensionMode = "print"
         self._extension_command_context_actions: (
             ExtensionCommandContextActions | None
         ) = None
-        self._extension_abort_handler: Callable[[], None] | None = None
+        self._extension_abort_handler: Callable[[], Any] | None = None
         self._extension_shutdown_handler: ShutdownHandler | None = None
         self._extension_error_listener: ExtensionErrorListener | None = None
         self._extension_error_unsubscriber: Callable[[], None] | None = None
@@ -588,10 +602,15 @@ class AgentSession:
     # ── 事件三步：扩展先看到（可改写）→ UI/RPC 看到 → 落盘 ──
     async def _handle_agent_event(self, event: AgentEvent, signal: Any = None) -> None:
         """agent 事件的内部处理器，供 subscribe 与 reconnect 共用。"""
+        # AgentEvent 是多成员 TypedDict 联合；按 type 分派前统一当作动态事件读取。
+        event_data = cast("dict[str, Any]", event)
         # When a user message starts, check if it's from either queue and remove it BEFORE emitting
         # This ensures the UI sees the updated queue state
-        event_message = event.get("message") or {}
-        if event.get("type") == "message_start" and event_message.get("role") == "user":
+        event_message = event_data.get("message") or {}
+        if (
+            event_data.get("type") == "message_start"
+            and event_message.get("role") == "user"
+        ):
             self._overflow_recovery_attempted = False
             message_text = self._get_user_message_text(event_message)
             if message_text:
@@ -606,27 +625,28 @@ class AgentSession:
                         self._emit_queue_update()
 
         # Emit to extensions first
-        await self._emit_extension_event(event)
+        await self._emit_extension_event(event_data)
 
         # Notify all listeners
-        if event.get("type") == "agent_end":
-            event_with_retry = dict(event)
-            event_with_retry["willRetry"] = self._will_retry_after_agent_end(event)
+        if event_data.get("type") == "agent_end":
+            event_with_retry = dict(event_data)
+            event_with_retry["willRetry"] = self._will_retry_after_agent_end(event_data)
             self._emit(event_with_retry)
         else:
-            self._emit(event)
+            self._emit(event_data)
 
         # Handle session persistence
-        if event.get("type") == "message_end":
-            message = event["message"]
+        if event_data.get("type") == "message_end":
+            message = event_data["message"]
             # Check if this is a custom message from extensions
             if message.get("role") == "custom":
                 # Persist as CustomMessageEntry
+                custom_message = cast("AgentCustomMessage", message)
                 self.sessionManager.append_custom_message_entry(
-                    message.get("customType"),
-                    message.get("content"),
-                    message.get("display"),
-                    message.get("details"),
+                    custom_message["customType"],
+                    custom_message["content"],
+                    custom_message["display"],
+                    custom_message.get("details"),
                 )
             elif message.get("role") in ("user", "assistant", "toolResult"):
                 # Regular LLM message - persist as SessionMessageEntry
@@ -686,7 +706,7 @@ class AgentSession:
         for index in range(len(messages) - 1, -1, -1):
             message = messages[index]
             if message.get("role") == "assistant":
-                return message
+                return cast("dict[str, Any]", message)
         return None
 
     def _replace_message_in_place(
@@ -699,10 +719,12 @@ class AgentSession:
         if target is replacement:
             return
 
-        target.clear()
-        target.update(replacement)
+        # AgentMessage 是 TypedDict 联合，运行时就是可变的 dict。
+        target_dict = cast("dict[str, Any]", target)
+        target_dict.clear()
+        target_dict.update(cast("dict[str, Any]", replacement))
 
-    async def _emit_extension_event(self, event: AgentEvent) -> None:
+    async def _emit_extension_event(self, event: dict[str, Any]) -> None:
         """基于 agent 事件派发扩展事件。"""
         event_type = event.get("type")
         if event_type == "agent_start":
@@ -710,7 +732,10 @@ class AgentSession:
             await self._extension_runner.emit({"type": "agent_start"})
         elif event_type == "agent_end":
             await self._extension_runner.emit(
-                {"type": "agent_end", "messages": event.get("messages")}
+                {
+                    "type": "agent_end",
+                    "messages": cast("list[AgentMessage]", event.get("messages") or []),
+                }
             )
         elif event_type == "turn_start":
             turn_start_event: TurnStartEvent = {
@@ -724,7 +749,7 @@ class AgentSession:
                 "type": "turn_end",
                 "turnIndex": self._turn_index,
                 "message": event["message"],
-                "toolResults": event.get("toolResults"),
+                "toolResults": cast("list[Any]", event.get("toolResults") or []),
             }
             await self._extension_runner.emit(turn_end_event)
             self._turn_index += 1
@@ -738,7 +763,9 @@ class AgentSession:
             message_update_event: MessageUpdateEvent = {
                 "type": "message_update",
                 "message": event["message"],
-                "assistantMessageEvent": event.get("assistantMessageEvent"),
+                "assistantMessageEvent": cast(
+                    "Any", event.get("assistantMessageEvent")
+                ),
             }
             await self._extension_runner.emit(message_update_event)
         elif event_type == "message_end":
@@ -952,12 +979,12 @@ class AgentSession:
         return self.agent.state.messages
 
     @property
-    def steeringMode(self) -> str:  # noqa: N802 - AgentSession 公共 API/待全仓同步
+    def steeringMode(self) -> QueueMode:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """当前 steering 模式。"""
         return self.agent.steering_mode
 
     @property
-    def followUpMode(self) -> str:  # noqa: N802 - AgentSession 公共 API/待全仓同步
+    def followUpMode(self) -> QueueMode:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """当前 follow-up 模式。"""
         return self.agent.follow_up_mode
 
@@ -1223,8 +1250,9 @@ class AgentSession:
                 self._base_system_prompt_options,
             )
             # Add all custom messages from extensions
-            if result and result.get("messages"):
-                for msg in result["messages"]:
+            extension_messages = result.get("messages") if result else None
+            if extension_messages:
+                for msg in extension_messages:
                     messages.append(
                         {
                             "role": "custom",
@@ -1236,8 +1264,9 @@ class AgentSession:
                         }
                     )
             # Apply extension-modified system prompt, or reset to base
-            if result and result.get("systemPrompt"):
-                self.agent.state.system_prompt = result["systemPrompt"]
+            extension_system_prompt = result.get("systemPrompt") if result else None
+            if extension_system_prompt:
+                self.agent.state.system_prompt = extension_system_prompt
             else:
                 # Ensure we're using the base prompt (in case previous turn had modifications)
                 self.agent.state.system_prompt = self._base_system_prompt
@@ -1448,9 +1477,9 @@ class AgentSession:
         else:
             self.agent.state.messages.append(app_message)
             self.sessionManager.append_custom_message_entry(
-                message.get("customType"),
-                message.get("content"),
-                message.get("display"),
+                message["customType"],
+                message["content"],
+                message["display"],
                 message.get("details"),
             )
             self._emit({"type": "message_start", "message": app_message})
@@ -1479,7 +1508,7 @@ class AgentSession:
                 if part.get("type") == "text":
                     text_parts.append(part.get("text") or "")
                 else:
-                    images.append(part)  # type: ignore[arg-type]
+                    images.append(cast("ImageContent", part))
             text = "\n".join(text_parts)
             if len(images) == 0:
                 images = None
@@ -1540,7 +1569,7 @@ class AgentSession:
         self,
         next_model: Model,
         previous_model: Model | None,
-        source: str,
+        source: ModelSelectSource,
     ) -> None:
         if models_are_equal(previous_model, next_model):
             return
@@ -1782,27 +1811,23 @@ class AgentSession:
 
     def syncQueueModesFromSettings(self) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """把设置中的队列模式同步到 agent。"""
-        self.agent.steering_mode = cast(
-            QueueMode, self.settingsManager.get_steering_mode()
-        )
-        self.agent.follow_up_mode = cast(
-            QueueMode, self.settingsManager.get_follow_up_mode()
-        )
+        self.agent.steering_mode = self.settingsManager.get_steering_mode()
+        self.agent.follow_up_mode = self.settingsManager.get_follow_up_mode()
 
-    def setSteeringMode(self, mode: str) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
+    def setSteeringMode(self, mode: QueueMode) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """设置 steering 消息模式。
 
         保存到设置。
         """
-        self.agent.steering_mode = cast(QueueMode, mode)
+        self.agent.steering_mode = mode
         self.settingsManager.set_steering_mode(mode)
 
-    def setFollowUpMode(self, mode: str) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
+    def setFollowUpMode(self, mode: QueueMode) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """设置 follow-up 消息模式。
 
         保存到设置。
         """
-        self.agent.follow_up_mode = cast(QueueMode, mode)
+        self.agent.follow_up_mode = mode
         self.settingsManager.set_follow_up_mode(mode)
 
     # =========================================================================
@@ -2037,7 +2062,9 @@ class AgentSession:
         # the configured window. A successful response over the configured window should compact
         # but must not retry: the assistant answer already completed and agent.continue() cannot
         # continue from an assistant message.
-        if same_model and is_context_overflow(assistant_message, context_window):  # type: ignore[arg-type]
+        if same_model and is_context_overflow(
+            cast("AssistantMessage", assistant_message), context_window
+        ):
             will_retry = assistant_message.get("stopReason") != "stop"
 
             if not will_retry:
@@ -2102,7 +2129,9 @@ class AgentSession:
             return await self._run_auto_compaction("threshold", False)
         return False
 
-    async def _run_auto_compaction(self, reason: str, will_retry: bool) -> bool:
+    async def _run_auto_compaction(
+        self, reason: Literal["manual", "threshold", "overflow"], will_retry: bool
+    ) -> bool:
         """内部：带事件的自动压缩。"""
         settings = self.settingsManager.get_compaction_settings()
         started = False
@@ -2422,7 +2451,7 @@ class AgentSession:
         if not refreshed_model or refreshed_model is current_model:
             return
 
-        self.agent.state.model = refreshed_model
+        self.agent.state.model = cast("Model", refreshed_model)
 
     def _bind_extension_core(self, runner: ExtensionRunner) -> None:
         def get_commands() -> list[SlashCommandInfo]:
@@ -2532,6 +2561,12 @@ class AgentSession:
 
             _fire_and_forget(_compact())
 
+        def append_entry(customType: str, data: Any = None) -> None:  # noqa: N803 - 扩展 API/协议名
+            self.sessionManager.append_custom_entry(customType, data)
+
+        def set_label(entryId: str, label: str | None) -> None:  # noqa: N803 - 扩展 API/协议名
+            self.sessionManager.append_label_change(entryId, label)
+
         def register_provider(name: str, config: Any) -> None:
             self._model_registry.register_provider(name, config)
             self._refresh_current_model_from_registry()
@@ -2544,14 +2579,10 @@ class AgentSession:
             {
                 "sendMessage": send_message,
                 "sendUserMessage": send_user_message,
-                "appendEntry": lambda customType, data=None: (  # noqa: N803 - AgentSession 公共 API/待全仓同步
-                    self.sessionManager.append_custom_entry(customType, data)
-                ),
+                "appendEntry": append_entry,
                 "setSessionName": lambda name: self.setSessionName(name),
                 "getSessionName": lambda: self.sessionManager.get_session_name(),
-                "setLabel": lambda entryId, label: (  # noqa: N803 - AgentSession 公共 API/待全仓同步
-                    self.sessionManager.append_label_change(entryId, label)
-                ),
+                "setLabel": set_label,
                 "getActiveTools": lambda: self.getActiveToolNames(),
                 "getAllTools": lambda: self.getAllTools(),
                 "setActiveTools": lambda toolNames: self.setActiveToolsByName(  # noqa: N803 - AgentSession 公共 API/待全仓同步
@@ -2595,18 +2626,16 @@ class AgentSession:
             )
 
         registered_tools = self._extension_runner.get_all_registered_tools()
-        all_custom_tools = [
-            *registered_tools,
-            *[
-                {
-                    "definition": definition,
-                    "sourceInfo": create_synthetic_source_info(
-                        f"<sdk:{definition['name']}>", {"source": "sdk"}
-                    ),
-                }
-                for definition in self._custom_tools
-            ],
+        sdk_tools: list[RegisteredTool] = [
+            {
+                "definition": definition,
+                "sourceInfo": create_synthetic_source_info(
+                    f"<sdk:{definition['name']}>", {"source": "sdk"}
+                ),
+            }
+            for definition in self._custom_tools
         ]
+        all_custom_tools = [*registered_tools, *sdk_tools]
         all_custom_tools = [
             tool
             for tool in all_custom_tools
@@ -2648,19 +2677,17 @@ class AgentSession:
 
         runner = self._extension_runner
         wrapped_extension_tools = wrap_registered_tools(all_custom_tools, runner)
-        wrapped_built_in_tools = wrap_registered_tools(
-            [
-                {
-                    "definition": definition,
-                    "sourceInfo": create_synthetic_source_info(
-                        f"<builtin:{definition['name']}>", {"source": "builtin"}
-                    ),
-                }
-                for definition in self._base_tool_definitions.values()
-                if is_allowed_tool(definition["name"])
-            ],
-            runner,
-        )
+        builtin_registered: list[RegisteredTool] = [
+            {
+                "definition": definition,
+                "sourceInfo": create_synthetic_source_info(
+                    f"<builtin:{definition['name']}>", {"source": "builtin"}
+                ),
+            }
+            for definition in self._base_tool_definitions.values()
+            if is_allowed_tool(definition["name"])
+        ]
+        wrapped_built_in_tools = wrap_registered_tools(builtin_registered, runner)
 
         tool_registry: dict[str, AgentTool] = {
             tool.name: tool for tool in wrapped_built_in_tools
@@ -2785,7 +2812,11 @@ class AgentSession:
             if before_session_start:
                 await maybe_await(before_session_start())
             await self._extension_runner.emit(
-                {"type": "session_start", "reason": "reload"}
+                {
+                    "type": "session_start",
+                    "reason": "reload",
+                    "previousSessionFile": None,
+                }
             )
             await self.extendResourcesFromExtensions("reload")
 
@@ -2813,7 +2844,7 @@ class AgentSession:
 
         # Context overflow is handled by compaction, not retry
         context_window = self.model.get("contextWindow") or 0 if self.model else 0
-        if is_context_overflow(message, context_window):  # type: ignore[arg-type]
+        if is_context_overflow(cast("AssistantMessage", message), context_window):
             return False
 
         err = message["errorMessage"]
@@ -2969,10 +3000,12 @@ class AgentSession:
             "exitCode": result["exitCode"],
             "cancelled": result["cancelled"],
             "truncated": result["truncated"],
-            "fullOutputPath": result.get("fullOutputPath"),
             "timestamp": now_ms(),
-            "excludeFromContext": options.get("excludeFromContext"),
-        }  # type: ignore[typeddict-item]
+        }
+        if (full_output_path := result.get("fullOutputPath")) is not None:
+            bash_message["fullOutputPath"] = full_output_path
+        if (exclude_from_context := options.get("excludeFromContext")) is not None:
+            bash_message["excludeFromContext"] = cast("bool", exclude_from_context)
 
         # If agent is streaming, defer adding to avoid breaking tool_use/tool_result ordering
         if self.isStreaming:
@@ -3130,6 +3163,8 @@ class AgentSession:
                 and not extension_summary
             ):
                 model = self.model
+                if model is None:
+                    raise RuntimeError(format_no_model_selected_message())
                 auth = await self._get_required_request_auth(model)
                 branch_summary_settings = (
                     self.settingsManager.get_branch_summary_settings()
@@ -3187,7 +3222,7 @@ class AgentSession:
                     if isinstance(content, str)
                     else "".join(
                         block.get("text") or ""
-                        for block in content
+                        for block in (content or [])
                         if block.get("type") == "text"
                     )
                 )
@@ -3206,7 +3241,10 @@ class AgentSession:
                     summary_details,
                     from_extension,
                 )
-                summary_entry = self.sessionManager.get_entry(summary_id)  # type: ignore[assignment]
+                summary_entry = cast(
+                    "BranchSummaryEntry | None",
+                    self.sessionManager.get_entry(summary_id),
+                )
 
                 # Attach label to the summary entry
                 if label:
@@ -3293,7 +3331,7 @@ class AgentSession:
 
         for message in state.messages:
             if message.get("role") == "assistant":
-                assistant_msg = message
+                assistant_msg = cast("AssistantMessage", message)
                 tool_calls += len(
                     [
                         c
@@ -3480,7 +3518,7 @@ class AgentSession:
                 and len(msg.get("content") or []) == 0
             ):
                 continue
-            last_assistant = msg
+            last_assistant = cast("AssistantMessage", msg)
             break
 
         if not last_assistant:
@@ -3499,15 +3537,15 @@ class AgentSession:
 
     def createReplacedSessionContext(self) -> ReplacedSessionContext:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """创建替换会话后使用的命令上下文。"""
-        # The source clones the command context and overrides the two senders.
-        context = self._extension_runner.create_command_context()
+        # 源码克隆命令上下文并覆写两个发送方法；协议没有可变成员，运行时靠实例属性覆盖。
+        context = cast("Any", self._extension_runner.create_command_context())
         context.sendMessage = lambda message, options=None: self.sendCustomMessage(
             message, options
-        )  # type: ignore[method-assign]
+        )
         context.sendUserMessage = lambda content, options=None: self.sendUserMessage(
             content, options
-        )  # type: ignore[method-assign]
-        return context
+        )
+        return cast("ReplacedSessionContext", context)
 
     def hasExtensionHandlers(self, event_type: str) -> bool:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         """检查扩展是否对特定事件类型有处理器。"""

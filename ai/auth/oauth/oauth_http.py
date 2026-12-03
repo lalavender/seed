@@ -1,7 +1,6 @@
-"""HTTP helper for the OAuth flows.
+"""OAuth 流程的 HTTP helper。
 
-The implementation lives in ``ai/utils/http.py``; this module re-exports it and
-keeps a module-level transport hook so tests can inject one.
+实现位于 ``ai/utils/http.py``；此模块重新导出它，并保留模块级 transport 钩子，便于测试注入。
 """
 
 from typing import Any
@@ -12,7 +11,7 @@ from ...utils.abort_signal import AbortSignal
 from ...utils.http import HttpResponse
 from ...utils.http import request as _request
 
-# Tests inject a transport (e.g. ``httpx.MockTransport``).
+# 测试可注入 transport（例如 ``httpx.MockTransport``）。
 _transport: httpx.AsyncBaseTransport | None = None
 
 
@@ -26,7 +25,7 @@ async def request(
     signal: AbortSignal | None = None,
     timeout_ms: float = 30_000,
 ) -> HttpResponse:
-    """Send one HTTP request through the module transport."""
+    """通过模块 transport 发送一次 HTTP 请求。"""
     return await _request(
         method,
         url,

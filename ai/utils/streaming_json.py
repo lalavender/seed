@@ -2,17 +2,17 @@
 
 import re
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from ..types import JsonObject, JsonValue
 from .json_parse import parse_tool_call_arguments
 
-# Where a value sits in its parent; None for a value in an invalid position.
+# 值在父级中的位置；无效位置为 None。
 Slot = dict[
     str, Any
-]  # {"kind": "root"} | {"kind": "member", "key": str} | {"kind": "element", "index": int}
+]  # 位置类型：{"kind": "root"} | {"kind": "member", "key": str} | {"kind": "element", "index": int}
 
-# A path from the root value: member keys and array indices.
+# 从根值开始的路径：member key 和数组索引。
 type JsonPath = tuple[str | int, ...]
 
 
@@ -38,14 +38,14 @@ type OpenChange = _SetChange | _AppendChange
 class _Frame:
     container: JsonObject | list[JsonValue]
     slot: Slot | None
-    # Where the container sits, when its changes are reported.
+    # 容器所在位置（当其变化被报告时）。
     path: JsonPath | None
-    # Whether changes inside it are reported; when not, its whole value is
-    # reported as it closes.
+    # 是否报告其中的变化；不报告时，整个值在关闭时
+    # 一次性报告。
     reports_inside: bool
-    # Members or elements; what a copy of the container costs.
+    # 成员或元素；容器副本的成本。
     size: int = 0
-    # Objects: the key read last, where the member value goes.
+    # 对象：最后读取的 key，成员值放在这里。
     key: str | None = None
     phase: Literal["key", "colon", "value", "comma"] = "key"
 
@@ -55,24 +55,24 @@ class _OpenString:
     target: Literal["key", "value"]
     slot: Slot | None
     text: str = ""
-    # Escape read so far: "" for none, otherwise a backslash and up to five more characters.
+    # 目前读取的转义：无则为 ""，否则是反斜杠加最多五个字符。
     escape: str = ""
-    # Where a value string sits, when its changes are reported.
+    # 值字符串所在位置（当其变化被报告时）。
     path: JsonPath | None = None
-    # The change this string extends, while it is the newest change of the piece.
+    # 此字符串扩展的变化，当它是该片段最新的变化时。
     change: OpenChange | None = None
 
 
-# Changes are reported at most this deep, so a path costs O(1) to build.
+# 变化最多报告到这个深度，因此构建路径的成本为 O(1)。
 MAX_REPORTED_DEPTH = 32
 
 ROOT_SLOT: Slot = {"kind": "root"}
-# Copy credit per append and per appended character. The floor keeps small
-# documents fresh at every snapshot.
+# 每次 append 和每个追加字符的复制额度。下限让小型
+# 文档在每次快照时保持新鲜。
 CREDIT_PER_APPEND = 256
 CREDIT_PER_CHARACTER = 8
-# An unterminated number longer than this is not shown until it ends, so
-# ``snapshot()`` stays cheap.
+# 未终止的数字超过此长度时不显示，直到结束，从而
+# 让 ``snapshot()`` 保持低成本。
 MAX_PENDING_SCALAR_LENGTH = 64
 NUMBER = re.compile(r"^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$")
 INTEGER = re.compile(r"^-?(?:0|[1-9]\d*)$")
@@ -85,6 +85,7 @@ LITERALS: tuple[tuple[str, JsonValue], ...] = (
 
 QUOTE = '"'
 BACKSLASH = "\\"
+HEX_DIGITS = "0123456789abcdefABCDEF"
 
 SIMPLE_ESCAPES: dict[str, str] = {
     '"': '"',
@@ -101,7 +102,7 @@ DELIMITERS = frozenset(' \t\n\r,:{}[]"')
 
 
 class StreamingJsonParser:
-    """Incremental, tolerant JSON parser; see the module docstring for its rules and costs."""
+    """增量、容错的 JSON 解析器；规则和成本见模块 docstring。"""
 
     def __init__(self) -> None:
         self._root: JsonValue | None = None
@@ -110,17 +111,17 @@ class StreamingJsonParser:
         self._string: _OpenString | None = None
         self._scalar = ""
         self._scalar_slot: Slot | None = None
-        # Sum of ``size + 1`` over the open path: what a fresh snapshot copies.
+        # 打开路径上 ``size + 1`` 的总和：全新快照复制的内容。
         self._path_cost = 0
         self._credit = 0
         self._dirty = False
         self._snapshot: JsonValue | None = None
         self._changes: list[OpenChange] = []
 
-    # -- public API ---------------------------------------------------------
+    # -- 公开 API ---------------------------------------------------------
 
     def append(self, text: str) -> list[JsonChange]:
-        """Read the next piece of text; returns the changes it made, in order."""
+        """读取下一段文本；按顺序返回其造成的变化。"""
         self._credit += CREDIT_PER_APPEND + CREDIT_PER_CHARACTER * len(text)
         self._changes = []
         if self._string is not None:
@@ -138,11 +139,9 @@ class StreamingJsonParser:
         return list(self._changes)
 
     def snapshot(self) -> JsonValue | None:
-        """The value of the text read so far.
+        """目前读取文本的值。
 
-        ``None`` before a value starts, otherwise a plain JSON value that never
-        changes afterwards. Returns the previous snapshot while a fresh copy of
-        the open path is not yet paid for (see the module docstring).
+        值开始前为 ``None``，否则为之后不再变化的普通 JSON 值。当打开路径的新副本尚未支付成本时返回上一个快照（见模块 docstring）。
         """
         if not self._dirty:
             return self._snapshot
@@ -155,7 +154,7 @@ class StreamingJsonParser:
         self._snapshot = self._copy_open_path(pending)
         return self._snapshot
 
-    # -- string reading -----------------------------------------------------
+    # -- 字符串读取 -------------------------------------------------------
 
     def _read_string(self, open_: _OpenString, text: str, start: int) -> int:
         run_start = start
@@ -167,7 +166,7 @@ class StreamingJsonParser:
                     run_start = index + 1
                     index += 1
                     continue
-                # Not part of the escape: read it as a normal string character below.
+                # 不属于转义：下面按普通字符串字符读取。
                 run_start = index
             if char == QUOTE:
                 if index > run_start:
@@ -196,7 +195,7 @@ class StreamingJsonParser:
             self._end_scalar()
         return end
 
-    # -- structural reading -------------------------------------------------
+    # -- 结构读取 ---------------------------------------------------------
 
     def _structural(self, char: str) -> None:
         if char in " \t\n\r":
@@ -235,14 +234,14 @@ class StreamingJsonParser:
             return None if self._root is not None else ROOT_SLOT
         if isinstance(frame.container, list):
             return {"kind": "element", "index": len(frame.container)}
-        # A missing colon is tolerated: ``{"a" 1}`` reads as ``{"a": 1}``.
+        # 容忍缺失冒号：``{"a" 1}`` 读作 ``{"a": 1}``。
         if frame.phase in ("value", "colon") and frame.key is not None:
             return {"kind": "member", "key": frame.key}
         return None
 
     def _start_string(self) -> None:
         frame = self._stack[-1] if self._stack else None
-        # A missing comma is tolerated: ``{"a": 1 "b": 2}`` reads the second member.
+        # 容忍缺失逗号：``{"a": 1 "b": 2}`` 读取第二个成员。
         if (
             frame is not None
             and isinstance(frame.container, dict)
@@ -273,7 +272,7 @@ class StreamingJsonParser:
         return change
 
     def _continue_escape(self, open_: _OpenString, char: str) -> bool:
-        """Continue an escape with ``char``; False when ``char`` must be read normally."""
+        """用 ``char`` 继续转义；当 ``char`` 必须按普通字符读取时返回 False。"""
         if open_.escape == "\\":
             decoded = SIMPLE_ESCAPES.get(char)
             if decoded is not None:
@@ -283,19 +282,19 @@ class StreamingJsonParser:
             if char == "u":
                 open_.escape = "\\u"
                 return True
-            # Invalid escape: keep the backslash as text, as repairJson() does.
+            # 无效转义：像 repairJson() 一样把反斜杠保留为文本。
             open_.escape = ""
             self._append_string(open_, "\\")
             return False
-        if _is_hex_digit(char):
+        if char in HEX_DIGITS:
             open_.escape += char
             if len(open_.escape) < 6:
                 return True
-            decoded = chr(int(open_.escape[2:], 16))  # noqa: FURB166 - \u prefix stripped
+            decoded = chr(int(open_.escape[2:], 16))  # noqa: FURB166 - 去掉 \u 前缀
             open_.escape = ""
             self._append_string(open_, decoded)
             return True
-        # ``\u`` without four hex digits: keep it as text.
+        # 没有四位十六进制的 ``\u``：保留为文本。
         literal = open_.escape
         open_.escape = ""
         self._append_string(open_, literal)
@@ -308,7 +307,7 @@ class StreamingJsonParser:
         self._place(open_.slot, open_.text)
         if open_.path is None:
             return
-        # Extend this string's newest change while nothing came after it.
+        # 当其后没有新变化时，扩展此字符串最新的变化。
         change = open_.change
         if change is not None and self._changes and self._changes[-1] is change:
             if isinstance(change, _SetChange):
@@ -365,7 +364,7 @@ class StreamingJsonParser:
         )
         self._path_cost += 1
         self._dirty = True
-        # A fresh container: the working one keeps changing, and a change never does.
+        # 全新的容器：工作容器会持续变化，而变化对象不会。
         if path is not None:
             self._report(
                 _SetChange("set", path, [] if isinstance(container, list) else {})
@@ -373,26 +372,26 @@ class StreamingJsonParser:
 
     def _close_container(self) -> None:
         if not self._stack:
-            # A stray closer outside any container is ignored.
+            # 任何容器外的杂散关闭符会被忽略。
             return
         frame = self._stack.pop()
         self._path_cost -= frame.size + 1
         self._dirty = True
-        # Too deep to report inside: the whole value, final now that it is closed.
+        # 太深而无法在内部报告：整个值，关闭后即为最终值。
         if frame.path is not None and not frame.reports_inside:
             self._report(_SetChange("set", frame.path, frame.container))
         self._value_ended(self._stack[-1] if self._stack else None)
 
     def _value_ended(self, frame: _Frame | None) -> None:
         if frame is None:
-            # Text after the root value is ignored, but only once a root value exists.
+            # 根值之后的文本会被忽略，但仅在根值已存在后。
             if self._root is not None:
                 self._done = True
             return
         frame.phase = "comma"
 
     def _place(self, slot: Slot | None, value: JsonValue) -> None:
-        """Set the value at ``slot`` in the open path; nothing for an invalid position."""
+        """把值放到打开路径中的 ``slot``；无效位置不操作。"""
         if slot is None:
             return
         self._dirty = True
@@ -415,13 +414,13 @@ class StreamingJsonParser:
         if slot["key"] not in members:
             frame.size += 1
             self._path_cost += 1
-        # Python dicts have no prototype, so ``__proto__`` is an ordinary member.
+        # Python dict 没有 prototype，因此 ``__proto__`` 是普通成员。
         members[slot["key"]] = value
 
     def _copy_open_path(
         self, pending: tuple[Slot, JsonValue] | None
     ) -> JsonValue | None:
-        """A fresh snapshot: copies of the open containers, innermost first."""
+        """全新快照：打开容器的副本，最内层在前。"""
         if not self._stack:
             if pending is not None and pending[0]["kind"] == "root":
                 return pending[1]
@@ -441,7 +440,7 @@ class StreamingJsonParser:
                 _set_slot(copy, child_slot, child)
             child = copy
             child_slot = frame.slot
-        # The outermost open container is the root unless it sits in an invalid position.
+        # 最外层的打开容器是根，除非它位于无效位置。
         return (
             child
             if child_slot is not None and child_slot["kind"] == "root"
@@ -450,10 +449,9 @@ class StreamingJsonParser:
 
 
 class ToolCallArgumentsStream:
-    """The arguments of one streaming tool call.
+    """一次流式工具调用的参数。
 
-    Keeps the raw text for the one full parse when the call ends, plus a
-    :class:`StreamingJsonParser` for the partial arguments in between.
+    保留原始文本，用于调用结束时的一次完整解析，并保留 :class:`StreamingJsonParser` 处理中间的部分参数。
     """
 
     def __init__(self) -> None:
@@ -464,21 +462,19 @@ class ToolCallArgumentsStream:
 
     @property
     def text(self) -> str:
-        """The raw argument text received so far."""
+        """目前收到的原始参数文本。"""
         return self._text
 
     def append(self, delta: str) -> JsonObject:
-        """Append a piece of argument text; returns the partial arguments, a new object whenever they changed."""
+        """追加一段参数文本；返回部分参数，变化时返回新对象。"""
         self._text += delta
         self._parser.append(delta)
         return self._partial()
 
     def replace(self, text: str) -> dict[str, Any]:
-        """Take the provider's complete argument text.
+        """接收 provider 的完整参数文本。
 
-        When it continues the text so far, returns the missing piece as ``delta``;
-        otherwise starts over with ``text``. Either way returns the partial
-        arguments of ``text``.
+        当它接续目前文本时，返回缺失部分作为 ``delta``；否则用 ``text`` 重新开始。两种方式都返回 ``text`` 的部分参数。
         """
         if text.startswith(self._text):
             delta = text[len(self._text) :]
@@ -491,7 +487,7 @@ class ToolCallArgumentsStream:
         return {"arguments": self.append(text)}
 
     def finish(self) -> dict[str, Any]:
-        """The final arguments: one full parse of the complete text, which reports malformed arguments."""
+        """最终参数：对完整文本做一次完整解析，会报告格式错误的参数。"""
         return parse_tool_call_arguments(self._text)
 
     def _partial(self) -> JsonObject:
@@ -499,7 +495,7 @@ class ToolCallArgumentsStream:
         if snapshot is self._snapshot:
             return self._arguments
         self._snapshot = snapshot
-        # Tool arguments are an object; any other partial value shows as no arguments yet.
+        # 工具参数是对象；任何其他部分值暂时显示为无参数。
         self._arguments = snapshot if isinstance(snapshot, dict) else {}
         return self._arguments
 
@@ -507,24 +503,21 @@ class ToolCallArgumentsStream:
 _UNSET = object()
 
 
-def _is_hex_digit(char: str) -> bool:
-    return "0" <= char <= "9" or "a" <= char <= "f" or "A" <= char <= "F"
-
-
 def _number(token: str) -> float | int:
     return int(token) if INTEGER.match(token) else float(token)
 
 
 def _scalar_value(token: str) -> JsonValue:
-    """The value of a complete number or literal token; ``_UNSET`` for anything else."""
+    """完整数字或字面量 token 的值；其他情况为 ``_UNSET``。"""
     for literal, value in LITERALS:
         if token == literal:
             return value
-    return _number(token) if NUMBER.match(token) else _UNSET  # type: ignore[return-value]
+    # 哨兵不是 JSON 值，调用方只做身份比较。
+    return _number(token) if NUMBER.match(token) else cast("JsonValue", _UNSET)
 
 
 def _pending_scalar_value(token: str) -> Any:
-    """The value an unterminated number or literal token shows; ``_UNSET`` when it shows nothing."""
+    """未终止数字或字面量 token 显示的值；不显示任何内容时为 ``_UNSET``。"""
     for literal, value in LITERALS:
         if literal.startswith(token):
             return value

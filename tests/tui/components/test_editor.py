@@ -59,6 +59,14 @@ def type_text(editor: Editor, text: str) -> None:
         editor.handle_input(char)
 
 
+def cursor(editor: Editor) -> dict[str, int]:
+    return {"line": editor._state.cursor_line, "col": editor._state.cursor_col}
+
+
+def logical_lines(editor: Editor) -> list[str]:
+    return list(editor._state.lines)
+
+
 def content_lines(editor: Editor, width: int) -> list[str]:
     return [strip_ansi(line).rstrip() for line in editor.render(width)[1:-1]]
 
@@ -103,11 +111,11 @@ def test_newline_splits_line_and_backspace_merges():
     editor.handle_input(LEFT)
     editor.handle_input("\n")
     assert editor.get_text() == "ab\nc"
-    assert editor.get_cursor() == {"line": 1, "col": 0}
+    assert cursor(editor) == {"line": 1, "col": 0}
 
     editor.handle_input(BACKSPACE)
     assert editor.get_text() == "abc"
-    assert editor.get_cursor() == {"line": 0, "col": 2}
+    assert cursor(editor) == {"line": 0, "col": 2}
 
 
 def test_cursor_moves_across_emoji_as_single_grapheme():
@@ -124,11 +132,11 @@ def test_cursor_moves_across_cjk_characters():
     editor.set_text("日本語")
     editor.handle_input(CTRL_A)
     editor.handle_input(RIGHT)
-    assert editor.get_cursor() == {"line": 0, "col": 1}
+    assert cursor(editor) == {"line": 0, "col": 1}
     editor.handle_input(RIGHT)
-    assert editor.get_cursor() == {"line": 0, "col": 2}
+    assert cursor(editor) == {"line": 0, "col": 2}
     editor.handle_input(LEFT)
-    assert editor.get_cursor() == {"line": 0, "col": 1}
+    assert cursor(editor) == {"line": 0, "col": 1}
 
 
 def test_insert_at_cursor_after_unicode_movement():
@@ -146,13 +154,13 @@ def test_set_text_normalizes_line_endings_and_tabs():
     assert editor.get_text() == "a\nb    c\nd"
 
 
-def test_getLines_returns_defensive_copy():
+def test_logical_lines_returns_copy():
     editor = make_editor()
     editor.set_text("a\nb")
-    lines = editor.get_lines()
+    lines = logical_lines(editor)
     assert lines == ["a", "b"]
     lines[0] = "mutated"
-    assert editor.get_lines() == ["a", "b"]
+    assert logical_lines(editor) == ["a", "b"]
 
 
 # ----------------------------------------------------------------------
@@ -199,12 +207,12 @@ def test_ctrl_left_right_word_navigation():
     expected_back = [11, 7, 4]
     for target in expected_back:
         editor.handle_input("\x1b[1;5D")
-        assert editor.get_cursor() == {"line": 0, "col": target}
+        assert cursor(editor) == {"line": 0, "col": target}
 
     expected_forward = [7, 10, 14]
     for target in expected_forward:
         editor.handle_input("\x1b[1;5C")
-        assert editor.get_cursor() == {"line": 0, "col": target}
+        assert cursor(editor) == {"line": 0, "col": target}
 
 
 def test_word_navigation_stops_at_fullwidth_punctuation():
@@ -225,7 +233,7 @@ def test_word_navigation_mixed_cjk_and_ascii():
 
 def _press(editor: Editor, data: str) -> int:
     editor.handle_input(data)
-    return editor.get_cursor()["col"]
+    return cursor(editor)["col"]
 
 
 # ----------------------------------------------------------------------
@@ -240,15 +248,15 @@ def test_jump_forward_and_backward_to_character():
 
     editor.handle_input("\x1d")  # Ctrl+]
     editor.handle_input("o")
-    assert editor.get_cursor() == {"line": 0, "col": 4}
+    assert cursor(editor) == {"line": 0, "col": 4}
 
     editor.handle_input("\x1d")
     editor.handle_input("o")
-    assert editor.get_cursor() == {"line": 0, "col": 7}
+    assert cursor(editor) == {"line": 0, "col": 7}
 
     editor.handle_input("\x1b\x1d")  # Ctrl+Alt+]
     editor.handle_input("o")
-    assert editor.get_cursor() == {"line": 0, "col": 4}
+    assert cursor(editor) == {"line": 0, "col": 4}
 
 
 def test_jump_across_lines_and_case_sensitive():
@@ -260,17 +268,17 @@ def test_jump_across_lines_and_case_sensitive():
 
     editor.handle_input("\x1d")
     editor.handle_input("g")
-    assert editor.get_cursor() == {"line": 2, "col": 0}
+    assert cursor(editor) == {"line": 2, "col": 0}
 
     editor.set_text("Hello World")
     editor.handle_input(CTRL_A)
     editor.handle_input("\x1d")
     editor.handle_input("h")
-    assert editor.get_cursor() == {"line": 0, "col": 0}
+    assert cursor(editor) == {"line": 0, "col": 0}
 
     editor.handle_input("\x1d")
     editor.handle_input("W")
-    assert editor.get_cursor() == {"line": 0, "col": 6}
+    assert cursor(editor) == {"line": 0, "col": 6}
 
 
 def test_jump_mode_cancels_on_repeat_and_escape():
@@ -288,7 +296,7 @@ def test_jump_mode_cancels_on_repeat_and_escape():
     editor.handle_input(CTRL_A)
     editor.handle_input("\x1d")
     editor.handle_input("\x1b")
-    assert editor.get_cursor() == {"line": 0, "col": 0}
+    assert cursor(editor) == {"line": 0, "col": 0}
     editor.handle_input("o")
     assert editor.get_text() == "ohello"
 
@@ -444,7 +452,7 @@ def test_page_scroll_moves_cursor_by_page():
     editor.set_text("\n".join(f"line {i}" for i in range(20)))
 
     editor.handle_input("\x1b[5~")  # PageUp
-    assert editor.get_cursor() == {"line": 12, "col": 7}
+    assert cursor(editor) == {"line": 12, "col": 7}
 
 
 # ----------------------------------------------------------------------
@@ -485,14 +493,14 @@ def test_history_restores_draft_and_cursor():
 
     editor.handle_input(UP)
     assert editor.get_text() == "draft"
-    assert editor.get_cursor() == {"line": 0, "col": 0}
+    assert cursor(editor) == {"line": 0, "col": 0}
 
     editor.handle_input(UP)
     assert editor.get_text() == "prompt"
 
     editor.handle_input(DOWN)
     assert editor.get_text() == "draft"
-    assert editor.get_cursor() == {"line": 0, "col": 0}
+    assert cursor(editor) == {"line": 0, "col": 0}
 
 
 def test_history_cursor_placements():
@@ -502,11 +510,11 @@ def test_history_cursor_placements():
 
     editor.handle_input(UP)
     assert editor.get_text() == "line1\nline2\nline3"
-    assert editor.get_cursor() == {"line": 0, "col": 0}
+    assert cursor(editor) == {"line": 0, "col": 0}
 
     editor.handle_input(UP)
     editor.handle_input(DOWN)
-    assert editor.get_cursor() == {"line": 2, "col": 5}
+    assert cursor(editor) == {"line": 2, "col": 5}
 
 
 def test_history_dedup_and_limit():
@@ -748,19 +756,19 @@ def test_paste_marker_moves_atomically_with_arrows():
     marker_len = len("[paste #1 +20 lines]")
 
     editor.handle_input(CTRL_A)
-    assert editor.get_cursor() == {"line": 0, "col": 0}
+    assert cursor(editor) == {"line": 0, "col": 0}
 
     editor.handle_input(RIGHT)
-    assert editor.get_cursor() == {"line": 0, "col": 1}
+    assert cursor(editor) == {"line": 0, "col": 1}
     editor.handle_input(RIGHT)
-    assert editor.get_cursor() == {"line": 0, "col": 1 + marker_len}
+    assert cursor(editor) == {"line": 0, "col": 1 + marker_len}
     editor.handle_input(RIGHT)
-    assert editor.get_cursor() == {"line": 0, "col": 2 + marker_len}
+    assert cursor(editor) == {"line": 0, "col": 2 + marker_len}
 
     editor.handle_input(LEFT)
-    assert editor.get_cursor() == {"line": 0, "col": 1 + marker_len}
+    assert cursor(editor) == {"line": 0, "col": 1 + marker_len}
     editor.handle_input(LEFT)
-    assert editor.get_cursor() == {"line": 0, "col": 1}
+    assert cursor(editor) == {"line": 0, "col": 1}
 
 
 def test_paste_marker_deleted_atomically():
@@ -774,7 +782,7 @@ def test_paste_marker_deleted_atomically():
     editor.handle_input(RIGHT)
     editor.handle_input(BACKSPACE)
     assert editor.get_text() == "AB"
-    assert editor.get_cursor() == {"line": 0, "col": 1}
+    assert cursor(editor) == {"line": 0, "col": 1}
 
     editor = make_editor()
     editor.handle_input("A")
@@ -784,7 +792,7 @@ def test_paste_marker_deleted_atomically():
     editor.handle_input(RIGHT)
     editor.handle_input(DELETE)
     assert editor.get_text() == "AB"
-    assert editor.get_cursor() == {"line": 0, "col": 1}
+    assert cursor(editor) == {"line": 0, "col": 1}
 
 
 def test_paste_marker_is_one_word_unit():
@@ -798,9 +806,9 @@ def test_paste_marker_is_one_word_unit():
 
     editor.handle_input(CTRL_A)
     editor.handle_input("\x1b[1;5C")
-    assert editor.get_cursor() == {"line": 0, "col": 1}
+    assert cursor(editor) == {"line": 0, "col": 1}
     editor.handle_input("\x1b[1;5C")
-    assert editor.get_cursor() == {"line": 0, "col": 2 + marker_len}
+    assert cursor(editor) == {"line": 0, "col": 2 + marker_len}
 
 
 def test_multiple_paste_markers_are_independent():
@@ -812,7 +820,7 @@ def test_multiple_paste_markers_are_independent():
     assert editor.get_text() == "[paste #1 +20 lines] [paste #2 +20 lines]"
     editor.handle_input(CTRL_A)
     editor.handle_input(RIGHT)
-    assert editor.get_cursor() == {"line": 0, "col": 20}
+    assert cursor(editor) == {"line": 0, "col": 20}
 
 
 def test_typed_marker_text_is_not_atomic():
@@ -823,7 +831,7 @@ def test_typed_marker_text_is_not_atomic():
 
     editor.handle_input(CTRL_A)
     editor.handle_input(RIGHT)
-    assert editor.get_cursor() == {"line": 0, "col": 1}
+    assert cursor(editor) == {"line": 0, "col": 1}
 
 
 def test_paste_marker_narrower_than_terminal_renders_safely():
@@ -905,11 +913,11 @@ def test_sticky_column_through_short_lines():
     editor.set_text("abcdefgh\nab\nabcdefgh")
 
     editor.handle_input(UP)
-    assert editor.get_cursor() == {"line": 1, "col": 2}
+    assert cursor(editor) == {"line": 1, "col": 2}
     editor.handle_input(UP)
-    assert editor.get_cursor() == {"line": 0, "col": 8}
+    assert cursor(editor) == {"line": 0, "col": 8}
     editor.handle_input(DOWN)
-    assert editor.get_cursor() == {"line": 1, "col": 2}
+    assert cursor(editor) == {"line": 1, "col": 2}
 
 
 def test_editor_implements_editor_component_interface():
@@ -941,7 +949,7 @@ def test_insert_text_at_cursor_is_atomic_undo():
 
     editor.insert_text_at_cursor("line1\nline2\nline3")
     assert editor.get_text() == "helloline1\nline2\nline3 world"
-    assert editor.get_cursor() == {"line": 2, "col": 5}
+    assert cursor(editor) == {"line": 2, "col": 5}
 
     editor.handle_input(UNDO)
     assert editor.get_text() == "hello world"
@@ -965,14 +973,14 @@ def test_sticky_column_snaps_to_paste_marker_start():
     editor.handle_input(CTRL_A)
     for _ in range(10):
         editor.handle_input(RIGHT)
-    assert editor.get_cursor() == {"line": 0, "col": 10}
+    assert cursor(editor) == {"line": 0, "col": 10}
 
     editor.handle_input(DOWN)
-    assert editor.get_cursor() == {"line": 1, "col": 0}
+    assert cursor(editor) == {"line": 1, "col": 0}
 
     # Sticky column 10 falls inside the marker (starts at col 6): snap to it.
     editor.handle_input(DOWN)
-    assert editor.get_cursor() == {"line": 2, "col": 6}
+    assert cursor(editor) == {"line": 2, "col": 6}
 
 
 def test_submit_large_paste_literally():

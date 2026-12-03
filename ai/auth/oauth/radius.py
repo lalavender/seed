@@ -56,7 +56,7 @@ class RadiusOAuthOptions(TypedDict):
 
 
 class OAuthResponseError(Exception):
-    """A non-2xx gateway response with the OAuth error code, when present."""
+    """带 OAuth 错误码（如有）的非 2xx 网关响应。"""
 
     def __init__(
         self,

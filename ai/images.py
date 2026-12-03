@@ -1,7 +1,7 @@
 """图像生成公共入口。"""
 
 from .images_api_registry import ImagesApiProviderInternal, get_images_api_provider
-from .providers.images import register_builtins as _register_builtins  # noqa: F401 - registers providers
+from .providers.images import register_builtins as _register_builtins  # noqa: F401 - 注册 provider
 from .types import (
     AssistantImages,
     ImageApi,

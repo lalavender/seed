@@ -10,7 +10,7 @@ _session_resource_cleanups: set[SessionResourceCleanup] = set()
 def register_session_resource_cleanup(
     cleanup: SessionResourceCleanup,
 ) -> Callable[[], None]:
-    """Register a cleanup callback; returns the function that unregisters it."""
+    """注册清理回调；返回用于注销它的函数。"""
     _session_resource_cleanups.add(cleanup)
 
     def unregister() -> None:
@@ -24,7 +24,7 @@ def cleanup_session_resources(session_id: str | None = None) -> None:
     for cleanup in list(_session_resource_cleanups):
         try:
             cleanup(session_id)
-        except Exception as error:  # noqa: BLE001 - collected and re-raised below
+        except Exception as error:  # noqa: BLE001 - 收集后在下面重新抛出
             errors.append(error)
     if errors:
         raise ExceptionGroup("Failed to cleanup session resources", errors)

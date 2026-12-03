@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 class ExtensionSelectorOptions(TypedDict):
     tui: NotRequired[TUI]
-    timeout: NotRequired[int]
+    timeout: NotRequired[int | None]
     onToggleToolsExpanded: NotRequired[Callable[[], None]]
 
 
@@ -54,10 +54,12 @@ class ExtensionSelectorComponent(Container):
         self.add_child(self.titleText)
         self.add_child(Spacer(1))
 
-        if opts.get("timeout") and opts["timeout"] > 0 and opts.get("tui"):
+        timeout = opts.get("timeout")
+        tui = opts.get("tui")
+        if timeout is not None and timeout > 0 and tui is not None:
             self.countdown = CountdownTimer(
-                opts["timeout"],
-                opts["tui"],
+                timeout,
+                tui,
                 lambda s: self.titleText.set_text(
                     theme.fg("accent", theme.bold(f"{self.baseTitle} ({s}s)"))
                 ),

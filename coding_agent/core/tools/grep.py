@@ -9,7 +9,7 @@ import json
 import os
 from contextlib import suppress
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from ui.tui import Text
 
@@ -27,6 +27,7 @@ from .tool_utils import await_maybe, check_aborted
 from .truncate import (
     DEFAULT_MAX_BYTES,
     GREP_MAX_LINE_LENGTH,
+    TruncationResult,
     format_size,
     truncate_head,
     truncate_line,
@@ -89,7 +90,7 @@ class GrepToolInput(TypedDict, total=False):
 
 
 class GrepToolDetails(TypedDict, total=False):
-    truncation: dict[str, Any]
+    truncation: TruncationResult
     matchLimitReached: int
     linesTruncated: bool
 
@@ -267,6 +268,7 @@ def create_grep_tool_definition(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
+        stdout = cast("asyncio.StreamReader", proc.stdout)
         stderr_task = asyncio.create_task(_read_stream(proc.stderr))
         match_count = 0
         match_limit_reached = False
@@ -284,7 +286,7 @@ def create_grep_tool_definition(
 
         try:
             while True:
-                raw = await proc.stdout.readline()
+                raw = await stdout.readline()
                 if not raw:
                     break
                 line = raw.decode("utf-8", "replace").rstrip("\n")

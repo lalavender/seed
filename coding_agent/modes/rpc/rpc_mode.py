@@ -456,7 +456,7 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
         response["success"] = True
         if data is not _UNSET:
             response["data"] = data
-        return response  # type: ignore[return-value]
+        return cast("RpcResponse", response)
 
     def error(id: str | None, command: str | None, message: str) -> RpcResponse:
         response: dict[str, Any] = {}
@@ -467,7 +467,7 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
             response["command"] = command
         response["success"] = False
         response["error"] = message
-        return response  # type: ignore[return-value]
+        return cast("RpcResponse", response)
 
     # Pending extension UI requests waiting for response
     pending_extension_requests: dict[str, PendingExtensionRequest] = {}
@@ -590,11 +590,14 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
 
             previous = signal_module.getsignal(signal_number)
             signal_module.signal(signal_number, handler)
-            signal_cleanup_handlers.append(
-                lambda _signal_number=signal_number, _previous=previous: (
-                    signal_module.signal(_signal_number, _previous)
-                )
-            )
+
+            def restore_signal(
+                _signal_number: int = signal_number,
+                _previous: Any = previous,
+            ) -> None:
+                signal_module.signal(_signal_number, _previous)
+
+            signal_cleanup_handlers.append(restore_signal)
 
     async def plugin_data() -> PluginList:
         return await list_plugin_resources(
@@ -623,7 +626,7 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
             async def run_prompt() -> None:
                 try:
                     await session.prompt(
-                        command.get("message"),
+                        cast("str", command.get("message")),
                         {
                             "images": command.get("images"),
                             "streamingBehavior": command.get("streamingBehavior"),
@@ -639,11 +642,15 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
             return None
 
         if command_type == "steer":
-            await session.steer(command.get("message"), command.get("images"))
+            await session.steer(
+                cast("str", command.get("message")), command.get("images")
+            )
             return success(id, "steer")
 
         if command_type == "follow_up":
-            await session.followUp(command.get("message"), command.get("images"))
+            await session.followUp(
+                cast("str", command.get("message")), command.get("images")
+            )
             return success(id, "follow_up")
 
         if command_type == "abort":
@@ -789,7 +796,7 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
             )
             if model is None:
                 return error(id, "set_model", f"Model not found: {provider}/{model_id}")
-            await session.setModel(model)
+            await session.setModel(cast("Any", model))
             return success(id, "set_model", model)
 
         if command_type == "cycle_model":
@@ -807,7 +814,7 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
         # =================================================================
 
         if command_type == "set_thinking_level":
-            session.setThinkingLevel(command.get("level"))
+            session.setThinkingLevel(cast("Any", command.get("level")))
             return success(id, "set_thinking_level")
 
         if command_type == "cycle_thinking_level":
@@ -821,11 +828,11 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
         # =================================================================
 
         if command_type == "set_steering_mode":
-            session.setSteeringMode(command.get("mode"))
+            session.setSteeringMode(cast("Any", command.get("mode")))
             return success(id, "set_steering_mode")
 
         if command_type == "set_follow_up_mode":
-            session.setFollowUpMode(command.get("mode"))
+            session.setFollowUpMode(cast("Any", command.get("mode")))
             return success(id, "set_follow_up_mode")
 
         # =================================================================
@@ -837,7 +844,7 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
             return success(id, "compact", result)
 
         if command_type == "set_auto_compaction":
-            session.setAutoCompactionEnabled(command.get("enabled"))
+            session.setAutoCompactionEnabled(cast("bool", command.get("enabled")))
             return success(id, "set_auto_compaction")
 
         # =================================================================
@@ -845,7 +852,7 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
         # =================================================================
 
         if command_type == "set_auto_retry":
-            session.setAutoRetryEnabled(command.get("enabled"))
+            session.setAutoRetryEnabled(cast("bool", command.get("enabled")))
             return success(id, "set_auto_retry")
 
         if command_type == "abort_retry":
@@ -858,7 +865,7 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
 
         if command_type == "bash":
             result = await session.executeBash(
-                command.get("command"),
+                cast("str", command.get("command")),
                 None,
                 {"excludeFromContext": command.get("excludeFromContext")},
             )
@@ -947,37 +954,46 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
 
             for registered_command in session.extensionRunner.get_registered_commands():
                 commands.append(
-                    _compact(
-                        {
-                            "name": registered_command.get("invocationName"),
-                            "description": registered_command.get("description"),
-                            "source": "extension",
-                            "sourceInfo": registered_command.get("sourceInfo"),
-                        }
+                    cast(
+                        "RpcSlashCommand",
+                        _compact(
+                            {
+                                "name": registered_command.get("invocationName"),
+                                "description": registered_command.get("description"),
+                                "source": "extension",
+                                "sourceInfo": registered_command.get("sourceInfo"),
+                            }
+                        ),
                     )
                 )
 
             for template in session.promptTemplates:
                 commands.append(
-                    _compact(
-                        {
-                            "name": template.get("name"),
-                            "description": template.get("description"),
-                            "source": "prompt",
-                            "sourceInfo": template.get("sourceInfo"),
-                        }
+                    cast(
+                        "RpcSlashCommand",
+                        _compact(
+                            {
+                                "name": template.get("name"),
+                                "description": template.get("description"),
+                                "source": "prompt",
+                                "sourceInfo": template.get("sourceInfo"),
+                            }
+                        ),
                     )
                 )
 
             for skill in session.resourceLoader.get_skills()["skills"]:
                 commands.append(
-                    _compact(
-                        {
-                            "name": f"skill:{skill.get('name')}",
-                            "description": skill.get("description"),
-                            "source": "skill",
-                            "sourceInfo": skill.get("sourceInfo"),
-                        }
+                    cast(
+                        "RpcSlashCommand",
+                        _compact(
+                            {
+                                "name": f"skill:{skill.get('name')}",
+                                "description": skill.get("description"),
+                                "source": "skill",
+                                "sourceInfo": skill.get("sourceInfo"),
+                            }
+                        ),
                     )
                 )
 

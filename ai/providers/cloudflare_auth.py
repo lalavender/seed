@@ -25,7 +25,7 @@ async def resolve_value(
     credential: ApiKeyCredential | None,
     signal: Any,
 ) -> str | None:
-    """Per-field merge: prefer the credential value, fall back to ambient env."""
+    """按字段合并：优先凭据值，回退到环境 env。"""
     from_credential: str | None = None
     if credential is not None:
         from_credential = (

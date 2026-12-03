@@ -15,18 +15,14 @@ from ui.tui.text.ansi import AnsiCodeTracker, strip_ansi, update_tracker_from_te
 from ui.tui.text.width import visible_width
 
 try:  # capability overrides for the OSC 8 tests
-    from ui.tui.images import (
-        TerminalCapabilities,
-        reset_capabilities_cache,
-        set_capabilities,
-    )
+    from ui.tui.images import TerminalCapabilities
+    from ui.tui.images import capabilities as capabilities_module
 
     IMAGES_AVAILABLE = True
 except ImportError:  # pragma: no cover - images is part of the package
     IMAGES_AVAILABLE = False
     TerminalCapabilities = None  # type: ignore[assignment]
-    set_capabilities = None  # type: ignore[assignment]
-    reset_capabilities_cache = None  # type: ignore[assignment]
+    capabilities_module = None  # type: ignore[assignment]
 
 
 def _sgr(open_code: str, close_code: str) -> Callable[[str], str]:
@@ -78,25 +74,25 @@ DEFAULT_MARKDOWN_THEME = MarkdownTheme(
 def _set_hyperlinks(enabled: bool) -> None:
     if not IMAGES_AVAILABLE:  # pragma: no cover - images is part of the package
         pytest.skip("ui.tui.images is unavailable")
-    assert set_capabilities is not None
+    assert capabilities_module is not None
     assert TerminalCapabilities is not None
-    set_capabilities(
-        TerminalCapabilities(images=None, true_color=False, hyperlinks=enabled)
+    capabilities_module._cached_capabilities = TerminalCapabilities(
+        images=None, true_color=False, hyperlinks=enabled
     )
 
 
 @pytest.fixture(autouse=True)
 def _capabilities() -> object:
     if IMAGES_AVAILABLE:
-        assert set_capabilities is not None
+        assert capabilities_module is not None
         assert TerminalCapabilities is not None
-        set_capabilities(
-            TerminalCapabilities(images=None, true_color=False, hyperlinks=False)
+        capabilities_module._cached_capabilities = TerminalCapabilities(
+            images=None, true_color=False, hyperlinks=False
         )
     yield
     if IMAGES_AVAILABLE:
-        assert reset_capabilities_cache is not None
-        reset_capabilities_cache()
+        assert capabilities_module is not None
+        capabilities_module._cached_capabilities = None
 
 
 def render(

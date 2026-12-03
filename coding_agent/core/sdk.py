@@ -63,33 +63,33 @@ class CreateAgentSessionOptions(TypedDict, total=False):
     modelRegistry: ModelRegistry
 
     #: Model to use. Default: from settings, else first available
-    model: Model
+    model: Model | None
     #: Thinking level. Default: from settings, else 'medium' (clamped to model capabilities)
-    thinkingLevel: ThinkingLevel
+    thinkingLevel: ThinkingLevel | None
     #: Models available for cycling (Ctrl+P in interactive mode)
-    scopedModels: list[
-        dict[str, Any]
-    ]  # {"model": Model, "thinkingLevel": ThinkingLevel}
+    scopedModels: (
+        list[dict[str, Any]] | None
+    )  # {"model": Model, "thinkingLevel": ThinkingLevel}
 
     #: Optional default tool suppression mode when no explicit allowlist is provided.
     #:
     #: - "all": start with no tools enabled
     #: - "builtin": disable the default built-in tools (read, bash, edit, write)
     #:   but keep extension/custom tools enabled
-    noTools: Literal["all", "builtin"]
+    noTools: Literal["all", "builtin"] | None
     #: Optional allowlist of tool names.
     #:
     #: When omitted, seed enables the default built-in tools (read, bash, edit, write)
     #: and leaves extension/custom tools enabled unless ``noTools`` changes that default.
     #: When provided, only the listed tool names are enabled.
-    tools: list[str]
+    tools: list[str] | None
     #: Optional denylist of tool names to disable. Applies after ``tools`` when both are provided.
-    excludeTools: list[str]
+    excludeTools: list[str] | None
     #: Custom tools to register (in addition to built-in tools).
-    customTools: list[ToolDefinition]
+    customTools: list[ToolDefinition] | None
 
     #: Resource loader. When omitted, DefaultResourceLoader is used.
-    resource_loader: ResourceLoader
+    resourceLoader: ResourceLoader | None
 
     #: 会话管理器；默认在 cwd 对应的默认会话目录中创建。
     sessionManager: SessionManager
@@ -97,7 +97,7 @@ class CreateAgentSessionOptions(TypedDict, total=False):
     #: Settings manager. Default: ``SettingsManager.create(cwd, agentDir)``
     settingsManager: SettingsManager
     #: Session start event metadata for extension runtime startup.
-    sessionStartEvent: SessionStartEvent
+    sessionStartEvent: SessionStartEvent | None
 
 
 class CreateAgentSessionResult(TypedDict, total=False):
@@ -245,7 +245,7 @@ async def create_agent_session(
         if restored_model is not None and model_registry.has_configured_auth(
             restored_model
         ):
-            model = restored_model
+            model = cast("Model", restored_model)
         if not model:
             model_fallback_message = f"Could not restore model {saved_model['provider']}/{saved_model['modelId']}"
 
@@ -261,7 +261,7 @@ async def create_agent_session(
                 "modelRegistry": model_registry,
             }
         )
-        model = result.get("model")
+        model = cast("Model | None", result.get("model"))
         if not model:
             model_fallback_message = format_no_models_available_message()
         elif model_fallback_message:
@@ -293,7 +293,7 @@ async def create_agent_session(
     if not model:  # noqa: SIM108
         thinking_level = "off"
     else:
-        thinking_level = clamp_thinking_level(model, thinking_level)
+        thinking_level = clamp_thinking_level(cast("Model", model), thinking_level)
 
     default_active_tool_names: list[ToolName] = ["read", "bash", "edit", "write"]
     tools = options.get("tools")

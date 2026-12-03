@@ -24,10 +24,12 @@ def format_key_part(part: str, options: KeyTextFormatOptions) -> str:
 
 def format_key_text(key: str, options: KeyTextFormatOptions | None = None) -> str:
     """把按键字符串格式化为可展示文本。"""
-    options = options or {}
+    resolved_options: KeyTextFormatOptions = options or {}
 
     def format_part(part: str) -> str:
-        return "+".join(format_key_part(piece, options) for piece in part.split("+"))
+        return "+".join(
+            format_key_part(piece, resolved_options) for piece in part.split("+")
+        )
 
     return "/".join(format_part(k) for k in key.split("/"))
 

@@ -1,8 +1,6 @@
-"""Reasoning-detail helpers.
+"""Reasoning detail 辅助函数。
 
-Providers replay structured reasoning through ``reasoning_details``. Seed stores
-the serialized details in a thinking block's ``thinkingSignature`` (or, for
-older transcripts, an encrypted detail in a tool call's ``thoughtSignature``).
+Provider 通过 ``reasoning_details`` 重放结构化 reasoning。seed 把序列化后的 detail 保存在 thinking 块的 ``thinkingSignature`` 中（对旧对话记录，则保存为工具调用 ``thoughtSignature`` 中的加密 detail）。
 """
 
 import json
@@ -51,7 +49,7 @@ def is_open_ai_reasoning_detail(detail: Any) -> bool:
 def parse_open_ai_reasoning_details(
     signature: str | None,
 ) -> list[dict[str, Any]] | None:
-    """Parse a thinking block's signature into reasoning details."""
+    """把 thinking 块的签名解析为 reasoning detail。"""
     if not signature:
         return None
     try:
@@ -70,7 +68,7 @@ def parse_open_ai_reasoning_details(
 def parse_legacy_encrypted_reasoning_detail(
     signature: str | None,
 ) -> dict[str, Any] | None:
-    """Parse an encrypted reasoning detail stored on a tool call's thought signature."""
+    """解析存储在工具调用 thought 签名中的加密 reasoning detail。"""
     if not signature:
         return None
     try:

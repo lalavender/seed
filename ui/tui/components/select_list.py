@@ -37,10 +37,17 @@ class SelectItem:
 class SelectListTheme(Protocol):
     """Theme callbacks for rows and list chrome."""
 
-    selected_text: Callable[[str], str]
-    description: Callable[[str], str]
-    scroll_info: Callable[[str], str]
-    no_match: Callable[[str], str]
+    @property
+    def selected_text(self) -> Callable[[str], str]: ...
+
+    @property
+    def description(self) -> Callable[[str], str]: ...
+
+    @property
+    def scroll_info(self) -> Callable[[str], str]: ...
+
+    @property
+    def no_match(self) -> Callable[[str], str]: ...
 
 
 @dataclass(slots=True)
@@ -83,13 +90,6 @@ class SelectList(Component):
         self.on_select: Callable[[SelectItem], None] | None = None
         self.on_cancel: Callable[[], None] | None = None
         self.on_selection_change: Callable[[SelectItem], None] | None = None
-
-    def set_filter(self, filter: str) -> None:
-        lowered = filter.lower()
-        self.filtered_items = [
-            item for item in self.items if item.value.lower().startswith(lowered)
-        ]
-        self.selected_index = 0
 
     def set_selected_index(self, index: int) -> None:
         self.selected_index = max(0, min(index, len(self.filtered_items) - 1))

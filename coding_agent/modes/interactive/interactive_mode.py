@@ -22,6 +22,7 @@ from typing import (
     Any,
     Literal,
     Never,
+    NoReturn,
     Protocol,
     TypedDict,
     TypeGuard,
@@ -170,14 +171,13 @@ from .components.skill_invocation_message import SkillInvocationMessageComponent
 from .components.tool_execution import (
     ToolExecutionComponent,
     ToolExecutionOptions,
-    ToolExecutionResult,
     get_tool_call_display_args,
 )
 from .components.tree_selector import FilterMode, TreeSelectorComponent
 from .components.trust_selector import TrustSelectorComponent
 from .components.user_message import UserMessageComponent
 from .components.user_message_selector import UserMessageSelectorComponent
-from .model_search import get_model_search_text
+from .model_search import ModelSearchItem, get_model_search_text
 from .theme.theme import (
     Theme,
     ThemeColor,
@@ -327,22 +327,22 @@ def is_api_key_login_provider(
 class InteractiveModeOptions(TypedDict, total=False):
     """Options for InteractiveMode initialization."""
 
-    model_fallback_message: str
+    modelFallbackMessage: str | None
     """Warning message if session model couldn't be restored."""
 
-    autoTrustOnReloadCwd: str
+    autoTrustOnReloadCwd: str | None
     """Cwd to trust after reload if it gained a .seed directory during this implicitly trusted session."""
 
-    initialMessage: str
+    initialMessage: str | None
     """Initial message to send on startup (can include @file content)."""
 
-    initialImages: list[ImageContent]
+    initialImages: list[ImageContent] | None
     """Images to attach to the initial message."""
 
-    initial_messages: list[str]
+    initialMessages: list[str]
     """Additional messages to send after the initial message."""
 
-    verbose: bool
+    verbose: bool | None
     """Force verbose startup (overrides quietStartup setting)."""
 
 
@@ -597,25 +597,29 @@ class InteractiveMode:
                 models = (
                     [scoped["model"] for scoped in self.session.scopedModels]
                     if self.session.scopedModels
-                    else self.session.modelRegistry.get_available()
+                    else [
+                        model
+                        for model in self.session.modelRegistry.models
+                        if self.session.modelRegistry.has_configured_auth(model)
+                    ]
                 )
 
                 if not models:
                     return None
 
                 # Create items with provider/id format
-                items = [
+                items: list[ModelSearchItem] = [
                     {
-                        "id": m.id,
-                        "provider": m.provider,
-                        "name": m.name,
-                        "label": f"{m.provider}/{m.id}",
+                        "id": m["id"],
+                        "provider": m["provider"],
+                        "name": m.get("name") or "",
+                        "label": f"{m['provider']}/{m['id']}",
                     }
                     for m in models
                 ]
 
                 # Fuzzy filter by model ID + provider in either order.
-                filtered = fuzzy_filter(items, prefix, get_model_search_text)  # type: ignore[arg-type]
+                filtered = fuzzy_filter(items, prefix, get_model_search_text)
 
                 if not filtered:
                     return None
@@ -693,7 +697,9 @@ class InteractiveMode:
                 getattr(provider, "trigger_characters", None) or []
             )
         if trigger_characters:
-            provider.trigger_characters = list(dict.fromkeys(trigger_characters))
+            cast("Any", provider).trigger_characters = list(
+                dict.fromkeys(trigger_characters)
+            )
 
         self.autocomplete_provider = provider
         self.default_editor.set_autocomplete_provider(provider)
@@ -1505,8 +1511,10 @@ class InteractiveMode:
         for d in other_diagnostics:
             color: ThemeColor = "error" if d.get("type") == "error" else "warning"
             if d.get("path"):
+                diagnostic_path = cast("str", d["path"])
                 formatted_path = self.format_path_with_source(
-                    d["path"], self.find_source_info_for_path(d["path"], source_infos)
+                    diagnostic_path,
+                    self.find_source_info_for_path(diagnostic_path, source_infos),
                 )
                 lines.append(theme.fg(color, f"  {formatted_path}"))
                 lines.append(theme.fg(color, f"    {d['message']}"))
@@ -1818,7 +1826,9 @@ class InteractiveMode:
                 },
                 "shutdownHandler": self._extension_shutdown,
                 "onError": lambda error: self.show_extension_error(
-                    error.get("extensionPath"), error.get("error"), error.get("stack")
+                    cast("str", error.get("extensionPath")),
+                    cast("str", error.get("error")),
+                    error.get("stack"),
                 ),
             }
         )
@@ -1928,7 +1938,7 @@ class InteractiveMode:
         self.update_editor_border_color()
         self.update_terminal_title()
 
-    async def handle_fatal_runtime_error(self, prefix: str, error: Any) -> Any:
+    async def handle_fatal_runtime_error(self, prefix: str, error: Any) -> NoReturn:
         message = str(error)
         self.show_error(f"{prefix}: {message}")
         stop_theme_watcher()
@@ -2257,7 +2267,7 @@ class InteractiveMode:
         }
 
     def create_extension_ui_context(self) -> ExtensionUIContext:
-        return ExtensionUIContextImpl(self)
+        return cast("ExtensionUIContext", ExtensionUIContextImpl(self))
 
     def show_extension_selector(
         self,
@@ -2472,57 +2482,58 @@ class InteractiveMode:
         if factory:
             # Create the custom editor with tui, theme, and keybindings
             new_editor = factory(self.ui, get_editor_theme(), self.keybindings)
+            editor_obj = cast("Any", new_editor)
 
             # Wire up callbacks from the default editor
-            new_editor.on_submit = self.default_editor.on_submit
-            new_editor.on_change = self.default_editor.on_change
+            editor_obj.on_submit = self.default_editor.on_submit
+            editor_obj.on_change = self.default_editor.on_change
 
             # Copy text from previous editor
-            new_editor.set_text(current_text)
+            editor_obj.set_text(current_text)
 
             # Copy appearance settings if supported
-            if getattr(new_editor, "border_color", None) is not None:
-                new_editor.border_color = self.default_editor.border_color  # type: ignore[reportAttributeAccessIssue]
-            set_padding_x = getattr(new_editor, "set_padding_x", None)
+            if getattr(editor_obj, "border_color", None) is not None:
+                editor_obj.border_color = self.default_editor.border_color
+            set_padding_x = getattr(editor_obj, "set_padding_x", None)
             if set_padding_x is not None:
                 set_padding_x(self.default_editor.get_padding_x())
 
             # Set autocomplete if supported
             set_autocomplete_provider = getattr(
-                new_editor, "set_autocomplete_provider", None
+                editor_obj, "set_autocomplete_provider", None
             )
             if set_autocomplete_provider is not None and self.autocomplete_provider:
                 set_autocomplete_provider(self.autocomplete_provider)
 
             # If extending CustomEditor, copy app-level handlers
-            if isinstance(getattr(new_editor, "actionHandlers", None), dict):  # type: ignore[reportAttributeAccessIssue]
-                if not getattr(new_editor, "on_escape", None):
-                    new_editor.on_escape = lambda: (  # type: ignore[reportAttributeAccessIssue]
+            if isinstance(getattr(editor_obj, "actionHandlers", None), dict):
+                if not getattr(editor_obj, "on_escape", None):
+                    editor_obj.on_escape = lambda: (
                         self.default_editor.on_escape()
                         if self.default_editor.on_escape
                         else None
                     )
-                if not getattr(new_editor, "onCtrlD", None):
-                    new_editor.onCtrlD = lambda: (  # type: ignore[reportAttributeAccessIssue]
-                        self.default_editor.onCtrlD()  # type: ignore[reportAttributeAccessIssue]
+                if not getattr(editor_obj, "onCtrlD", None):
+                    editor_obj.onCtrlD = lambda: (
+                        self.default_editor.onCtrlD()
                         if self.default_editor.onCtrlD
                         else None
                     )
-                if not getattr(new_editor, "onPasteImage", None):
-                    new_editor.onPasteImage = lambda: (  # type: ignore[reportAttributeAccessIssue]
-                        self.default_editor.onPasteImage()  # type: ignore[reportAttributeAccessIssue]
+                if not getattr(editor_obj, "onPasteImage", None):
+                    editor_obj.onPasteImage = lambda: (
+                        self.default_editor.onPasteImage()
                         if self.default_editor.onPasteImage
                         else None
                     )
-                if not getattr(new_editor, "onExtensionShortcut", None):
-                    new_editor.onExtensionShortcut = lambda data: (  # type: ignore[reportAttributeAccessIssue]
-                        self.default_editor.onExtensionShortcut(data)  # type: ignore[reportAttributeAccessIssue]
+                if not getattr(editor_obj, "onExtensionShortcut", None):
+                    editor_obj.onExtensionShortcut = lambda data: (
+                        self.default_editor.onExtensionShortcut(data)
                         if self.default_editor.onExtensionShortcut
                         else False
                     )
                 # Copy action handlers (clear, suspend, model switching, etc.)
                 for action, handler in self.default_editor.actionHandlers.items():
-                    new_editor.actionHandlers[action] = handler  # type: ignore[reportAttributeAccessIssue]
+                    editor_obj.actionHandlers[action] = handler
 
             self.editor = new_editor
         else:
@@ -2601,14 +2612,17 @@ class InteractiveMode:
                 def resolve_options() -> OverlayOptions | None:
                     overlay_options = options.get("overlayOptions")
                     if overlay_options is not None:
-                        return (
+                        return cast(
+                            "OverlayOptions",
                             overlay_options()
                             if callable(overlay_options)
-                            else overlay_options
+                            else overlay_options,
                         )
                     # Fallback: use component's width property if available
                     width = getattr(component, "width", None)
-                    return {"width": width} if width else None
+                    if not width:
+                        return None
+                    return cast("OverlayOptions", {"width": width})
 
                 handle = self.ui.show_overlay(component, resolve_options())
                 # Expose handle to caller for visibility control
@@ -3038,7 +3052,9 @@ class InteractiveMode:
             )
             self.streaming_message = message
             self.chat_container.add_child(self.streaming_component)
-            self.streaming_component.update_content(self.streaming_message)
+            self.streaming_component.update_content(
+                cast("AssistantMessage", self.streaming_message)
+            )
             self.ui.request_render()
 
     def _handle_message_update_event(self, event: Any) -> None:
@@ -3047,7 +3063,9 @@ class InteractiveMode:
             return
 
         self.streaming_message = message
-        self.streaming_component.update_content(self.streaming_message)
+        self.streaming_component.update_content(
+            cast("AssistantMessage", self.streaming_message)
+        )
 
         for content in self.streaming_message.get("content") or []:
             if content.get("type") != "toolCall":
@@ -3084,7 +3102,9 @@ class InteractiveMode:
                     else "Operation aborted"
                 )
                 self.streaming_message["errorMessage"] = error_message
-            self.streaming_component.update_content(self.streaming_message)
+            self.streaming_component.update_content(
+                cast("AssistantMessage", self.streaming_message)
+            )
 
             for content in self.streaming_message.get("content") or []:
                 if content.get("type") == "toolCall":
@@ -3141,10 +3161,7 @@ class InteractiveMode:
         component = self.pending_tools.get(event.get("toolCallId") or "")
         if component is not None:
             component.update_result(
-                cast(
-                    "ToolExecutionResult",
-                    {**event.get("partialResult", {}), "isError": False},
-                ),
+                {**event.get("partialResult", {}), "isError": False},
                 True,
             )
             self.ui.request_render()
@@ -3153,10 +3170,7 @@ class InteractiveMode:
         component = self.pending_tools.get(event.get("toolCallId") or "")
         if component is not None:
             component.update_result(
-                cast(
-                    "ToolExecutionResult",
-                    {**event.get("result", {}), "isError": event.get("isError")},
-                )
+                {**event.get("result", {}), "isError": event.get("isError")}
             )
             del self.pending_tools[event.get("toolCallId") or ""]
             self.ui.request_render()
@@ -3663,6 +3677,8 @@ class InteractiveMode:
             signals.append(signal_module.SIGHUP)
 
         loop = self._signal_loop()
+        if loop is None:
+            return
         for sig in signals:
 
             def handler(*_args: Any, _sig: Any = sig) -> None:
@@ -4261,9 +4277,9 @@ class InteractiveMode:
                     "autoResizeImages": self.settings_manager.get_image_auto_resize(),
                     "blockImages": self.settings_manager.get_block_images(),
                     "enableSkillCommands": self.settings_manager.get_enable_skill_commands(),
-                    "steeringMode": self.session.steeringMode,
-                    "followUpMode": self.session.followUpMode,
-                    "transport": self.settings_manager.get_transport(),
+                    "steeringMode": cast("Any", self.session.steeringMode),
+                    "followUpMode": cast("Any", self.session.followUpMode),
+                    "transport": cast("Any", self.settings_manager.get_transport()),
                     "httpIdleTimeoutMs": self.settings_manager.get_http_idle_timeout_ms(),
                     "thinkingLevel": self.session.thinking_level,
                     "availableThinkingLevels": self.session.getAvailableThinkingLevels(),
@@ -4274,7 +4290,9 @@ class InteractiveMode:
                     "collapseChangelog": self.settings_manager.get_collapse_changelog(),
                     "enableInstallTelemetry": self.settings_manager.get_enable_install_telemetry(),
                     "doubleEscapeAction": self.settings_manager.get_double_escape_action(),
-                    "treeFilterMode": self.settings_manager.get_tree_filter_mode(),
+                    "treeFilterMode": cast(
+                        "Any", self.settings_manager.get_tree_filter_mode()
+                    ),
                     "showHardwareCursor": self.settings_manager.get_show_hardware_cursor(),
                     "defaultProjectTrust": self.settings_manager.get_default_project_trust(),
                     "editorPaddingX": self.settings_manager.get_editor_padding_x(),
@@ -4568,7 +4586,7 @@ class InteractiveMode:
                 self.session.model,
                 self.settings_manager,
                 self.session.modelRegistry,
-                self.session.scopedModels,
+                cast("Any", self.session.scopedModels),
                 lambda model: asyncio.ensure_future(on_select(model)),
                 on_cancel,
                 initial_search_input,
@@ -4607,7 +4625,7 @@ class InteractiveMode:
                     patterns, self.session.modelRegistry
                 )
                 current_enabled_ids = [
-                    f"{scoped['model'].provider}/{scoped['model'].id}"
+                    f"{scoped['model']['provider']}/{scoped['model']['id']}"
                     for scoped in scoped_models
                 ]
 
@@ -4651,9 +4669,9 @@ class InteractiveMode:
                 done()
                 self.ui.request_render()
 
-            selector = ScopedModelsSelectorComponent(  # type: ignore[reportArgumentType]
+            selector = ScopedModelsSelectorComponent(
                 {
-                    "allModels": all_models,  # type: ignore[reportArgumentType]
+                    "allModels": cast("Any", all_models),
                     "enabledModelIds": current_enabled_ids,
                 },
                 {
@@ -4727,10 +4745,7 @@ class InteractiveMode:
     def show_tree_selector(self, initial_selected_id: str | None = None) -> None:
         tree = self.session_manager.get_tree()
         real_leaf_id = self.session_manager.get_leaf_id()
-        # getter 已过滤为合法 mode，但签名仍是 str，需要在此收窄给变量。
-        initial_filter_mode: FilterMode = cast(
-            "FilterMode", self.settings_manager.get_tree_filter_mode()
-        )
+        initial_filter_mode: FilterMode = self.settings_manager.get_tree_filter_mode()
 
         if not tree:
             self.show_status("No entries in session")
@@ -5190,7 +5205,7 @@ class InteractiveMode:
                     )
                 else:
                     try:
-                        await self.session.setModel(selected_model)
+                        await self.session.setModel(cast("Any", selected_model))
                     except Exception as error:  # noqa: BLE001
                         selected_model = None
                         error_message = str(error)
@@ -6118,7 +6133,7 @@ class InteractiveMode:
                 self.bash_component.append_output(output)
             self.bash_component.set_complete(
                 result.get("exitCode"),
-                result.get("cancelled"),
+                bool(result.get("cancelled")),
                 {"truncated": True, "content": result.get("output")}
                 if result.get("truncated")
                 else None,
@@ -6169,7 +6184,7 @@ class InteractiveMode:
             if self.bash_component:
                 self.bash_component.set_complete(
                     result.get("exitCode"),
-                    result.get("cancelled"),
+                    bool(result.get("cancelled")),
                     {"truncated": True, "content": result.get("output")}
                     if result.get("truncated")
                     else None,
@@ -6348,14 +6363,17 @@ class ExtensionUIContextImpl:
 
     def set_theme(self, theme_or_name: str | Theme) -> dict[str, Any]:
         if isinstance(theme_or_name, Theme):
-            return self._mode.theme_controller.set_theme_instance(theme_or_name)  # type: ignore[return-value]
+            return cast(
+                "dict[str, Any]",
+                self._mode.theme_controller.set_theme_instance(theme_or_name),
+            )
         result = self._mode.theme_controller.set_theme_name(theme_or_name)
         if (
             result.get("success")
             and self._mode.settings_manager.get_theme() != theme_or_name
         ):
             self._mode.settings_manager.set_theme(theme_or_name)
-        return result  # type: ignore[return-value]
+        return cast("dict[str, Any]", result)
 
     def getToolsExpanded(self) -> bool:  # noqa: N802 - ExtensionUIContext 协议方法
         return self._mode.tool_output_expanded

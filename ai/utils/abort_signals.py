@@ -6,7 +6,7 @@ from .abort_signal import AbortController, AbortSignal
 
 
 class CombinedAbortSignal:
-    """A merged signal plus the cleanup that detaches its listeners."""
+    """合并后的 signal，以及分离其监听器的清理函数。"""
 
     __slots__ = ("cleanup", "signal")
 

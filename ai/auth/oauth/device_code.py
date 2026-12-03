@@ -15,9 +15,9 @@ SLOW_DOWN_TIMEOUT_MESSAGE = (
     "drift in WSL or VM environments. Please sync or restart the VM clock and try again."
 )
 MINIMUM_INTERVAL_MS = 1000
-# RFC 8628 section 3.2: if the authorization server omits `interval`, use 5 seconds.
+# RFC 8628 第 3.2 节：如果授权服务器省略 `interval`，使用 5 秒。
 DEFAULT_POLL_INTERVAL_SECONDS = 5
-# RFC 8628 section 3.5: `slow_down` means the polling interval must increase by 5 seconds.
+# RFC 8628 第 3.5 节：`slow_down` 表示轮询间隔必须增加 5 秒。
 SLOW_DOWN_INTERVAL_INCREMENT_MS = 5000
 
 
@@ -57,7 +57,7 @@ class OAuthDeviceCodePollOptions[T](TypedDict):
 def abortable_sleep(
     ms: float, signal: AbortSignal, cancel_message: str
 ) -> Awaitable[None]:
-    """Sleep until ``ms`` elapses or the signal aborts; abort raises ``cancelMessage``."""
+    """睡眠到 ``ms`` 结束或 signal 中止；中止会抛出 ``cancelMessage``。"""
 
     async def wait() -> None:
         if signal.aborted:
@@ -119,9 +119,9 @@ async def poll_o_auth_device_code_flow[T](options: OAuthDeviceCodePollOptions[T]
             raise RuntimeError(result["message"])
         if result["status"] == "slow_down":
             slow_down_responses += 1
-            # Use the server-provided interval when given (GitHub reports the new
-            # required minimum in `interval`); otherwise apply RFC 8628 section
-            # 3.5 and increase by 5 seconds.
+            # 服务器提供 interval 时使用它（GitHub 在 `interval` 中报告
+            # 新的最低要求）；否则应用 RFC 8628 第
+            # 3.5 节并增加 5 秒。
             server_interval = result.get("intervalSeconds")
             if (
                 isinstance(server_interval, (int, float))

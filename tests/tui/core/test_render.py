@@ -89,7 +89,7 @@ def test_width_change_forces_full_redraw():
         await settle()
         writes = terminal.getWrites()
         assert "\x1b[2J\x1b[H\x1b[3J" in writes
-        assert tui.full_redraws >= 2
+        assert tui.full_redraw_count >= 2
         tui.stop()
 
     asyncio.run(scenario())

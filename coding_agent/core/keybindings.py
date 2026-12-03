@@ -3,7 +3,7 @@
 import json
 import os
 import sys
-from typing import Any, TypedDict
+from typing import Any, TypeGuard
 
 from ui.tui import (
     TUI_KEYBINDINGS,
@@ -17,54 +17,7 @@ from ui.tui import (
 
 from ..config import get_agent_dir
 
-
-class AppKeybindings(TypedDict):
-    """The app-specific keybinding ids added on top of ``TUI_KEYBINDINGS``."""
-
-    app_interrupt: bool
-    app_clear: bool
-    app_exit: bool
-    app_suspend: bool
-    app_thinking_cycle: bool
-    app_model_cycleForward: bool
-    app_model_cycleBackward: bool
-    app_model_select: bool
-    app_tools_expand: bool
-    app_thinking_toggle: bool
-    app_session_toggleNamedFilter: bool
-    app_editor_external: bool
-    app_message_followUp: bool
-    app_message_dequeue: bool
-    app_clipboard_pasteImage: bool
-    app_session_new: bool
-    app_session_tree: bool
-    app_session_fork: bool
-    app_session_resume: bool
-    app_tree_foldOrUp: bool
-    app_tree_unfoldOrDown: bool
-    app_tree_editLabel: bool
-    app_tree_toggleLabelTimestamp: bool
-    app_session_togglePath: bool
-    app_session_toggleSort: bool
-    app_session_rename: bool
-    app_session_delete: bool
-    app_session_deleteNoninvasive: bool
-    app_models_save: bool
-    app_models_enableAll: bool
-    app_models_clearAll: bool
-    app_models_toggleProvider: bool
-    app_models_reorderUp: bool
-    app_models_reorderDown: bool
-    app_tree_filter_default: bool
-    app_tree_filter_noTools: bool
-    app_tree_filter_userOnly: bool
-    app_tree_filter_labeledOnly: bool
-    app_tree_filter_all: bool
-    app_tree_filter_cycleForward: bool
-    app_tree_filter_cycleBackward: bool
-
-
-AppKeybinding = str  # ``keyof AppKeybindings``
+AppKeybinding = str  # 应用层 keybinding id
 
 KEYBINDINGS: dict[str, KeybindingDefinition] = {
     **TUI_KEYBINDINGS,
@@ -216,7 +169,7 @@ KEYBINDING_NAME_MIGRATIONS: dict[str, str] = {
 }
 
 
-def is_record(value: object) -> bool:
+def is_record(value: object) -> TypeGuard[dict[Any, Any]]:
     return isinstance(value, dict)
 
 

@@ -9,7 +9,6 @@ import httpx
 import pytest
 
 from ai.api import openai_completions
-from ai.utils.retry import is_retryable_assistant_error
 
 MODEL: Any = {
     "id": "deepseek-v4.1-flash-eco",
@@ -97,7 +96,6 @@ def test_error_chunk_surfaces_provider_message(
     ]
     error_message = events[-1]["error"]["errorMessage"]
     assert error_message == "Open Design: connection lost mid-reply"
-    assert is_retryable_assistant_error(events[-1]["error"])
 
 
 def test_error_chunk_without_message_keeps_payload(

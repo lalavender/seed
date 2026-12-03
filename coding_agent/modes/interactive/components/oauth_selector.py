@@ -1,7 +1,7 @@
 """认证 provider 选择器。"""
 
 from collections.abc import Callable
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from ui.tui import (
     Container,
@@ -35,7 +35,7 @@ class OAuthSelectorComponent(Container, Focusable):
         mode: Literal["login", "logout"],
         auth_storage: AuthStorageLike,
         providers: list[AuthSelectorProvider],
-        on_select: Callable[[str], None],
+        on_select: Callable[[str], Any],
         on_cancel: Callable[[], None],
         get_auth_status: Callable[[str], AuthStatus] | None = None,
     ) -> None:
@@ -85,7 +85,7 @@ class OAuthSelectorComponent(Container, Focusable):
         # Initial render
         self.filter_providers("")
 
-    def _on_search_submit(self) -> None:
+    def _on_search_submit(self, _value: str = "") -> None:
         """在搜索框按回车时选择当前 provider。"""
         selected_provider = (
             self.filteredProviders[self.selected_index]

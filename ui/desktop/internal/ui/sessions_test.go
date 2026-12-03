@@ -119,7 +119,8 @@ func TestResizeSidebarCollapsedLeftDragIgnored(t *testing.T) {
 
 func TestNavTogglesPersist(t *testing.T) {
 	store := config.Store{Path: filepath.Join(t.TempDir(), "settings.json")}
-	a := newApp(Options{}, store)
+	defaultWorkspace := t.TempDir()
+	a := newApp(Options{DefaultWorkspace: defaultWorkspace}, store)
 	c := newChat("s1", "会话", "~/x", 0, false)
 	a.chats = []*chat{c}
 	a.selected = "s1"
@@ -135,7 +136,7 @@ func TestNavTogglesPersist(t *testing.T) {
 	a.resizeSidebar(30)
 	a.toggleProject("~/x")
 	a.toggleSidebar()
-	restored := newApp(Options{}, store)
+	restored := newApp(Options{DefaultWorkspace: defaultWorkspace}, store)
 	if !restored.side.PinnedProjects["~/x"] || !restored.side.PinnedSessions["s1"] ||
 		!restored.side.Archived["s1"] || !restored.side.CollapsedProjects["~/x"] ||
 		restored.side.Aliases["~/x"] != "别名项目" || !restored.side.ShowArchived["~/x"] ||

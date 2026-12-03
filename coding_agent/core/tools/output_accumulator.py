@@ -119,11 +119,13 @@ class OutputAccumulator:
         if options.get("persistIfTruncated") and truncation["truncated"]:
             self.ensure_temp_file()
 
-        return OutputSnapshot(
+        snapshot = OutputSnapshot(
             content=truncation["content"],
             truncation=truncation,
-            fullOutputPath=self.tempFilePath,
         )
+        if self.tempFilePath is not None:
+            snapshot["fullOutputPath"] = self.tempFilePath
+        return snapshot
 
     async def close_temp_file(self) -> None:
         """关闭临时文件句柄。"""

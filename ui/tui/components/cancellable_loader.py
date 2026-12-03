@@ -4,7 +4,8 @@ import threading
 from collections.abc import Callable
 
 from ..input.keybindings import get_keybindings
-from .loader import Loader
+from ..tui import TUI
+from .loader import Loader, LoaderIndicatorOptions
 
 
 class AbortSignal:
@@ -25,9 +26,16 @@ class AbortSignal:
 class CancellableLoader(Loader):
     """Loader that can be cancelled with Escape."""
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
+    def __init__(
+        self,
+        ui: TUI,
+        spinner_color_fn: Callable[[str], str],
+        message_color_fn: Callable[[str], str],
+        message: str = "Loading...",
+        indicator: LoaderIndicatorOptions | None = None,
+    ) -> None:
         """Create a loader and its abort signal."""
-        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        super().__init__(ui, spinner_color_fn, message_color_fn, message, indicator)
         self._abort_signal = AbortSignal()
         self.on_abort: Callable[[], None] | None = None
 

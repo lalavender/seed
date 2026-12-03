@@ -84,7 +84,7 @@ def _read_headers(data: bytes) -> dict[str, Any]:
 
 
 class EventStreamDecoder:
-    """Incrementally decodes event-stream frames from arbitrary byte chunks."""
+    """从任意字节块增量解码 event-stream 帧。"""
 
     def __init__(self) -> None:
         self._buffer = bytearray()
@@ -131,7 +131,7 @@ class EventStreamDecoder:
 async def decode_event_stream(
     chunks: AsyncIterator[bytes],
 ) -> AsyncIterator[dict[str, Any]]:
-    """Yield the JSON payload of every event-stream message in ``chunks``."""
+    """产出 ``chunks`` 中每一条 event-stream 消息的 JSON 载荷。"""
     decoder = EventStreamDecoder()
     async for chunk in chunks:
         for message in decoder.feed(chunk):

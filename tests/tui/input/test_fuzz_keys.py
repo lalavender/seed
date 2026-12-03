@@ -8,7 +8,6 @@ from ui.tui.input.keys import (
     decode_kitty_printable,
     is_key_release,
     matches_key,
-    parse_key,
 )
 
 KEY_BYTES = st.text(
@@ -73,7 +72,6 @@ KEY_IDS = st.sampled_from(
 @given(data=KEY_BYTES, key=KEY_IDS)
 def test_key_parsing_never_raises(data: str, key: str) -> None:
     matches_key(data, key)
-    parse_key(data)
     decode_kitty_printable(data)
     is_key_release(data)
 

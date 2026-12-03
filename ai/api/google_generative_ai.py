@@ -1,6 +1,4 @@
-"""Google Generative AI (Gemini API) adapter. Sends the Gemini request shape over
-``httpx`` SSE.
-"""
+"""Google Generative AI（Gemini API）适配器。通过 ``httpx`` SSE 发送 Gemini 请求形状。"""
 
 import asyncio
 import json
@@ -53,13 +51,13 @@ from .google_shared import (
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
-# Counter for generating unique tool call IDs.
+# 用于生成唯一工具调用 ID 的计数器。
 tool_call_counter = 0
 
 
 class GoogleThinkingOptions(TypedDict, total=False):
     enabled: bool
-    # -1 for dynamic, 0 to disable.
+    # -1 表示动态，0 表示禁用。
     budgetTokens: int
     level: GoogleApiThinkingLevel
 
@@ -80,8 +78,8 @@ def create_client(
     options_headers: ProviderHeaders | None = None,
     identity: ClientIdentity | None = None,
 ) -> GoogleClientConfig:
-    # Always send identity/model/request headers; ``model.baseUrl`` already
-    # includes the version path, so no api-version suffix is appended.
+    # 始终发送身份/模型/请求头；``model.baseUrl`` 已
+    # 包含版本路径，因此不再追加 api-version 后缀。
     headers = provider_headers_to_record(
         get_identity_headers(model, identity), model.get("headers"), options_headers
     )
@@ -96,7 +94,7 @@ def build_params(
     context: TranscriptContext,
     options: GoogleOptions | None = None,
 ) -> dict[str, Any]:
-    """Build the ``GenerateContentParameters`` shape (``config`` included)."""
+    """构建 ``GenerateContentParameters`` 形状（包含 ``config``）。"""
     options = options or {}
     contents = convert_messages(model, context)
     initial_system_message = get_initial_system_message(context["messages"])
@@ -132,8 +130,8 @@ def build_params(
         config["toolConfig"] = {
             "functionCallingConfig": {"mode": function_calling_mode}
         }
-    # Off until the implications of the SDK's automatic continuation are evaluated.
-    # A CONTINUATION finish ends the turn as "length".
+    # 在评估 SDK 自动续接的影响前保持关闭。
+    # CONTINUATION finish 会以 "length" 结束该轮。
     config["automaticContinuation"] = False
 
     thinking = options.get("thinking")
@@ -161,7 +159,7 @@ def build_params(
 
 
 def to_request_body(params: dict[str, Any]) -> dict[str, Any]:
-    """Translate ``GenerateContentParameters`` into the REST request body."""
+    """把 ``GenerateContentParameters`` 转换为 REST 请求体。"""
     config: dict[str, Any] = params.get("config") or {}
     body: dict[str, Any] = {"contents": params.get("contents") or []}
     if system_instruction_value := config.get("systemInstruction"):
@@ -237,7 +235,7 @@ def stream(
     context: TranscriptContext,
     options: GoogleOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """Stream a Gemini response."""
+    """流式传输 Gemini 响应。"""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     normalized_context = collapse_system_messages(context)
@@ -318,8 +316,8 @@ def stream(
                 if not isinstance(chunk, dict):
                     continue
 
-                # ``responseId`` is an output-only field identifying each response;
-                # keep the first non-empty one from the stream.
+                # ``responseId`` 是标识每次响应的输出字段；
+                # 保留流中第一个非空值。
                 if not output.get("responseId") and chunk.get("responseId"):
                     output["responseId"] = chunk["responseId"]
                 candidates = chunk.get("candidates")
@@ -436,14 +434,14 @@ def stream(
                                     )
                                 current_block = None
 
-                            # Generate a unique ID when none is provided or the ID repeats.
+                            # 未提供 ID 或 ID 重复时生成唯一 ID。
                             provided_id = function_call.get("id")
                             needs_new_id = not provided_id or any(
                                 block["type"] == "toolCall"
                                 and block["id"] == provided_id
                                 for block in output["content"]
                             )
-                            # The TS adapter increments only when an ID is generated.
+                            # TS 适配器只在生成 ID 时递增。
                             if needs_new_id:
                                 tool_call_counter += 1
                                 tool_call_id = (
@@ -578,7 +576,7 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             signal = options.get("signal")
             output["stopReason"] = (
                 "aborted" if signal is not None and signal.aborted else "error"

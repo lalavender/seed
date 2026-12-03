@@ -1,6 +1,4 @@
-"""Registers the built-in image API providers and exposes a lazily loaded
-``generateImages`` wrapper for OpenRouter images.
-"""
+"""注册内置图片 API provider，并为 OpenRouter 图片暴露延迟加载的 ``generateImages`` 包装器。"""
 
 import asyncio
 import time
@@ -52,7 +50,7 @@ async def generate_images_open_router(
         module = await _load_open_router_images_provider_module()
         result: AssistantImages = await module.generate_images(model, context, options)
         return result
-    except Exception as error:  # noqa: BLE001 - encoded in the result, like the TS version
+    except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在结果中
         return _create_lazy_load_error_images(model, error)
 
 
@@ -64,7 +62,7 @@ def register_built_in_images_api_providers() -> None:
 
 
 class _Provider:
-    """Minimal ``ImagesApiProvider`` value object."""
+    """最小的 ``ImagesApiProvider`` 值对象。"""
 
     __slots__ = ("api", "generate_images")
 

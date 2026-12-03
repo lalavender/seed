@@ -2,20 +2,16 @@
 
 扩展通过 ``importlib`` 加载 —— 扩展文件是一个暴露 ``extension``（或 ``default``）
 工厂的 ``.py`` 模块。扩展模块直接导入 ``agent``、``ai``、``ui.tui`` 和
-``coding_agent``，因此不需要别名或虚拟模块机制。发现阶段因此接受 ``.py`` 文件
-和 ``index.py`` 入口点；``package.json`` 的 "seed" 清单仍被支持。
+``coding_agent``，因此不需要别名或虚拟模块机制。扩展发现与路径解析由资源加载器负责。
 """
 
 import hashlib
 import importlib.util
 import inspect
-import json
 import os
 import sys
 from collections.abc import Awaitable, Callable
 from typing import Any, cast
-
-from ...config import CONFIG_DIR_NAME, get_agent_dir
 
 # ``coding_agent.utils.paths`` 先导入：utils 包会急切地重新导出 ``changelog``
 # （changelog 又会导入包的 config），因此在 utils 包之前导入 config 模块会触发
@@ -30,6 +26,7 @@ from .types import (
     ExtensionFactory,
     ExtensionRuntime,
     FlagOptions,
+    LoadError,
     LoadExtensionsResult,
     MessageRenderer,
     ProviderConfig,
@@ -99,7 +96,7 @@ class _ExtensionAPI:
 
     def registerTool(self, tool: ToolDefinition | dict[str, Any]) -> None:  # noqa: N802 - 扩展 API/协议名
         self._runtime.assertActive()
-        definition = dict(tool)
+        definition = cast("ToolDefinition", dict(tool))
         self._extension["tools"][definition["name"]] = {
             "definition": definition,
             "sourceInfo": self._extension["sourceInfo"],
@@ -371,7 +368,7 @@ async def load_extensions_internal(
     use_cache: bool = False,
 ) -> LoadExtensionsResult:
     extensions: list[Extension] = []
-    errors: list[dict[str, str]] = []
+    errors: list[LoadError] = []
     cache_token = use_extension_cache_cwd(cwd) if use_cache else None
     resolved_cwd = cache_token["cwd"] if cache_token is not None else resolve_path(cwd)
     resolved_event_bus = event_bus if event_bus is not None else create_event_bus()
@@ -410,141 +407,3 @@ async def load_extensions_cached(
 ) -> LoadExtensionsResult:
     """从路径加载扩展，复用为此 cwd 缓存的工厂。"""
     return await load_extensions_internal(paths, cwd, event_bus, runtime, True)
-
-
-class SeedManifest(dict):
-    """``package.json`` 的 "seed" 清单：``{extensions?, themes?, skills?, prompts?}``。"""
-
-
-def read_seed_manifest(package_json_path: str) -> SeedManifest | None:
-    try:
-        with open(package_json_path, encoding="utf-8") as file:
-            content = file.read()
-        pkg = json.loads(content)
-        if isinstance(pkg.get("seed"), dict):
-            return SeedManifest(pkg["seed"])
-        return None
-    except OSError, ValueError:
-        return None
-
-
-def is_extension_file(name: str) -> bool:
-    return name.endswith(".py")
-
-
-def resolve_extension_entries(dir: str) -> list[str] | None:
-    """从目录解析扩展入口点。
-
-    检查：
-
-    1. 带 "seed.extensions" 字段的 ``package.json`` -> 返回声明的路径
-    2. ``index.py`` -> 返回该 index 文件
-
-    若未找到入口点则返回 None。
-    """
-    package_json_path = os.path.join(dir, "package.json")
-    if os.path.exists(package_json_path):
-        manifest = read_seed_manifest(package_json_path)
-        manifest_extensions = (
-            manifest.get("extensions") if manifest is not None else None
-        )
-        if manifest_extensions:
-            entries: list[str] = []
-            for ext_path in manifest_extensions:
-                resolved_ext_path = os.path.abspath(os.path.join(dir, ext_path))
-                if os.path.exists(resolved_ext_path):
-                    entries.append(resolved_ext_path)
-            if entries:
-                return entries
-
-    index_py = os.path.join(dir, "index.py")
-    if os.path.exists(index_py):
-        return [index_py]
-
-    return None
-
-
-def discover_extensions_in_dir(dir: str) -> list[str]:
-    """在目录中发现扩展。
-
-    发现规则：
-
-    1. 直接文件：``extensions/*.py`` -> 加载
-    2. 带 index 的子目录：``extensions/*/index.py`` -> 加载
-    3. 带 package.json 的子目录：``extensions/*/package.json`` 含 "seed" 字段 -> 加载其声明内容
-
-    不递归超过一级。复杂包必须使用 package.json 清单。
-    """
-    if not os.path.exists(dir):
-        return []
-
-    discovered: list[str] = []
-
-    try:
-        with os.scandir(dir) as iterator:
-            entries = list(iterator)
-    except OSError:
-        return []
-
-    for entry in entries:
-        entry_path = os.path.join(dir, entry.name)
-
-        # 1. 直接文件：*.py
-        if (entry.is_file() or entry.is_symlink()) and is_extension_file(entry.name):
-            discovered.append(entry_path)
-            continue
-
-        # 2 & 3. 子目录
-        if entry.is_dir() or entry.is_symlink():
-            entries_ = resolve_extension_entries(entry_path)
-            if entries_:
-                discovered.extend(entries_)
-
-    return discovered
-
-
-async def discover_and_load_extensions(
-    configured_paths: list[str],
-    cwd: str,
-    agent_dir: str | None = None,
-    event_bus: EventBus | None = None,
-) -> LoadExtensionsResult:
-    """从标准位置发现并加载扩展。"""
-    resolved_cwd = resolve_path(cwd)
-    resolved_agent_dir = resolve_path(
-        agent_dir if agent_dir is not None else get_agent_dir()
-    )
-    all_paths: list[str] = []
-    seen: set[str] = set()
-
-    def add_paths(paths: list[str]) -> None:
-        for p in paths:
-            resolved = os.path.abspath(p)
-            if resolved not in seen:
-                seen.add(resolved)
-                all_paths.append(p)
-
-    # 1. 项目本地扩展：cwd/${CONFIG_DIR_NAME}/extensions/
-    local_ext_dir = os.path.join(resolved_cwd, CONFIG_DIR_NAME, "extensions")
-    add_paths(discover_extensions_in_dir(local_ext_dir))
-
-    # 2. 全局扩展：agentDir/extensions/
-    global_ext_dir = os.path.join(resolved_agent_dir, "extensions")
-    add_paths(discover_extensions_in_dir(global_ext_dir))
-
-    # 3. 显式配置的路径
-    for p in configured_paths:
-        resolved = resolve_path(p, resolved_cwd, {"normalizeUnicodeSpaces": True})
-        if os.path.exists(resolved) and os.path.isdir(resolved):
-            # 检查 package.json 的 seed 清单或 index.py
-            entries = resolve_extension_entries(resolved)
-            if entries:
-                add_paths(entries)
-                continue
-            # 无显式入口 —— 发现目录中的单个文件
-            add_paths(discover_extensions_in_dir(resolved))
-            continue
-
-        add_paths([resolved])
-
-    return await load_extensions(all_paths, resolved_cwd, event_bus)

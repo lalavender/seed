@@ -61,28 +61,12 @@ class Terminal(Protocol):
         """Whether the Kitty keyboard protocol is active."""
         ...
 
-    def move_by(self, lines: int) -> None:
-        """Move the cursor up (negative) or down (positive) by ``lines``."""
-        ...
-
     def hide_cursor(self) -> None:
         """Hide the hardware cursor."""
         ...
 
     def show_cursor(self) -> None:
         """Show the hardware cursor."""
-        ...
-
-    def clear_line(self) -> None:
-        """Clear the current line."""
-        ...
-
-    def clear_from_cursor(self) -> None:
-        """Clear from the cursor to the end of the screen."""
-        ...
-
-    def clear_screen(self) -> None:
-        """Clear the entire screen and move to (0, 0)."""
         ...
 
     def set_title(self, title: str) -> None:

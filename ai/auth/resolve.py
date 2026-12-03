@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from typing import Protocol, TypedDict
+from typing import Protocol, TypedDict, cast
 
 from ..types import ProviderEnv
 from ..utils.abort import operation_signal, race_with_abort_signal
@@ -23,7 +23,7 @@ from .types import (
 
 
 class ProviderAuthTarget(Protocol):
-    """The ``{ id, auth }`` shape every provider exposes."""
+    """每个 provider 暴露的 ``{ id, auth }`` 形状。"""
 
     id: str
     auth: ProviderAuth
@@ -41,7 +41,7 @@ DEFAULT_OAUTH_REFRESH_TIMEOUT_MS = 15_000
 
 
 def abort_signal_timeout(ms: int) -> AbortSignal:
-    """``AbortSignal.timeout(ms)``: a signal that aborts once after ``ms``."""
+    """``AbortSignal.timeout(ms)``：在 ``ms`` 后中止一次的信号。"""
     controller = AbortController()
     loop = asyncio.get_running_loop()
     handle = loop.call_later(ms / 1000, controller.abort)
@@ -55,11 +55,9 @@ async def resolve_provider_auth(
     auth_context: AuthContext,
     overrides: AuthResolutionOverrides | None = None,
 ) -> AuthResult | None:
-    """Auth resolution shared by all operations in a ``Models`` collection.
+    """``Models`` 集合中所有操作共享的鉴权解析。
 
-    A stored credential owns the provider: ambient/env is consulted only when
-    nothing is stored. No silent env fallback after a failed refresh or for a
-    credential type without a matching handler.
+    已存凭据拥有该 provider：只有未存储任何内容时才查询 ambient/env。刷新失败或凭据类型没有匹配处理器时不静默回退到 env。
     """
     signal = operation_signal(overrides.get("signal") if overrides else None)
     return await race_with_abort_signal(
@@ -112,7 +110,7 @@ async def _resolve_provider_auth_with_signal(
                 overrides.get("minOAuthValidityMs") if overrides else None,
             )
         if stored["type"] == "api_key" and provider.auth.api_key is not None:
-            credential: ApiKeyCredential = dict(stored)  # type: ignore[assignment]
+            credential = cast("ApiKeyCredential", dict(stored))
             if override_env:
                 credential["env"] = {**(stored.get("env") or {}), **override_env}
             return await resolve_api_key(
@@ -124,7 +122,7 @@ async def _resolve_provider_auth_with_signal(
             )
         return None
 
-    # Ambient (env vars, AWS profiles, ADC files).
+    # 环境来源（环境变量、AWS profile、ADC 文件）。
     if provider.auth.api_key is None:
         return None
     return await resolve_api_key(
@@ -133,7 +131,7 @@ async def _resolve_provider_auth_with_signal(
 
 
 def overlay_env_auth_context(base: AuthContext, env: ProviderEnv) -> AuthContext:
-    """An auth context whose ``env`` prefers the provider-scoped overrides."""
+    """``env`` 优先使用 provider 作用域覆盖值的 auth context。"""
 
     class _OverlayAuthContext(AuthContext):
         async def env(self, name: str) -> str | None:
@@ -152,15 +150,11 @@ async def refresh_stored_o_auth_credential(
     needs_refresh: Callable[[OAuthCredential], bool],
     signal: AbortSignal,
 ) -> OAuthCredential | None:
-    """Refresh a stored OAuth credential under the credential-store lock and persist it.
+    """在凭据存储锁下刷新已存 OAuth 凭据并持久化。
 
-    ``needsRefresh`` is re-checked under the lock, so concurrent callers and
-    processes refresh only once.
+    ``needsRefresh`` 在锁内重新检查，因此并发调用方和进程只刷新一次。
 
-    ``signal`` cancels only the wait for the lock. Once a refresh starts, the
-    provider may already have rotated the refresh token, so the refresh and its
-    persistence ignore ``signal`` and are bounded only by a timeout. Otherwise a
-    cancelled caller could discard the only valid refresh token.
+    ``signal`` 只取消等待锁。刷新一旦开始，provider 可能已经轮换了 refresh token，因此刷新及其持久化忽略 ``signal``，只受超时限制。否则被取消的调用方可能丢弃唯一有效的 refresh token。
     """
     post: Credential | None = None
     lock_wait = AbortController()
@@ -176,9 +170,9 @@ async def refresh_stored_o_auth_credential(
         signal.remove_event_listener("abort", cancel_lock_wait)
         signal.throw_if_aborted()
         if current is None or current["type"] != "oauth":
-            return None  # logged out meanwhile
+            return None  # 期间已登出
         if not needs_refresh(current):
-            return None  # another process/request refreshed
+            return None  # 另一个进程/请求已刷新
         try:
             return await oauth.refresh(
                 current, abort_signal_timeout(DEFAULT_OAUTH_REFRESH_TIMEOUT_MS)
@@ -213,8 +207,7 @@ async def resolve_stored_o_auth(
     signal: AbortSignal,
     min_o_auth_validity_ms: int | None = None,
 ) -> AuthResult | None:
-    """OAuth resolution with double-checked locking: tokens with less than five
-    minutes remaining are refreshed through :func:`refreshStoredOAuthCredential`."""
+    """带双重检查锁的 OAuth 解析：剩余时间少于五分钟的 token 通过 :func:`refreshStoredOAuthCredential` 刷新。"""
     minimum_validity_ms = max(
         DEFAULT_OAUTH_MINIMUM_VALIDITY_MS, min_o_auth_validity_ms or 0
     )
@@ -224,16 +217,16 @@ async def resolve_stored_o_auth(
 
     credential = stored
     if expires_soon(credential):
-        # Optimistic check said expired; the authoritative check runs under the lock.
+        # 乐观检查认为已过期；权威检查在锁内运行。
         post = await refresh_stored_o_auth_credential(
             credentials, provider_id, oauth, expires_soon, signal
         )
         if post is None:
-            return None  # logged out meanwhile
+            return None  # 期间已登出
         credential = post
-        # The normal five-minute window triggers a refresh but does not impose a
-        # provider contract. Explicit callers (such as bearer-token export) do
-        # require the requested minimum after the refresh.
+        # 正常的五分钟窗口会触发刷新，但不施加
+        # provider 契约。显式调用方（如 bearer-token 导出）在刷新后
+        # 确实要求请求的最小值。
         if min_o_auth_validity_ms is not None and expires_soon(credential):
             raise ModelsError(
                 "oauth",

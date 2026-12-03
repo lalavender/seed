@@ -7,14 +7,14 @@ from ..utils.abort_signal import AbortSignal
 
 
 class ModelsStoreEntry(TypedDict):
-    # Persisted models of every type.
+    # 持久化的所有类型模型。
     models: list[Any]
-    # Unix timestamp from the remote catalog's Last-Modified header.
+    # 远程目录 Last-Modified 头的 Unix 时间戳。
     lastModified: NotRequired[int]
-    # Unix timestamp of the last completed remote check.
+    # 上次完成远程检查的 Unix 时间戳。
     checkedAt: NotRequired[int]
-    # Opaque validator from the remote catalog's ETag header, stored verbatim
-    # (quotes included) and echoed back as If-None-Match.
+    # 远程目录 ETag 头的不透明验证器，原样存储
+    # （包含引号）并作为 If-None-Match 回传。
     etag: NotRequired[str]
 
 
@@ -23,7 +23,7 @@ class ModelsStoreOperationOptions(TypedDict, total=False):
 
 
 class ModelsStore(Protocol):
-    """Persistent model catalogs keyed by provider ID."""
+    """按 provider ID 键控的持久化模型目录。"""
 
     async def read(
         self, provider_id: str, options: ModelsStoreOperationOptions | None = None
@@ -42,7 +42,7 @@ class ModelsStore(Protocol):
 
 
 class InMemoryModelsStore(ModelsStore):
-    """A process-local store; entries are copied on read and write."""
+    """进程本地存储；读取和写入时复制条目。"""
 
     def __init__(self) -> None:
         self._entries: dict[str, ModelsStoreEntry] = {}

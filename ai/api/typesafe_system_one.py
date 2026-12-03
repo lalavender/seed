@@ -1,8 +1,4 @@
-"""
-
-TypeSafe's native System One protocol. OpenRouter serves the same protocol, so
-both providers use this API with different base URLs.
-"""
+"""TypeSafe 原生 System One 协议。OpenRouter 提供相同协议，因此两个 provider 使用同一 API、不同 base URL。"""
 
 from typing import Any
 
@@ -51,5 +47,5 @@ async def classify(
     context: ClassifierContext,
     options: ClassifierOptions | None = None,
 ) -> ClassifierResult:
-    """TypeSafe System One classification with ``bool`` mapped to wire-level ``noul``."""
+    """TypeSafe System One 分类，``bool`` 映射为线格式的 ``noul``。"""
     return await classify_system_one(TRANSPORT, model, context, options)

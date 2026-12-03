@@ -6,13 +6,7 @@ from io import BytesIO
 import pytest
 from PIL import Image, features
 
-from ui.tui.images import (
-    get_gif_dimensions,
-    get_image_dimensions,
-    get_jpeg_dimensions,
-    get_png_dimensions,
-    get_webp_dimensions,
-)
+from ui.tui.images import get_image_dimensions
 from ui.tui.images.protocols import ImageDimensions
 
 _HAS_WEBP = features.check("webp")
@@ -29,26 +23,23 @@ def _encode(fmt: str, size: tuple[int, int] = (37, 19)) -> bytes:
 
 
 @pytest.mark.parametrize(
-    ("fmt", "reader", "mime_type", "expected"),
+    ("fmt", "mime_type"),
     [
-        ("PNG", get_png_dimensions, "image/png", ImageDimensions(37, 19)),
-        ("JPEG", get_jpeg_dimensions, "image/jpeg", ImageDimensions(37, 19)),
-        ("GIF", get_gif_dimensions, "image/gif", ImageDimensions(37, 19)),
+        ("PNG", "image/png"),
+        ("JPEG", "image/jpeg"),
+        ("GIF", "image/gif"),
         pytest.param(
             "WEBP",
-            get_webp_dimensions,
             "image/webp",
-            ImageDimensions(37, 19),
             marks=pytest.mark.skipif(
                 not _HAS_WEBP, reason="Pillow was built without WebP support"
             ),
         ),
     ],
 )
-def test_reads_dimensions_per_format(fmt, reader, mime_type, expected):
+def test_reads_dimensions_per_format(fmt, mime_type):
     data = _base64(_encode(fmt))
-    assert reader(data) == expected
-    assert get_image_dimensions(data, mime_type) == expected
+    assert get_image_dimensions(data, mime_type) == ImageDimensions(37, 19)
 
 
 def test_dimensions_are_case_insensitive_only_for_bytes_not_mime():
@@ -57,41 +48,38 @@ def test_dimensions_are_case_insensitive_only_for_bytes_not_mime():
 
 
 @pytest.mark.parametrize(
-    "reader",
-    [get_png_dimensions, get_jpeg_dimensions, get_gif_dimensions, get_webp_dimensions],
+    "mime_type", ["image/png", "image/jpeg", "image/gif", "image/webp"]
 )
-def test_corrupt_data_returns_none(reader):
-    assert reader(_base64(b"not an image at all")) is None
-    assert reader("") is None
-    assert reader("!!!!") is None
-    assert reader("A") is None
+def test_corrupt_data_returns_none(mime_type):
+    assert get_image_dimensions(_base64(b"not an image at all"), mime_type) is None
+    assert get_image_dimensions("", mime_type) is None
+    assert get_image_dimensions("!!!!", mime_type) is None
+    assert get_image_dimensions("A", mime_type) is None
 
 
 @pytest.mark.parametrize(
-    ("fmt", "reader"),
+    ("fmt", "mime_type"),
     [
-        ("PNG", get_png_dimensions),
-        ("JPEG", get_jpeg_dimensions),
-        ("GIF", get_gif_dimensions),
+        ("PNG", "image/png"),
+        ("JPEG", "image/jpeg"),
+        ("GIF", "image/gif"),
         pytest.param(
             "WEBP",
-            get_webp_dimensions,
+            "image/webp",
             marks=pytest.mark.skipif(
                 not _HAS_WEBP, reason="Pillow was built without WebP support"
             ),
         ),
     ],
 )
-def test_truncated_data_returns_none(fmt, reader):
+def test_truncated_data_returns_none(fmt, mime_type):
     data = _encode(fmt)
     # 12 bytes is below every supported container header.
-    assert reader(_base64(data[:12])) is None
+    assert get_image_dimensions(_base64(data[:12]), mime_type) is None
 
 
 def test_format_mismatch_returns_none():
     png = _base64(_encode("PNG"))
-    assert get_gif_dimensions(png) is None
-    assert get_jpeg_dimensions(png) is None
     assert get_image_dimensions(png, "image/gif") is None
     assert get_image_dimensions(png, "image/jpeg") is None
 
@@ -106,10 +94,10 @@ def test_decompression_bomb_warning_is_treated_as_corrupt(monkeypatch):
     data = _base64(_encode("PNG", (100, 100)))
     # 10_000 pixels: above MAX_IMAGE_PIXELS but below the error threshold.
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 6000)
-    assert get_png_dimensions(data) is None
+    assert get_image_dimensions(data, "image/png") is None
 
 
 def test_decompression_bomb_error_returns_none(monkeypatch):
     data = _base64(_encode("PNG", (100, 100)))
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)
-    assert get_png_dimensions(data) is None
+    assert get_image_dimensions(data, "image/png") is None

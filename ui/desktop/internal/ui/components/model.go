@@ -8,7 +8,6 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
 
-	"seed-desktop/internal/domain"
 	"seed-desktop/internal/session"
 )
 
@@ -43,7 +42,7 @@ type SessionView struct {
 	Stopping      bool
 	Status        string
 	Approval      string
-	Blocks        []domain.Block
+	Rows          []TranscriptRow
 	Commands      []session.Command
 	Slash         *SlashView
 	Mention       *MentionView

@@ -1,5 +1,6 @@
 """AWS 凭据解析。"""
 
+import configparser
 import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -21,9 +22,9 @@ WEB_IDENTITY_ROLE_SESSION_NAME = "seed-bedrock"
 ECS_REQUEST_TIMEOUT_MS = 5_000
 STS_REQUEST_TIMEOUT_MS = 10_000
 IMDS_REQUEST_TIMEOUT_MS = 2_000
-# Refresh this long before the provider expiry.
+# 在 provider 过期前提前这么久刷新。
 EXPIRY_MARGIN_MS = 60_000
-# Lifetime assumed for a credential source that does not report an expiry.
+# 对不报告过期时间的凭据来源假定的生命周期。
 ASSUMED_LIFETIME_MS = 300_000
 
 
@@ -31,7 +32,7 @@ class AwsCredentials(TypedDict, total=False):
     accessKeyId: Required[str]
     secretAccessKey: Required[str]
     sessionToken: str
-    # ms since epoch; absent when the source does not report one.
+    # 自 epoch 起的毫秒数；来源不报告时缺失。
     expiration: NotRequired[float]
 
 
@@ -53,30 +54,21 @@ def _config_file_path(env: ProviderEnv | None = None) -> Path:
 
 
 def _read_ini_sections(path: Path) -> dict[str, dict[str, str]]:
-    sections: dict[str, dict[str, str]] = {}
+    """读取共享凭据/配置文件；缺失或格式错误时返回空映射。"""
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    # 保留键的原始大小写，与读取行为一致。
+    parser.optionxform = lambda optionstr: optionstr
     try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return sections
-    current: dict[str, str] | None = None
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line or line[0] in "#;":
-            continue
-        if line.startswith("[") and line.endswith("]"):
-            current = sections.setdefault(line[1:-1].strip(), {})
-            continue
-        if current is None or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        current[key.strip()] = value.strip()
-    return sections
+        parser.read(path, encoding="utf-8")
+    except configparser.Error, OSError:
+        return {}
+    return {section: dict(parser[section]) for section in parser.sections()}
 
 
 def _profile_section(
     profile: str, env: ProviderEnv | None = None
 ) -> dict[str, str] | None:
-    """The profile's settings from the credentials file, then the config file."""
+    """从凭据文件读取 profile 设置，然后从配置文件读取。"""
     credentials_sections = _read_ini_sections(_credentials_file_path(env))
     if profile in credentials_sections:
         return credentials_sections[profile]
@@ -87,7 +79,7 @@ def _profile_section(
 def resolve_profile_credentials(
     profile: str, env: ProviderEnv | None = None
 ) -> AwsCredentials | None:
-    """Credentials from a shared profile, or None when the profile has no keys."""
+    """从共享 profile 读取凭据；profile 没有 key 时返回 None。"""
     section = _profile_section(profile, env)
     if section is None:
         raise RuntimeError(f"Unable to load AWS credentials from profile: {profile}")
@@ -111,7 +103,7 @@ def resolve_profile_region(profile: str, env: ProviderEnv | None = None) -> str 
 
 
 def resolve_env_credentials(env: ProviderEnv | None = None) -> AwsCredentials | None:
-    """The AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY pair, when both are set."""
+    """AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY 对，当两者都设置时。"""
     access_key_id = get_provider_env_value("AWS_ACCESS_KEY_ID", env)
     secret_access_key = get_provider_env_value("AWS_SECRET_ACCESS_KEY", env)
     if not access_key_id or not secret_access_key:
@@ -131,7 +123,7 @@ async def resolve_aws_credentials(
     region: str | None = None,
     signal: AbortSignal | None = None,
 ) -> AwsCredentials | None:
-    """Resolve credentials the way the SDK chain does, without an SDK."""
+    """像 SDK 凭据链一样解析凭据，但不依赖 SDK。"""
     if profile:
         return resolve_profile_credentials(profile, env)
 

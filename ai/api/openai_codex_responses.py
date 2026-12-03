@@ -1,11 +1,7 @@
-"""Codex Responses adapter for ChatGPT's backend: JWT account extraction, the
-Codex request body, its own retry policy, zstd request compression, and the
-Responses stream normalization shared with the OpenAI adapter.
+"""ChatGPT 后端的 Codex Responses 适配器：JWT 账户提取、Codex 请求体、独立重试策略、zstd 请求压缩，以及与 OpenAI 适配器共享的 Responses 流归一化。
 
-Responses are always carried over the SSE endpoint: Python has no standard
-WebSocket client, and adding one would mean a new dependency for a latency
-optimization.
-ponytail: add a ws transport if the SSE round trip becomes the bottleneck.
+响应始终通过 SSE 端点传输：Python 没有标准 WebSocket 客户端，新增一个会为延迟优化引入依赖。
+ponytail: 如果 SSE 往返成为瓶颈，再添加 ws 传输。
 """
 
 import asyncio
@@ -103,7 +99,7 @@ class RequestBody(TypedDict):
 
 
 class OpenAICodexWebSocketDebugStats(TypedDict, total=False):
-    """Debug counters for the WebSocket transport (unused by this port)."""
+    """WebSocket 传输的调试计数器（此移植未使用）。"""
 
     connections: int
     failures: int
@@ -251,14 +247,10 @@ def validate_retry_delay_ms(
         max_retry_delay_ms = DEFAULT_MAX_RETRY_DELAY_MS
     if max_retry_delay_ms > 0 and delay_ms > max_retry_delay_ms:
         raise RetryDelayExceededError(
-            f"Server requested {_ceil(delay_ms / 1000)}s retry delay "
-            f"(max: {_ceil(max_retry_delay_ms / 1000)}s)"
+            f"Server requested {math.ceil(delay_ms / 1000)}s retry delay "
+            f"(max: {math.ceil(max_retry_delay_ms / 1000)}s)"
         )
     return delay_ms
-
-
-def _ceil(value: float) -> int:
-    return math.ceil(value)
 
 
 async def _sleep(ms: float, signal: AbortSignal | None) -> None:
@@ -295,14 +287,14 @@ async def _race_abort(task: asyncio.Future[Any], signal: AbortSignal) -> Any:
 
 
 def compress_request_body_zstd(body_json: str) -> bytes | None:
-    """The zstd-compressed body, or None when this runtime has none."""
+    """zstd 压缩后的请求体；当前运行时没有 zstd 时为 None。"""
     try:
         from compression import zstd  # 可选的 zstd 支持
     except ImportError:
         return None
     try:
         return zstd.compress(body_json.encode(), level=REQUEST_COMPRESSION_ZSTD_LEVEL)
-    except Exception:  # noqa: BLE001 - compression is an optimization
+    except Exception:  # noqa: BLE001 - 压缩只是优化
         return None
 
 
@@ -475,7 +467,7 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             for block in output["content"]:
                 cast("dict[str, Any]", block).pop("partialJson", None)
                 cast("dict[str, Any]", block).pop("customInput", None)
@@ -1030,7 +1022,7 @@ def build_web_socket_headers(
 def get_open_ai_codex_web_socket_debug_stats(
     session_id: str,
 ) -> OpenAICodexWebSocketDebugStats | None:
-    """No WebSocket transport exists in this port, so there are no stats."""
+    """此移植没有 WebSocket 传输，因此没有统计信息。"""
     return None
 
 

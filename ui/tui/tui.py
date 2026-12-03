@@ -252,13 +252,6 @@ class TUI(Container):
     # Simple accessors
     # ------------------------------------------------------------------
 
-    @property
-    def full_redraws(self) -> int:
-        return self.full_redraw_count
-
-    def get_show_hardware_cursor(self) -> bool:
-        return self.show_hardware_cursor
-
     def set_show_hardware_cursor(self, enabled: bool) -> None:
         if self.show_hardware_cursor == enabled:
             return
@@ -266,9 +259,6 @@ class TUI(Container):
         if not enabled:
             self.terminal.hide_cursor()
         self.request_render()
-
-    def get_clear_on_shrink(self) -> bool:
-        return self.clear_on_shrink
 
     def set_clear_on_shrink(self, enabled: bool) -> None:
         self.clear_on_shrink = enabled

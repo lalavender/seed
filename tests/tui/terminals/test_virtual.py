@@ -39,14 +39,7 @@ def test_cursor_sequences():
     terminal = VirtualTerminal()
     terminal.hide_cursor()
     terminal.show_cursor()
-    terminal.move_by(2)
-    terminal.move_by(-3)
-    terminal.clear_line()
-    terminal.clear_from_cursor()
-    terminal.clear_screen()
-    assert (
-        terminal.output == "\x1b[?25l\x1b[?25h\x1b[2B\x1b[3A\x1b[K\x1b[J\x1b[2J\x1b[H"
-    )
+    assert terminal.output == "\x1b[?25l\x1b[?25h"
 
 
 def test_stop_disables_bracketed_paste_and_clears_handlers():

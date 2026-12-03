@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from typing import Any, Required, TypedDict
 
 from agent.types import ThinkingLevel
-from ai import models_are_equal
+from ai.model.models_thinking import models_are_equal
 
 from ..cli.args import is_valid_thinking_level
 from ..config import DEFAULT_THINKING_LEVEL

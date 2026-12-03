@@ -10,9 +10,6 @@ class Spacer(Component):
         """Create a spacer that renders ``lines`` empty lines."""
         self.lines = lines
 
-    def set_lines(self, lines: int) -> None:
-        self.lines = lines
-
     def invalidate(self) -> None:
         """No cached state."""
 

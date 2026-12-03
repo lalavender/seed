@@ -57,7 +57,7 @@ class _ConsoleMode:
     def enable(self) -> None:
         if not self.available:
             return
-        self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+        self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # ty: ignore[missing-attribute]
         self._kernel32.GetStdHandle.restype = wintypes.HANDLE
         self._kernel32.GetConsoleMode.argtypes = [
             wintypes.HANDLE,
@@ -265,26 +265,11 @@ class WindowsTerminal(Terminal):
     def modify_other_keys_active(self) -> bool:
         return self._modify_other_keys_active
 
-    def move_by(self, lines: int) -> None:
-        if lines > 0:
-            self.write(f"\x1b[{lines}B")
-        elif lines < 0:
-            self.write(f"\x1b[{-lines}A")
-
     def hide_cursor(self) -> None:
         self.write("\x1b[?25l")
 
     def show_cursor(self) -> None:
         self.write("\x1b[?25h")
-
-    def clear_line(self) -> None:
-        self.write("\x1b[K")
-
-    def clear_from_cursor(self) -> None:
-        self.write("\x1b[J")
-
-    def clear_screen(self) -> None:
-        self.write("\x1b[2J\x1b[H")
 
     def set_title(self, title: str) -> None:
         self.write(f"\x1b]0;{title}\x07")

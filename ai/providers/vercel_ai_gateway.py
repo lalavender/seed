@@ -45,7 +45,7 @@ def vercel_ai_gateway_provider() -> Provider:
                 *VERCEL_AI_GATEWAY_CLASSIFIER_MODELS.values(),
             ],
             api=as_streams(anthropic_messages),
-            # AI Gateway serves TypeSafe's System One protocol at /typesafe/v1/systemone.
+            # AI Gateway 在 /typesafe/v1/systemone 提供 TypeSafe 的 System One 协议。
             classifiers={"typesafe-system-one": typesafe_system_one},
         )
     )

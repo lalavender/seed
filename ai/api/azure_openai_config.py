@@ -1,6 +1,4 @@
-"""Azure models ship without a ``baseUrl``: one resource per user, resolved per
-request from options, environment, or the model.
-"""
+"""Azure 模型出厂时没有 ``baseUrl``：每个用户一个资源，按请求从 options、环境变量或模型中解析。"""
 
 from urllib.parse import urlsplit, urlunsplit
 
@@ -59,8 +57,8 @@ def normalize_azure_base_url(base_url: str) -> str:
     )
     normalized_path = parts.path.rstrip("/")
 
-    # Ensure Azure hosts have /openai/v1 as base path so requests append
-    # /deployments/<model>/... and ?api-version=v1 correctly.
+    # 确保 Azure 主机以 /openai/v1 作为基础路径，以便请求正确追加
+    # /deployments/<model>/... 和 ?api-version=v1。
     if is_azure_host and normalized_path in (
         "",
         "/",

@@ -1,5 +1,5 @@
-"""OpenAI Chat Completions adapter: tool conversion, usage parsing, stop-reason
-mapping, ``convertMessages()``, ``buildParams()``, and the streaming loop.
+"""OpenAI Chat Completions 适配器：工具转换、usage 解析、停止原因映射、
+``convertMessages()``、``buildParams()`` 以及流式循环。
 """
 
 import asyncio
@@ -36,6 +36,7 @@ from ..utils.event_stream import AssistantMessageEventStream
 from ..utils.hash import short_hash
 from ..utils.identity import ClientIdentity, get_identity_headers
 from ..utils.openrouter_cost import (
+    OpenRouterUsageAccounting,
     apply_open_router_reported_cost,
     is_open_router_model,
 )
@@ -94,7 +95,7 @@ class ChatCompletionToolParam(TypedDict, total=False):
 def convert_tools(
     tools: list[Tool], compat: ResolvedOpenAICompletionsCompat
 ) -> list[ChatCompletionToolParam]:
-    """Convert seed tools to OpenAI function tools, or grammar (custom) tools."""
+    """把 seed 工具转换为 OpenAI function 工具或 grammar（custom）工具。"""
     converted: list[ChatCompletionToolParam] = []
     for tool in tools:
         grammar = resolve_grammar_constrained_sampling(
@@ -127,7 +128,7 @@ def convert_tools(
             "description": tool["description"],
             "parameters": get_json_schema_tool_parameters(tool, strict),
         }
-        # Only include strict if the provider supports it. Some reject unknown fields.
+        # 仅在 provider 支持时才包含 strict。有些 provider 会拒绝未知字段。
         if compat["supportsStrictMode"] is not False:
             function["strict"] = strict if strict is not None else False
         converted.append({"type": "function", "function": function})
@@ -137,12 +138,12 @@ def convert_tools(
 def parse_chunk_usage(
     raw_usage: dict[str, Any], model: Model[Literal["openai-completions"]]
 ) -> Usage:
-    """Parse streamed/non-streamed OpenAI usage into seed usage, with catalog cost.
+    """把流式/非流式 OpenAI usage 解析为 seed usage，并附带目录成本。
 
-    OpenAI/OpenRouter put cache reads in ``prompt_tokens_details.cached_tokens``,
-    DeepSeek in ``prompt_cache_hit_tokens``, and Kimi in a top-level
-    ``cached_tokens``. ``cache_write_tokens`` is separate where providers emit it,
-    so writes are never subtracted from cache reads.
+    OpenAI/OpenRouter 把缓存读取放在 ``prompt_tokens_details.cached_tokens``，
+    DeepSeek 放在 ``prompt_cache_hit_tokens``，Kimi 放在顶层
+    ``cached_tokens``。provider 提供 ``cache_write_tokens`` 时它是独立字段，
+    因此写入量永远不会从缓存读取量中扣除。
     """
     prompt_tokens = raw_usage.get("prompt_tokens") or 0
     details = raw_usage.get("prompt_tokens_details") or {}
@@ -155,7 +156,7 @@ def parse_chunk_usage(
     cache_write_tokens = int(details.get("cache_write_tokens") or 0)
 
     input_tokens = max(0, prompt_tokens - cache_read_tokens - cache_write_tokens)
-    # OpenAI completion_tokens already includes reasoning_tokens.
+    # OpenAI 的 completion_tokens 已包含 reasoning_tokens。
     output_tokens = int(raw_usage.get("completion_tokens") or 0)
     completion_details = raw_usage.get("completion_tokens_details") or {}
     usage: Usage = {
@@ -176,12 +177,14 @@ def parse_chunk_usage(
     }
     calculate_cost(cast("AnyModel", model), usage)
     if is_open_router_model(cast("dict[str, Any]", model)):
-        apply_open_router_reported_cost(usage, raw_usage)  # type: ignore[arg-type]
+        apply_open_router_reported_cost(
+            usage, cast(OpenRouterUsageAccounting, raw_usage)
+        )
     return usage
 
 
 def map_stop_reason(reason: str | None) -> dict[str, Any]:
-    """Map an OpenAI ``finish_reason`` to a stop reason and optional error message."""
+    """把 OpenAI 的 ``finish_reason`` 映射为停止原因和可选错误消息。"""
     if reason is None:
         return {"stopReason": "stop"}
     if reason in ("stop", "end"):
@@ -204,13 +207,12 @@ def map_stop_reason(reason: str | None) -> dict[str, Any]:
 
 
 def format_stream_error(error: object) -> str:
-    """Format an error payload from an OpenAI-compatible stream chunk.
+    """格式化 OpenAI 兼容流式块中的错误载荷。
 
-    A gateway may end a stream with an error-only chunk instead of a
-    ``finish_reason`` (for example magpie sends
-    ``{"error": {"message": ..., "type": "api_error"}}``). Return the
-    provider's own message so the adapter does not replace it with the generic
-    missing-finish-reason error.
+    网关可能用仅含错误的块结束流，而不是提供 ``finish_reason``
+    （例如 magpie 发送 ``{"error": {"message": ..., "type": "api_error"}}``）。
+    返回 provider 自己的消息，避免适配器用通用的 missing-finish-reason
+    错误替换它。
     """
     if isinstance(error, str):
         return error.strip() or "Provider reported a stream error"
@@ -230,12 +232,12 @@ __all__ = [
 
 
 # ---------------------------------------------------------------------------
-# Request building (createClient headers, convertMessages, buildParams)
+# 请求构建（createClient 请求头、convertMessages、buildParams）
 # ---------------------------------------------------------------------------
 
 
 class OpenAICompletionsOptions(StreamOptions, total=False):
-    """``StreamOptions`` plus OpenAI-completions request extras."""
+    """``StreamOptions`` 加上 OpenAI completions 的请求扩展字段。"""
 
     toolChoice: str | dict[str, Any]
     reasoningEffort: Literal["minimal", "low", "medium", "high", "xhigh", "max"]
@@ -253,7 +255,7 @@ class CacheControl(TypedDict):
 
 @dataclass
 class HttpClientConfig:
-    """What ``createClient()`` hands the transport (replaces the OpenAI SDK client)."""
+    """``createClient()`` 交给传输层的配置（替代 OpenAI SDK 客户端）。"""
 
     api_key: str
     base_url: str
@@ -268,7 +270,7 @@ def build_request_headers(
     session_id: str | None = None,
     compat: ResolvedOpenAICompletionsCompat | None = None,
 ) -> dict[str, str]:
-    """Identity, Copilot, session-affinity, model, and request headers, in that order."""
+    """身份、Copilot、会话亲和性、模型和请求头，按此顺序排列。"""
     compatibility = compat if compat is not None else get_compat(model)
     headers: dict[str, str | None] = {
         **get_identity_headers(model, identity),
@@ -292,7 +294,7 @@ def build_request_headers(
             headers["x-client-request-id"] = session_id
             headers["x-session-affinity"] = session_id
 
-    # Merge options headers last so they can override defaults.
+    # 最后合并 options 的请求头，使它们可以覆盖默认值。
     if options_headers:
         headers.update(options_headers)
 
@@ -480,7 +482,7 @@ def add_cache_control_to_text_content(
 
 
 def has_tool_history(messages: list[Any]) -> bool:
-    """Whether a transcript contains a tool call or tool result."""
+    """对话记录中是否包含工具调用或工具结果。"""
     for msg in messages:
         if msg["role"] == "toolResult":
             return True
@@ -497,15 +499,15 @@ def convert_messages(
     compat: ResolvedOpenAICompletionsCompat,
     options: ConvertCompletionsMessagesOptions | None = None,
 ) -> list[dict[str, Any]]:
-    """Convert a transcript to OpenAI chat completion messages."""
+    """把对话记录转换为 OpenAI chat completion 消息。"""
     options = options or {}
     normalized_context = resolve_transcript(
         context, compat.get("supportsMidConvoSystemMessages")
     )
 
     def normalize_tool_call_id(id: str) -> str:
-        # Handle pipe-separated IDs from the OpenAI Responses API:
-        # `{call_id}|{id}`, where `{id}` can be 400+ chars with special characters.
+        # 处理 OpenAI Responses API 的竖线分隔 ID：
+        # `{call_id}|{id}`，其中 `{id}` 可能长达 400+ 字符且包含特殊字符。
         if "|" in id:
             separator_index = id.index("|")
             call_id = re.sub(r"[^a-zA-Z0-9_-]", "_", id[:separator_index])
@@ -550,7 +552,7 @@ def convert_messages(
     while index < len(transformed_messages):
         msg: Any = transformed_messages[index]
 
-        # Some providers don't allow user messages directly after tool results.
+        # 有些 provider 不允许 user 消息紧跟在工具结果之后。
         if (
             compat["requiresAssistantAfterToolResult"]
             and last_role == "toolResult"
@@ -561,8 +563,8 @@ def convert_messages(
             )
 
         if msg["role"] == "system":
-            # transformMessages keeps system messages in order, so their position
-            # matches the transcript.
+            # transformMessages 保持 system 消息的顺序，因此它们的位置
+            # 与对话记录一致。
             folded = system_index >= transcript_tools["foldedSystemMessages"]
             system_index += 1
             added_tools = (msg.get("toolsAdded") or []) if folded else []
@@ -651,7 +653,7 @@ def convert_messages(
             ]
             if non_empty_thinking:
                 if compat["requiresThinkingAsText"]:
-                    # Convert thinking blocks to plain text (no tags, so models do not mimic them).
+                    # 把 thinking 块转换为纯文本（不加标签，避免模型模仿）。
                     thinking_text = "\n\n".join(
                         sanitize_surrogates(block["thinking"])
                         for block in non_empty_thinking
@@ -661,7 +663,7 @@ def convert_messages(
                         *text_parts,
                     ]
                 else:
-                    # Send assistant content as a plain string: the standard wire format.
+                    # 以普通字符串发送 assistant 内容：标准线格式。
                     if assistant_text:
                         assistant_msg["content"] = assistant_text
 
@@ -728,8 +730,8 @@ def convert_messages(
             ):
                 assistant_msg["reasoning_content"] = ""
 
-            # Skip assistant messages without content and tool calls: some providers
-            # require "either content or tool_calls, but not none".
+            # 跳过没有内容和工具调用的 assistant 消息：有些 provider
+            # 要求 "要么有 content，要么有 tool_calls，不能都没有"。
             assistant_content = assistant_msg.get("content")
             has_content = (
                 bool(assistant_content) if assistant_content is not None else False
@@ -828,7 +830,7 @@ def build_params(
     cache_retention: CacheRetention | None = None,
     grammar_tool_input_properties: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Build the chat completions request body for one stream call."""
+    """为一次流式调用构建 chat completions 请求体。"""
     options = options or {}
     compatibility = compat if compat is not None else get_compat(model)
     retention = (
@@ -887,7 +889,7 @@ def build_params(
 
     if max_tokens_value := options.get("maxTokens"):
         if compatibility["maxTokensField"] == "max_tokens":
-            # Deprecated by OpenAI, but some OpenAI-compatible providers only accept it.
+            # 已被 OpenAI 弃用，但有些 OpenAI 兼容 provider 只接受它。
             params["max_tokens"] = max_tokens_value
         else:
             params["max_completion_tokens"] = max_tokens_value
@@ -1008,8 +1010,8 @@ def build_params(
         if isinstance(off_value, str):
             params["reasoning_effort"] = off_value
 
-    # Cap reasoning with a top-level budget field. Independent of thinkingFormat:
-    # the same server can serve zai, qwen or chat-template models.
+    # 用顶层 budget 字段限制 reasoning。与 thinkingFormat 无关：
+    # 同一服务器可以服务 zai、qwen 或 chat-template 模型。
     if thinking_token_budget_field and thinking_budget is not None:
         params[thinking_token_budget_field] = thinking_budget
 
@@ -1026,7 +1028,7 @@ def build_params(
             gateway_options["order"] = order_value
         params["providerOptions"] = {"gateway": gateway_options}
 
-    # Last, so model and request sampling parameters override named request fields.
+    # 放在最后，使模型和请求采样参数覆盖命名的请求字段。
     sampling_params = resolve_sampling_params(
         model, reasoning_effort or "off", options.get("samplingParams")
     )
@@ -1037,7 +1039,7 @@ def build_params(
 
 
 # ---------------------------------------------------------------------------
-# Streaming
+# 流式传输
 # ---------------------------------------------------------------------------
 
 
@@ -1102,15 +1104,15 @@ def stream(
     context: TranscriptContext,
     options: OpenAICompletionsOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """Stream a chat completion, normalizing chunks into seed events."""
+    """流式传输 chat completion，并把块归一化为 seed 事件。"""
     options = options or {}
     output = create_assistant_message(model)
     event_stream = AssistantMessageEventStream()
 
     async def run() -> None:
-        # `reasoning_details` are replay metadata, not user-visible stream deltas.
-        # Keep them in memory during streaming and serialize once when the block is
-        # finalized.
+        # `reasoning_details` 是重放元数据，不是用户可见的流式增量。
+        # 流式期间保留在内存中，等块结束后再序列化一次。
+        # （块结束后统一序列化。）
         streamed_reasoning_details: list[dict[str, Any]] | None = None
 
         def apply_streamed_reasoning_details(block: dict[str, Any]) -> None:
@@ -1402,18 +1404,18 @@ def stream(
                 if not isinstance(chunk, dict):
                     continue
 
-                # An OpenAI-compatible gateway can end the stream with an
-                # error-only chunk (no choices, no finish_reason). Raise it here
-                # so the provider's message reaches the user instead of being
-                # replaced by the missing-finish-reason check below.
+                # OpenAI 兼容网关可能用一个仅含错误的块结束流
+                # （没有 choices，也没有 finish_reason）。在这里抛出它，
+                # 让 provider 自己的消息到达用户，而不是被下面
+                # 的缺失 finish_reason 检查替换掉。
                 stream_error = chunk.get("error")
                 if stream_error is None and chunk.get("type") == "error":
                     stream_error = chunk
                 if stream_error is not None:
                     raise RuntimeError(format_stream_error(stream_error))
 
-                # OpenAI documents ChatCompletionChunk.id as the unique completion
-                # identifier, and each chunk of a streamed completion carries it.
+                # OpenAI 将 ChatCompletionChunk.id 记录为唯一完成标识，
+                # 流式完成的每个块都会携带它。
                 if not output.get("responseId") and chunk.get("id"):
                     output["responseId"] = chunk["id"]
                 chunk_model = chunk.get("model")
@@ -1432,8 +1434,8 @@ def stream(
                 if not isinstance(choice, dict):
                     continue
 
-                # Fallback: some providers (e.g. Moonshot) return usage in
-                # choice.usage instead of the standard chunk.usage.
+                # 回退：有些 provider（如 Moonshot）把 usage 放在
+                # choice.usage 而不是标准的 chunk.usage 中。
                 if not chunk.get("usage") and isinstance(choice.get("usage"), dict):
                     output["usage"] = parse_chunk_usage(choice["usage"], model)
 
@@ -1449,8 +1451,8 @@ def stream(
                 if not isinstance(delta, dict):
                     continue
 
-                # Handle reasoning before content: some proxies aggregate reasoning
-                # and answer into one delta, and the thinking block must come first.
+                # 先处理 reasoning 再处理 content：有些代理会把 reasoning
+                # 和回答聚合成一个 delta，而 thinking 块必须排在前面。
                 found_reasoning_field: str | None = None
                 for field in ("reasoning_content", "reasoning", "reasoning_text"):
                     value = delta.get(field)
@@ -1486,9 +1488,9 @@ def stream(
                         ensure_thinking_block("")
                         if streamed_reasoning_details is None:
                             streamed_reasoning_details = []
-                        # Keep provider replay data in the signature slot. OpenRouter
-                        # streams reasoning_details as deltas: consecutive text/summary
-                        # deltas are merged, encrypted entries stay discrete.
+                        # 把 provider 的重放数据保存在签名字段中。OpenRouter
+                        # 以增量形式流式发送 reasoning_details：连续的 text/summary
+                        # 增量会合并，加密条目保持独立。
                         append_open_ai_reasoning_detail(
                             streamed_reasoning_details, detail
                         )
@@ -1582,7 +1584,7 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             for error_block in output["content"]:
                 if error_block["type"] == "thinking":
                     apply_streamed_reasoning_details(
@@ -1595,7 +1597,7 @@ def stream(
             output["errorMessage"] = format_provider_error(
                 normalize_provider_error(error)
             )
-            # Some providers via OpenRouter give additional information in this field.
+            # 通过 OpenRouter 访问的某些 provider 会在此字段提供额外信息。
             raw_metadata = getattr(getattr(error, "error", None), "metadata", None)
             raw_value = (
                 getattr(raw_metadata, "raw", None) if raw_metadata is not None else None
@@ -1622,7 +1624,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """Stream with reasoning effort derived from a seed thinking level."""
+    """使用由 seed thinking 级别推导出的 reasoning effort 进行流式传输。"""
     options = options or {}
     get_client_api_key(model["provider"], options.get("apiKey"), options.get("headers"))
 

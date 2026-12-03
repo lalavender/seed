@@ -1,5 +1,6 @@
 """把 ANSI 文本转换为带内联样式的 HTML。"""
 
+import html
 import re
 from typing import TypedDict
 
@@ -56,17 +57,6 @@ def color256_to_hex(index: int) -> str:
     gray = 8 + (index - 232) * 10
     gray_hex = f"{gray:02x}"
     return f"#{gray_hex}{gray_hex}{gray_hex}"
-
-
-def escape_html(text: str) -> str:
-    """转义 HTML 特殊字符。"""
-    return (
-        text.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-        .replace("'", "&#039;")
-    )
 
 
 def create_empty_style() -> TextStyle:
@@ -199,7 +189,7 @@ def ansi_to_html(text: str) -> str:
     for match in _ANSI_REGEX.finditer(text):
         before_text = text[last_index : match.start()]
         if before_text:
-            result += escape_html(before_text)
+            result += html.escape(before_text)
 
         param_str = match.group(1)
         params = (
@@ -220,7 +210,7 @@ def ansi_to_html(text: str) -> str:
 
     remaining_text = text[last_index:]
     if remaining_text:
-        result += escape_html(remaining_text)
+        result += html.escape(remaining_text)
 
     if in_span:
         result += "</span>"

@@ -131,8 +131,8 @@ type FauxResponseStep = AssistantMessage | FauxResponseFactory
 
 
 class FauxDeferredOptions(TypedDict, total=False):
-    # Number of fetches that return the original handle before the scripted
-    # response becomes ready.
+    # 返回原始 handle 的 fetch 次数，之后脚本化
+    # 响应才就绪。
     pendingFetches: int
     pollAfterMs: int
 
@@ -253,26 +253,23 @@ def with_usage_estimate(
             cache_write = prompt_tokens
         prompt_cache[session_id] = prompt_text
 
-    return cast(
-        "AssistantMessage",
-        {
-            **message,
-            "usage": {
-                "input": input_tokens,
-                "output": output_tokens,
-                "cacheRead": cache_read,
-                "cacheWrite": cache_write,
-                "totalTokens": input_tokens + output_tokens + cache_read + cache_write,
-                "cost": {
-                    "input": 0,
-                    "output": 0,
-                    "cacheRead": 0,
-                    "cacheWrite": 0,
-                    "total": 0,
-                },
+    return {
+        **message,
+        "usage": {
+            "input": input_tokens,
+            "output": output_tokens,
+            "cacheRead": cache_read,
+            "cacheWrite": cache_write,
+            "totalTokens": input_tokens + output_tokens + cache_read + cache_write,
+            "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0,
             },
         },
-    )
+    }
 
 
 def split_string_by_token_size(
@@ -532,7 +529,7 @@ async def stream_with_deltas(
 
 
 class FauxCore:
-    """The scripted provider implementation shared by ``fauxProvider()``."""
+    """``fauxProvider()`` 共享的脚本化 provider 实现。"""
 
     def __init__(self, options: RegisterFauxProviderOptions | None = None) -> None:
         options = options or {}
@@ -682,7 +679,7 @@ class FauxCore:
                     self.tokens_per_second,
                     (stream_options or {}).get("signal"),
                 )
-            except Exception as error:  # noqa: BLE001 - encoded in the stream
+            except Exception as error:  # noqa: BLE001 - 编码在流中
                 message = create_error_message(
                     error, self.api, self.provider, request_model["id"]
                 )
@@ -754,7 +751,7 @@ class FauxCore:
                             cast("SimpleStreamOptions", submission_options),
                             entry["model"],
                         )
-                    except Exception as error:  # noqa: BLE001 - reported as a message
+                    except Exception as error:  # noqa: BLE001 - 作为消息报告
                         entry["final"] = create_error_message(
                             error, self.api, self.provider, entry["model"]["id"]
                         )
@@ -766,7 +763,7 @@ class FauxCore:
                     self.tokens_per_second,
                     (fetch_options or {}).get("signal"),
                 )
-            except Exception as error:  # noqa: BLE001 - encoded in the stream
+            except Exception as error:  # noqa: BLE001 - 编码在流中
                 message = create_error_message(
                     error, self.api, self.provider, request_model["id"]
                 )
@@ -829,7 +826,7 @@ class FauxProviderHandle:
 def faux_provider(
     options: RegisterFauxProviderOptions | None = None,
 ) -> FauxProviderHandle:
-    """Faux provider for tests built on explicit ``Models`` collections."""
+    """基于显式 ``Models`` 集合构建的测试用 faux provider。"""
     core = FauxCore(options)
 
     async def resolve(_input: Any) -> Any:

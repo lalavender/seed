@@ -3,7 +3,7 @@
 import asyncio
 import os
 import sys
-from typing import Any, TypedDict, cast
+from typing import Any, Literal, TypedDict, cast
 
 from agent.harness.session import (
     NewSessionOptions,
@@ -13,6 +13,7 @@ from agent.harness.session import (
     list_sessions_from_dir,
 )
 from ai import models_are_equal
+from ai.types import Model
 
 from .cli import package_manager_cli
 from .cli.args import Args, parse_args, print_help
@@ -47,6 +48,7 @@ from .core.model_registry import ModelRegistry
 from .core.model_resolver import ScopedModel, resolve_cli_model, resolve_model_scope
 from .core.output_guard import restore_stdout, take_over_stdout
 from .core.project_trust import AppMode, resolve_project_trusted
+from .core.resource_loader import ResourceLoaderReloadOptions
 from .core.sdk import CreateAgentSessionOptions
 from .core.session_cwd import (
     MissingSessionCwdError,
@@ -121,7 +123,7 @@ def resolve_app_mode(parsed: Args, stdin_is_tty: bool, stdout_is_tty: bool) -> A
     return "interactive"
 
 
-def to_print_output_mode(app_mode: AppMode) -> str:
+def to_print_output_mode(app_mode: AppMode) -> Literal["text", "json"]:
     return "json" if app_mode == "json" else "text"
 
 
@@ -445,7 +447,7 @@ def build_session_options(
             diagnostics.append({"type": "error", "message": error})
         resolved_model = resolved.get("model")
         if resolved_model:
-            options["model"] = resolved_model
+            options["model"] = cast("Model", resolved_model)
             # Allow "--model <pattern>:<thinking>" as a shorthand.
             # Explicit --thinking still takes precedence (applied later).
             resolved_thinking = resolved.get("thinkingLevel")
@@ -477,21 +479,21 @@ def build_session_options(
         )
 
         if saved_in_scope:
-            options["model"] = saved_in_scope["model"]
+            options["model"] = cast("Model", saved_in_scope["model"])
             # Use thinking level from scoped model config if explicitly set
             saved_thinking = saved_in_scope.get("thinkingLevel")
             if not parsed.get("thinking") and saved_thinking:
-                options["thinkingLevel"] = saved_thinking
+                options["thinkingLevel"] = cast("Any", saved_thinking)
         else:
-            options["model"] = scoped_models[0]["model"]
+            options["model"] = cast("Model", scoped_models[0]["model"])
             # Use thinking level from first scoped model if explicitly set
             first_scoped_thinking = scoped_models[0].get("thinkingLevel")
             if not parsed.get("thinking") and first_scoped_thinking:
-                options["thinkingLevel"] = first_scoped_thinking
+                options["thinkingLevel"] = cast("Any", first_scoped_thinking)
 
     # Thinking level from CLI (takes precedence over scoped model thinking levels set above)
     if parsed.get("thinking"):
-        options["thinkingLevel"] = parsed["thinking"]
+        options["thinkingLevel"] = cast("Any", parsed["thinking"])
 
     # Scoped models for Ctrl+P cycling
     # Keep thinking level undefined when not explicitly set in the model pattern.
@@ -852,7 +854,7 @@ async def main(args: list[str], options: MainOptions | None = None) -> None:
             runtime_cwd, runtime_agent_dir, {"projectTrusted": project_trusted}
         )
 
-        resource_loader_reload_options: dict[str, Any] | None = None
+        resource_loader_reload_options: ResourceLoaderReloadOptions | None = None
         if should_resolve_project_trust:
 
             async def resolve_project_trust_for_reload(
@@ -898,7 +900,7 @@ async def main(args: list[str], options: MainOptions | None = None) -> None:
                 "authStorage": auth_storage,
                 "settingsManager": runtime_settings_manager,
                 "extensionFlagValues": parsed["unknownFlags"],
-                "resourceLoaderReloadOptions": resource_loader_reload_options,  # type: ignore[reportArgumentType]
+                "resourceLoaderReloadOptions": resource_loader_reload_options,
                 "resourceLoaderOptions": {
                     "additionalExtensionPaths": resolved_extension_paths,
                     "additionalSkillPaths": resolved_skill_paths,
@@ -918,17 +920,18 @@ async def main(args: list[str], options: MainOptions | None = None) -> None:
         settings_manager = services["settingsManager"]
         model_registry = services["modelRegistry"]
         resource_loader = services["resourceLoader"]
+        extension_diagnostics: list[AgentSessionRuntimeDiagnostic] = [
+            {
+                "type": "error",
+                "message": f'Failed to load extension "{error["path"]}": {error["error"]}',
+            }
+            for error in (resource_loader.get_extensions().get("errors") or [])
+        ]
         diagnostics: list[AgentSessionRuntimeDiagnostic] = [
             *project_trust_diagnostics,
             *services.get("diagnostics", []),
             *collect_settings_diagnostics(settings_manager, "runtime creation"),
-            *[
-                {
-                    "type": "error",
-                    "message": f'Failed to load extension "{error["path"]}": {error["error"]}',
-                }
-                for error in (resource_loader.get_extensions().get("errors") or [])
-            ],
+            *extension_diagnostics,
         ]
 
         model_patterns = (

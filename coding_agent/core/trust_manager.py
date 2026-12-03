@@ -183,7 +183,7 @@ def acquire_trust_lock_sync(path: str) -> Callable[[], None]:
     return _acquire_lock_file(f"{path}.lock")
 
 
-def with_trust_file_lock(path: str, fn: Callable[[], object]) -> object:
+def with_trust_file_lock[T](path: str, fn: Callable[[], T]) -> T:
     release = acquire_trust_lock_sync(path)
     try:
         return fn()
@@ -229,10 +229,7 @@ class ProjectTrustStore:
         def read() -> ProjectTrustStoreEntry | None:
             return find_nearest_trust_entry(read_trust_file(self.trust_path), cwd)
 
-        result: ProjectTrustStoreEntry | None = with_trust_file_lock(
-            self.trust_path, read
-        )  # type: ignore[assignment]
-        return result
+        return with_trust_file_lock(self.trust_path, read)
 
     def set(self, cwd: str, decision: ProjectTrustDecision) -> None:
         self.set_many([{"path": cwd, "decision": decision}])

@@ -25,16 +25,9 @@ def test_write_and_cursor_sequences_use_output_fd():
         terminal.write("hello")
         assert os.read(master, 100) == b"hello"
 
-        terminal.move_by(2)
-        terminal.move_by(-3)
         terminal.hide_cursor()
         terminal.show_cursor()
-        terminal.clear_line()
-        terminal.clear_from_cursor()
-        terminal.clear_screen()
-        assert os.read(master, 200) == (
-            b"\x1b[2B\x1b[3A\x1b[?25l\x1b[?25h\x1b[K\x1b[J\x1b[2J\x1b[H"
-        )
+        assert os.read(master, 100) == b"\x1b[?25l\x1b[?25h"
     finally:
         os.close(master)
         os.close(slave)

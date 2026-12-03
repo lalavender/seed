@@ -1,8 +1,4 @@
-"""Classification with a chat model served by llama.cpp's ``llama-server``. The
-model never generates an answer: each question becomes a chat prompt whose
-possible answers are single-token labels, and the answer is the softmax over
-those label tokens' pre-sampling log-probabilities.
-"""
+"""使用 llama.cpp ``llama-server`` 提供的 chat 模型进行分类。模型从不生成答案：每个问题变成 chat prompt，可能的答案是单 token 标签，答案是对这些标签 token 采样前对数概率做 softmax。"""
 
 import asyncio
 import json
@@ -35,13 +31,13 @@ CHOICE_LABELS = [*"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678
 SCORE_LABELS = [*"0123456789"]
 BOOL_LABELS = ["Yes", "No"]
 
-# First `n_probs` depth is max(MIN_READOUT_DEPTH, READOUT_DEPTH_PER_LABEL * labels).
+# 第一个 `n_probs` 深度为 max(MIN_READOUT_DEPTH, READOUT_DEPTH_PER_LABEL * labels)。
 MIN_READOUT_DEPTH = 256
 READOUT_DEPTH_PER_LABEL = 16
-# Deeper readouts tried when a label is missing. Only the response size grows.
+# 缺少标签时尝试更深 readout。只会增大响应体积。
 READOUT_ESCALATION = [4096, 32768]
 
-# llama-server reports an underflowed probability as the lowest float instead of -Infinity.
+# llama-server 会把下溢概率报告为最小浮点数而不是 -Infinity。
 UNDERFLOW_LOGPROB = -1e30
 
 SYSTEM_PROMPT = (
@@ -52,13 +48,13 @@ SYSTEM_PROMPT = (
 
 
 class LabeledQuestion(TypedDict):
-    """One question rendered for the model."""
+    """为模型渲染的一个问题。"""
 
-    # User message content: the state, the question, and its answer labels.
+    # user 消息内容：状态、问题及其答案标签。
     content: str
-    # Answer labels the model can emit, in the order of ``keys``.
+    # 模型可以输出的答案标签，按 ``keys`` 的顺序排列。
     labels: list[str]
-    # Answer key each label stands for: choice keys, level indices, or "true"/"false".
+    # 每个标签对应的答案键：choice 键、级别索引或 "true"/"false"。
     keys: list[str]
 
 
@@ -67,7 +63,7 @@ def is_record(value: Any) -> TypeGuard[dict[str, Any]]:
 
 
 def llama_server_root(base_url: str) -> str:
-    """The server root: seed's llama.cpp models use the OpenAI-compatible ``/v1`` URL."""
+    """server 根地址：seed 的 llama.cpp 模型使用 OpenAI 兼容的 ``/v1`` URL。"""
     root = base_url.rstrip("/")
     return root.removesuffix("/v1")
 
@@ -77,7 +73,7 @@ def _render_state(state: dict[str, Any]) -> str:
 
 
 def question_labels(question: ClassifierQuestion) -> dict[str, list[str]]:
-    """The answer labels of a question and the keys they stand for."""
+    """问题的答案标签及其对应的键。"""
     if question["type"] == "choice":
         keys = list(question["criteria"].keys())
         if len(keys) < 2 or len(keys) > len(CHOICE_LABELS):
@@ -100,7 +96,7 @@ def question_labels(question: ClassifierQuestion) -> dict[str, list[str]]:
 
 
 def render_task(question: ClassifierQuestion, labels: list[str] | None) -> str:
-    """The question and its options. ``labels`` puts answer labels on choice options."""
+    """问题和选项。``labels`` 把答案标签放在 choice 选项上。"""
     head = f"Question: {question['instructions']}"
     if question["type"] == "choice":
         lines = []
@@ -136,7 +132,7 @@ def answer_instruction(question: ClassifierQuestion) -> str:
 
 
 def render_overview(context: ClassifierContext) -> str:
-    """Every question of the request, without answer labels."""
+    """请求中的每个问题，不带答案标签。"""
     questions = list(context["questions"].values())
     intro = (
         "Task: answer the following question about the state."
@@ -149,7 +145,7 @@ def render_overview(context: ClassifierContext) -> str:
 
 
 def render_question(context: ClassifierContext, id: str) -> LabeledQuestion:
-    """Write one question of the request as a user message and pick its labels."""
+    """把请求中的一个问题写成 user 消息，并选出它的标签。"""
     question = context["questions"].get(id)
     if question is None:
         raise RuntimeError(f"Unknown question: {id}")
@@ -166,7 +162,7 @@ def render_question(context: ClassifierContext, id: str) -> LabeledQuestion:
 
 
 def label_probabilities(logprobs: list[float], temperature: float) -> list[float]:
-    """Softmax over label log-probabilities after dividing them by ``temperature``."""
+    """将标签对数概率除以 ``temperature`` 后做 softmax。"""
     scaled = [logprob / temperature for logprob in logprobs]
     peak = max(scaled)
     weights = [math.exp(value - peak) for value in scaled]
@@ -175,7 +171,7 @@ def label_probabilities(logprobs: list[float], temperature: float) -> list[float
 
 
 def peak_confidence(probabilities: list[float]) -> float:
-    """TypeSafe's documented choice confidence, ``(n * peak - 1) / (n - 1)``."""
+    """TypeSafe 文档中的 choice 置信度，``(n * peak - 1) / (n - 1)``。"""
     count = len(probabilities)
     peak = max(probabilities)
     return min(1.0, max(0.0, (count * peak - 1) / (count - 1)))
@@ -186,7 +182,7 @@ def answer_from_probabilities(
     keys: list[str],
     probabilities: list[float],
 ) -> ClassifierAnswer:
-    """Turn label probabilities, in the order of ``keys``, into the public answer."""
+    """按 ``keys`` 的顺序把标签概率转换为公开答案。"""
     if question["type"] == "bool":
         return {"type": "bool", "probability": probabilities[keys.index("true")]}
     confidence = peak_confidence(probabilities)
@@ -312,14 +308,14 @@ async def tokenize(request: _RequestContext, content: str) -> list[int]:
     )
 
 
-# Label token IDs per server, model, and label. ``None`` means the vocabulary
-# splits the label into several tokens. Failed lookups are evicted so a later
-# call retries them.
+# 每个 server、模型和标签对应的标签 token ID。``None`` 表示词表
+# 会把标签拆成多个 token。失败的查找会被移除，以便后续
+# 调用重试。
 _label_token_cache: dict[str, asyncio.Future[int | None]] = {}
 
 
 async def resolve_label_token(request: _RequestContext, label: str) -> int | None:
-    """The token the model emits for ``label`` at the start of its reply."""
+    """模型在回复开头为 ``label`` 输出的 token。"""
     newline, with_label = await asyncio.gather(
         tokenize(request, "\n"), tokenize(request, f"\n{label}")
     )
@@ -377,8 +373,8 @@ async def render_prompt(request: _RequestContext, content: str) -> str:
     if not is_record(body) or not isinstance(body.get("prompt"), str):
         raise RuntimeError(f"{LABEL} did not return a prompt")
     prompt = cast("str", body["prompt"])
-    # Some templates always open a reasoning block for the reply; closing it at
-    # once leaves an empty block, so the next token is the answer.
+    # 有些模板总是为回复打开 reasoning 块；立即关闭会留下空块，
+    # 因此下一个 token 才是答案。
     return prompt + "</think>" if prompt.endswith("<think>") else prompt
 
 
@@ -388,7 +384,7 @@ async def next_token_logprobs(
     tokens: list[int],
     depth: int,
 ) -> list[float | None]:
-    """Log-probabilities of ``tokens`` at the next position; None outside the top ``depth``."""
+    """``tokens`` 在下一位置的对数概率；超出前 ``depth`` 时为 None。"""
     body = await post(
         request,
         "/completion",
@@ -469,7 +465,7 @@ async def classify(
     context: ClassifierContext,
     options: ClassifierOptions | None = None,
 ) -> ClassifierResult:
-    """Classify by reading next-token probabilities of answer labels on llama-server."""
+    """通过读取 llama-server 上答案标签的下一 token 概率进行分类。"""
     options = options or {}
     output: ClassifierResult = {
         "api": model["api"],
@@ -490,7 +486,7 @@ async def classify(
             raise RuntimeError(
                 f"Temperature must be a positive number, got {temperature}"
             )
-        # Validate every question before the first request.
+        # 在第一次请求前校验每个问题。
         for id in context["questions"]:
             render_question(context, id)
         request = _RequestContext(
@@ -499,15 +495,15 @@ async def classify(
             options=options,
         )
         answers: dict[str, ClassifierAnswer] = {}
-        # One question at a time: each prompt repeats the same prefix, which the
-        # server's prompt cache then evaluates only once.
+        # 一次只处理一个问题：每个 prompt 重复相同前缀，server 的
+        # prompt 缓存因此只计算一次。
         for id, question in context["questions"].items():
             answers[id] = await classify_question(
                 request, context, id, question, float(temperature)
             )
         output["answers"] = answers
         return output
-    except Exception as error:  # noqa: BLE001 - the result carries the failure
+    except Exception as error:  # noqa: BLE001 - 结果会携带失败信息
         output["answers"] = {}
         signal = options.get("signal")
         output["stopReason"] = (

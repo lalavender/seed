@@ -1,12 +1,11 @@
 """模型列表操作。"""
 
 import time
-from typing import Any, Literal, cast, overload
+from typing import Any, cast
 
 from ..types import (
     AnyModel,
     AssistantImages,
-    ClassifierContext,
     ClassifierModel,
     ClassifierResult,
     ImageModel,
@@ -17,29 +16,13 @@ from .models_error import ModelsError
 
 
 def get_model_type(model: AnyModel) -> ModelType:
-    """The type of a model. Models without ``type`` are chat models.
-
-    An unknown stored type is returned as-is (the TS object reads
-    ``model.type ?? "chat"``), so callers can drop models a newer version wrote.
-    """
+    """模型的类型。没有 ``type`` 的模型是 chat 模型。"""
     model_type = model.get("type")
     return "chat" if model_type is None else model_type
 
 
-@overload
-def is_model_type(model: AnyModel, type: Literal["chat"]) -> bool: ...
-
-
-@overload
-def is_model_type(model: AnyModel, type: Literal["image"]) -> bool: ...
-
-
-@overload
-def is_model_type(model: AnyModel, type: Literal["classifier"]) -> bool: ...
-
-
 def is_model_type(model: AnyModel, type: ModelType) -> bool:
-    """Runtime-checked model type narrowing, including legacy chat models without ``type``."""
+    """模型是否属于给定类型，包括没有 ``type`` 的旧版 chat 模型。"""
     return get_model_type(model) == type
 
 
@@ -66,17 +49,6 @@ def assert_classifier_model(model: AnyModel) -> ClassifierModel[Any]:
             f"Model {model['provider']}/{model['id']} is not a classifier model",
         )
     return cast("ClassifierModel[Any]", model)
-
-
-def assert_classifier_input_supported(
-    model: ClassifierModel[Any], context: ClassifierContext
-) -> None:
-    """Reject classifier images for models whose catalog entry does not accept image input."""
-    if context.get("images") and "image" not in model["input"]:
-        raise ModelsError(
-            "provider",
-            f"Model {model['provider']}/{model['id']} does not accept image input",
-        )
 
 
 def image_error_result(

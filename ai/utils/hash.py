@@ -4,13 +4,13 @@ _DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 
 def _to_int32(value: int) -> int:
-    """JS ``|0`` / ``ToInt32``."""
+    """JS 的 ``|0`` / ``ToInt32``。"""
     value &= 0xFFFFFFFF
     return value - 0x100000000 if value & 0x80000000 else value
 
 
 def _imul(a: int, b: int) -> int:
-    """JS ``Math.imul``: 32-bit wrapping signed multiplication."""
+    """JS ``Math.imul``：32 位回绕有符号乘法。"""
     return _to_int32(((a & 0xFFFFFFFF) * (b & 0xFFFFFFFF)) & 0xFFFFFFFF)
 
 
@@ -20,7 +20,7 @@ def _unsigned(value: int) -> int:
 
 
 def _to_base36(value: int) -> str:
-    """JS ``Number.prototype.toString(36)`` for a non-negative integer."""
+    """非负整数的 JS ``Number.prototype.toString(36)``。"""
     if value == 0:
         return "0"
     digits: list[str] = []
@@ -31,12 +31,12 @@ def _to_base36(value: int) -> str:
 
 
 def short_hash(string: str) -> str:
-    """Fast deterministic hash to shorten long strings."""
+    """用于缩短长字符串的快速确定性哈希。"""
     h1 = _to_int32(0xDEADBEEF)
     h2 = _to_int32(0x41C6CE57)
     for char in string:
         ch = ord(char)
-        # JS reads UTF-16 code units; astral characters count as their surrogate pair.
+        # JS 读取 UTF-16 code unit；星平面字符按其代理对计数。
         for unit in (
             [ch]
             if ch <= 0xFFFF

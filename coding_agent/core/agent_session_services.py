@@ -29,10 +29,7 @@ if TYPE_CHECKING:
     from ai.types import Model
 
     from .extensions import SessionStartEvent, ToolDefinition
-
-    # ``Omit<CreateAgentSessionOptions, ...>`` slices used by the TS signature.
-    CreateAgentSessionOptions = dict[str, Any]
-    CreateAgentSessionResult = dict[str, Any]
+    from .sdk import CreateAgentSessionResult
 
 
 class AgentSessionRuntimeDiagnostic(TypedDict, total=False):
@@ -59,13 +56,13 @@ class CreateAgentSessionServicesOptions(TypedDict, total=False):
     """
 
     cwd: Required[str]
-    agent_dir: Required[str]
-    auth_storage: AuthStorage
-    settings_manager: SettingsManager
-    model_registry: ModelRegistry
-    extension_flag_values: dict[str, bool | str]
-    resource_loader_options: ResourceLoaderOptionsInput
-    resourceLoaderReloadOptions: ResourceLoaderReloadOptions
+    agentDir: Required[str]
+    authStorage: AuthStorage
+    settingsManager: SettingsManager
+    modelRegistry: ModelRegistry
+    extensionFlagValues: dict[str, bool | str]
+    resourceLoaderOptions: ResourceLoaderOptionsInput
+    resourceLoaderReloadOptions: ResourceLoaderReloadOptions | None
 
 
 class CreateAgentSessionFromServicesOptions(TypedDict, total=False):
@@ -77,16 +74,16 @@ class CreateAgentSessionFromServicesOptions(TypedDict, total=False):
 
     services: AgentSessionServices
     sessionManager: SessionManager
-    sessionStartEvent: SessionStartEvent
-    model: Model
-    thinkingLevel: ThinkingLevel
-    scopedModels: list[
-        dict[str, Any]
-    ]  # {"model": Model, "thinkingLevel": ThinkingLevel}
-    tools: list[str]
-    excludeTools: bool
-    noTools: bool
-    customTools: list[ToolDefinition]
+    sessionStartEvent: SessionStartEvent | None
+    model: Model | None
+    thinkingLevel: ThinkingLevel | None
+    scopedModels: (
+        list[dict[str, Any]] | None
+    )  # {"model": Model, "thinkingLevel": ThinkingLevel}
+    tools: list[str] | None
+    excludeTools: list[str] | None
+    noTools: Literal["all", "builtin"] | None
+    customTools: list[ToolDefinition] | None
 
 
 class AgentSessionServices(TypedDict, total=False):
@@ -185,7 +182,9 @@ async def create_agent_session_services(
             "settingsManager": settings_manager,
         }
     )
-    resource_loader = DefaultResourceLoader(resource_loader_options)  # type: ignore[reportArgumentType]
+    resource_loader = DefaultResourceLoader(
+        cast("DefaultResourceLoaderOptions", resource_loader_options)
+    )
     await resource_loader.reload(options.get("resourceLoaderReloadOptions"))
 
     diagnostics: list[AgentSessionRuntimeDiagnostic] = []

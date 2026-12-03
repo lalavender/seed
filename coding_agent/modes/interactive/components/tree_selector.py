@@ -150,7 +150,7 @@ class TreeList(Component):
         self.visibleChildrenMap: dict[str | None, list[str]] = {}
         self.lastSelectedId: str | None = None
         self.foldedNodes: set[str] = set()
-        self.on_select: Callable[[str], None] | None = None
+        self.on_select: Callable[[str], Any] | None = None
         self.on_cancel: Callable[[], None] | None = None
         self.onLabelEdit: Callable[[str, str | None], None] | None = None
 
@@ -912,7 +912,9 @@ class TreeList(Component):
                 content_text = content
             else:
                 content_text = "".join(
-                    c.get("text", "") for c in content if c.get("type") == "text"
+                    c.get("text", "")
+                    for c in (content or [])
+                    if c.get("type") == "text"
                 )
             result = theme.fg(
                 "customMessageLabel", f"[{entry.get('customType')}]: "
@@ -1159,7 +1161,13 @@ class TreeList(Component):
             self.apply_filter()
         elif kb.matches(key_data, "app.tree.filter.cycleForward"):
             # Cycle filter forwards: default → no-tools → user-only → labeled-only → all → default
-            modes = ["default", "no-tools", "user-only", "labeled-only", "all"]
+            modes: list[FilterMode] = [
+                "default",
+                "no-tools",
+                "user-only",
+                "labeled-only",
+                "all",
+            ]
             current_index = modes.index(self.filterMode)
             self.filterMode = modes[(current_index + 1) % len(modes)]
             self.foldedNodes.clear()
@@ -1441,7 +1449,7 @@ class TreeSelectorComponent(Container, Focusable):
         tree: list[SessionTreeNode],
         current_leaf_id: str | None,
         terminal_height: int,
-        on_select: Callable[[str], None],
+        on_select: Callable[[str], Any],
         on_cancel: Callable[[], None],
         on_label_change: Callable[[str, str | None], None] | None = None,
         initial_selected_id: str | None = None,

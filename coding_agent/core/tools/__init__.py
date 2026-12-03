@@ -1,6 +1,6 @@
 """coding-agent 的工具注册表。
 
-导出所有工具工厂，以及 coding、read-only、all 三组工具。
+导出全部内置工具的定义与 ``AgentTool`` 工厂。
 """
 
 from collections.abc import Callable
@@ -83,8 +83,6 @@ Tool = AgentTool
 ToolDef = ToolDefinition
 ToolName = Literal["read", "bash", "edit", "write", "grep", "find", "ls"]
 
-_CODING_TOOL_NAMES: tuple[ToolName, ...] = ("read", "bash", "edit", "write")
-_READ_ONLY_TOOL_NAMES: tuple[ToolName, ...] = ("read", "grep", "find", "ls")
 _ALL_TOOL_NAMES: tuple[ToolName, ...] = (
     "read",
     "bash",
@@ -94,8 +92,6 @@ _ALL_TOOL_NAMES: tuple[ToolName, ...] = (
     "find",
     "ls",
 )
-
-ALL_TOOL_NAMES: set[ToolName] = set(_ALL_TOOL_NAMES)
 
 
 class ToolsOptions(TypedDict, total=False):
@@ -136,40 +132,6 @@ _TOOL_FACTORIES: dict[ToolName, ToolFactory] = {
 }
 
 
-def create_tool_definition(
-    tool_name: ToolName, cwd: str, options: ToolsOptions | None = None
-) -> ToolDef:
-    """创建指定名称的工具定义。"""
-    return _TOOL_DEFINITION_FACTORIES[tool_name](cwd, options or {})
-
-
-def create_tool(
-    tool_name: ToolName, cwd: str, options: ToolsOptions | None = None
-) -> Tool:
-    """创建指定名称的 ``AgentTool``。"""
-    return _TOOL_FACTORIES[tool_name](cwd, options or {})
-
-
-def create_coding_tool_definitions(
-    cwd: str, options: ToolsOptions | None = None
-) -> list[ToolDef]:
-    """创建编码工具组（read、bash、edit、write）的定义。"""
-    return [
-        _TOOL_DEFINITION_FACTORIES[name](cwd, options or {})
-        for name in _CODING_TOOL_NAMES
-    ]
-
-
-def create_read_only_tool_definitions(
-    cwd: str, options: ToolsOptions | None = None
-) -> list[ToolDef]:
-    """创建只读工具组（read、grep、find、ls）的定义。"""
-    return [
-        _TOOL_DEFINITION_FACTORIES[name](cwd, options or {})
-        for name in _READ_ONLY_TOOL_NAMES
-    ]
-
-
 def create_all_tool_definitions(
     cwd: str, options: ToolsOptions | None = None
 ) -> dict[str, ToolDef]:
@@ -178,16 +140,6 @@ def create_all_tool_definitions(
         name: _TOOL_DEFINITION_FACTORIES[name](cwd, options or {})
         for name in _ALL_TOOL_NAMES
     }
-
-
-def create_coding_tools(cwd: str, options: ToolsOptions | None = None) -> list[Tool]:
-    """创建编码工具组（read、bash、edit、write）。"""
-    return [_TOOL_FACTORIES[name](cwd, options or {}) for name in _CODING_TOOL_NAMES]
-
-
-def create_read_only_tools(cwd: str, options: ToolsOptions | None = None) -> list[Tool]:
-    """创建只读工具组（read、grep、find、ls）。"""
-    return [_TOOL_FACTORIES[name](cwd, options or {}) for name in _READ_ONLY_TOOL_NAMES]
 
 
 def create_all_tools(
@@ -237,13 +189,10 @@ __all__ = [
     "WriteOperations",
     "WriteToolInput",
     "WriteToolOptions",
-    "ALL_TOOL_NAMES",
     "create_all_tool_definitions",
     "create_all_tools",
     "create_bash_tool",
     "create_bash_tool_definition",
-    "create_coding_tool_definitions",
-    "create_coding_tools",
     "create_edit_tool",
     "create_edit_tool_definition",
     "create_find_tool",
@@ -253,12 +202,8 @@ __all__ = [
     "create_local_bash_operations",
     "create_ls_tool",
     "create_ls_tool_definition",
-    "create_read_only_tool_definitions",
-    "create_read_only_tools",
     "create_read_tool",
     "create_read_tool_definition",
-    "create_tool",
-    "create_tool_definition",
     "create_write_tool",
     "create_write_tool_definition",
     "format_size",

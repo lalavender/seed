@@ -22,7 +22,7 @@ AppMode = str  # "interactive" | "print" | "json" | "rpc"
 class ResolveProjectTrustedOptions(TypedDict, total=False):
     cwd: str
     trustStore: ProjectTrustStore
-    trustOverride: bool
+    trustOverride: bool | None
     defaultProjectTrust: DefaultProjectTrust
     extensionsResult: Any  # LoadExtensionsResult
     projectTrustContext: Any  # ProjectTrustContext

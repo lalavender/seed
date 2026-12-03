@@ -1,6 +1,4 @@
-"""Mistral's native Chat Completions endpoint. Keeps the request/response handling
-over ``httpx`` SSE, including the camelCase-to-snake_case wire mapping.
-"""
+"""Mistral 原生 Chat Completions 端点。通过 ``httpx`` SSE 处理请求/响应，包括 camelCase 到 snake_case 的线格式映射。"""
 
 import asyncio
 import json
@@ -155,9 +153,9 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             for block in output["content"]:
-                # partialArgs is only a streaming scratch buffer; never persist it.
+                # partialArgs 只是流式临时缓冲区；绝不持久化。
                 cast("dict[str, Any]", block).pop("partialArgs", None)
             signal = options.get("signal")
             output["stopReason"] = (
@@ -203,8 +201,8 @@ def stream_simple(
         else None
     )
     reasoning = None if clamped_reasoning == "off" else clamped_reasoning
-    # Models with a thinking level map use `reasoning_effort`; other reasoning
-    # models use `prompt_mode`.
+    # 带 thinking level map 的模型使用 `reasoning_effort`；其他 reasoning
+    # 模型使用 `prompt_mode`。
     effort_map: ThinkingLevelMap | None = (
         model.get("thinkingLevelMap") if model.get("reasoning") else None
     )
@@ -350,7 +348,7 @@ async def request_mistral_stream(
             retry_options=cast("Any", retry_options),
         )
     except HttpStatusError as error:
-        # The TS implementation reports the failing response before throwing.
+        # TS 实现在抛出前会报告失败的响应。
         if on_response is not None:
             on_response(
                 {"status": error.status, "headers": error.headers},
@@ -399,7 +397,7 @@ def build_mistral_headers(
 def apply_mistral_header_overrides(
     headers: dict[str, str], overrides: Any = None
 ) -> None:
-    """Set or (for a None value) remove headers, case-insensitively."""
+    """大小写不敏感地设置或移除请求头（值为 None 时移除）。"""
     for name, value in (overrides or {}).items():
         existing = next((key for key in headers if key.lower() == name.lower()), None)
         if existing is not None:
@@ -538,7 +536,7 @@ async def consume_chat_stream(
             await _maybe_await(
                 on_provider_stream_event(chunk, cast("Model[Any]", model))
             )
-        # Mistral's streamed CompletionChunk carries an id field; keep the first one.
+        # Mistral 的流式 CompletionChunk 带有 id 字段；保留第一个。
         if not output.get("responseId") and chunk.get("id"):
             output["responseId"] = chunk["id"]
 
@@ -581,8 +579,8 @@ async def consume_chat_stream(
             for item in content_items:
                 if isinstance(item, str):
                     text_delta = sanitize_surrogates(item)
-                    # GLM models send empty content deltas around thinking and tool
-                    # calls; opening a block for them splits thinking on replay.
+                    # GLM 模型会在 thinking 和工具调用周围发送空 content 增量；
+                    # 为它们打开块会在重放时拆散 thinking。
                     if not text_delta:
                         continue
                     if current_block is None or current_block["type"] != "text":
@@ -732,8 +730,8 @@ async def consume_chat_stream(
         if not isinstance(block, dict) or block["type"] != "toolCall":
             continue
         block["arguments"] = parse_streaming_json(block.get("partialArgs"))
-        # Finalize in-place and strip the scratch buffer so replay only carries
-        # parsed arguments.
+        # 原地收尾并清除临时缓冲区，使重放只携带
+        # 解析后的参数。
         block.pop("partialArgs", None)
         event_stream.push(
             cast(
@@ -946,7 +944,7 @@ def to_chat_messages(
                 result.append(assistant_message)
             continue
 
-        # toolResult
+        # 工具结果
         content = message["content"]
         text_result = "\n".join(
             sanitize_surrogates(part["text"])
@@ -1018,8 +1016,6 @@ def build_tool_result_text(
 
 
 def map_tool_choice(choice: MistralToolChoice) -> MistralToolChoice | None:
-    if not choice:
-        return None
     if isinstance(choice, str):
         return choice
     return {"type": "function", "function": {"name": choice["function"]["name"]}}

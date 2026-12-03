@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Any, TypedDict, cast
+from typing import Any, TypedDict
 
 from ai.types import (
     ImageContent,
@@ -10,9 +10,6 @@ from ai.types import (
     Model,
     TextContent,
     ThinkingBudgets,
-)
-from ai.types import (
-    ThinkingLevel as AiThinkingLevel,
 )
 
 from .abort import AbortController
@@ -63,7 +60,7 @@ class AgentStateOptions(TypedDict, total=False):
     """构造 :class:`AgentState` 时可选的初始字段。"""
 
     systemPrompt: str
-    model: Model
+    model: Model | None
     thinkingLevel: ThinkingLevel
     tools: list[AgentTool]
     messages: list[AgentMessage]
@@ -99,9 +96,9 @@ class AgentOptions(TypedDict, total=False):
     steeringMode: QueueMode
     followUpMode: QueueMode
     sessionId: str
-    thinkingBudgets: ThinkingBudgets
+    thinkingBudgets: ThinkingBudgets | None
     transport: str
-    maxRetryDelayMs: int
+    maxRetryDelayMs: int | None
     toolExecution: ToolExecutionMode
 
 
@@ -427,7 +424,7 @@ class Agent:
             "getFollowUpMessages": get_follow_up_messages,
         }
         if self._state.thinking_level != "off":
-            config["reasoning"] = cast(AiThinkingLevel, self._state.thinking_level)
+            config["reasoning"] = self._state.thinking_level
         if self.session_id is not None:
             config["sessionId"] = self.session_id
         if self.on_payload is not None:

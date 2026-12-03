@@ -66,7 +66,7 @@ class LoginDialogComponent(Container, Focusable):
         # Bottom border
         self.add_child(DynamicBorder())
 
-    def _on_input_submit(self) -> None:
+    def _on_input_submit(self, _value: str = "") -> None:
         """提交输入框内容并唤醒等待中的 future。"""
         if self.inputResolver is not None:
             value = self.input.get_value()

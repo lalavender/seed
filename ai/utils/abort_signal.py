@@ -5,7 +5,7 @@ from typing import Any
 
 
 class AbortError(Exception):
-    """Raised when an operation observes an aborted signal."""
+    """操作观察到已中止 signal 时抛出。"""
 
     def __init__(
         self, message: str = "The operation was aborted", *, reason: Any = None
@@ -28,7 +28,7 @@ def _forward_abort(source: AbortSignal, target: AbortSignal) -> Callable[[], Non
 
 
 class AbortSignal:
-    """Minimal ``AbortSignal``: a one-shot flag plus ``abort`` listeners."""
+    """最小 ``AbortSignal``：一次性标志加 ``abort`` 监听器。"""
 
     __slots__ = ("_listeners", "aborted", "reason")
 
@@ -57,7 +57,7 @@ class AbortSignal:
 
     @staticmethod
     def any(signals: Sequence[AbortSignal]) -> AbortSignal:
-        """DOM ``AbortSignal.any``: aborts as soon as any input signal aborts."""
+        """最小 ``AbortController``，拥有一个 :class:`AbortSignal`。"""
         combined = AbortSignal()
         for signal in signals:
             if signal.aborted:
@@ -79,7 +79,7 @@ class AbortSignal:
 
 
 class AbortController:
-    """Minimal ``AbortController`` owning one :class:`AbortSignal`."""
+    """DOM ``AbortSignal.any``：任一输入 signal 中止时立即中止。"""
 
     __slots__ = ("signal",)
 

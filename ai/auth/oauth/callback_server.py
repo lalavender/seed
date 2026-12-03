@@ -14,31 +14,29 @@ from ..types import AuthManualCodePrompt, ProviderAuthInteraction
 
 @dataclass
 class OAuthCallbackServerOptions[T]:
-    # Provider name used on the browser page, for example `OpenAI`.
+    # 浏览器页面上显示的 provider 名称，例如 `OpenAI`。
     provider_name: str
-    # Address to listen on.
+    # 监听地址。
     host: str
-    # Port to listen on; 0 picks a free port.
+    # 监听端口；0 表示选择空闲端口。
     port: int
     path: str
-    # Finishes the sign-in with the received code before the browser page is sent,
-    # so the page can show exchange failures. Pass an identity function to
-    # exchange the code later.
+    # 在发送浏览器页面之前用收到的 code 完成登录，
+    # 因此页面可以显示交换失败。传入 identity 函数以
+    # 稍后交换 code。
     complete: Callable[[str], Awaitable[T]]
-    # Host in `redirectUri` when it differs from `host`, for example `localhost`.
+    # 当 `redirectUri` 与 `host` 不同时使用的主机，例如 `localhost`。
     redirect_host: str | None = None
-    # Expected `state` parameter. Omit when the provider does not send one.
+    # 期望的 `state` 参数。provider 不发送时省略。
     state: str | None = None
     signal: AbortSignal | None = None
     timeout_ms: int | None = None
 
 
 class OAuthCallbackServer[T]:
-    """A started callback server.
+    """已启动的回调服务器。
 
-    ``wait()`` resolves with the result of ``complete``, or None after
-    ``cancel()``. It raises when the provider redirects with an error,
-    ``complete`` fails, the signal aborts, or the timeout elapses.
+    ``wait()`` 以 ``complete`` 的结果完成，或在 ``cancel()`` 后返回 None。当 provider 重定向带错误、``complete`` 失败、signal 中止或超时时，它会抛出异常。
     """
 
     redirect_uri: str
@@ -59,7 +57,10 @@ class OAuthCallbackServer[T]:
         return await self._wait()
 
     def cancel(self) -> None:
-        """Stop waiting for the browser unless a callback is already being completed."""
+        """等待浏览器回调，或等待粘贴的 code/重定向 URL。
+
+        没有回调服务器时只使用手动提示。
+        """
         self._cancel()
 
     def close(self) -> None:
@@ -76,7 +77,7 @@ async def start_o_auth_callback_server[T](
 
     loop = asyncio.get_running_loop()
     result: asyncio.Future[T | None] = loop.create_future()
-    # A cancelled or closed wait may never be observed.
+    # 取消或关闭的等待可能永远不会被观察到。
     result.add_done_callback(lambda future: future.cancelled() or future.exception())
 
     state: dict[str, Any] = {"claimed": False, "settled": False, "timer": None}
@@ -176,7 +177,7 @@ async def start_o_auth_callback_server[T](
             state["claimed"] = True
             try:
                 value = await options.complete(code)
-            except Exception as failure:  # noqa: BLE001 - surfaced on the page and to the waiter
+            except Exception as failure:  # noqa: BLE001 - 会在页面和等待方显示
                 await send_page(
                     writer,
                     502,
@@ -256,10 +257,7 @@ async def wait_for_callback_or_manual_input[T](
     callback: OAuthCallbackServer[T] | None,
     prompt: dict[str, str],
 ) -> dict[str, Any]:
-    """Wait for the browser callback, or for a pasted code or redirect URL.
-
-    Without a callback server only the manual prompt is used.
-    """
+    """停止等待浏览器，除非回调已经在完成中。"""
     manual_abort = AbortController()
     manual_error: BaseException | None = None
 
@@ -273,7 +271,7 @@ async def wait_for_callback_or_manual_input[T](
         }
         try:
             value = await interaction.prompt(manual_prompt)
-        except BaseException as error:  # noqa: BLE001 - re-raised by the caller
+        except BaseException as error:  # noqa: BLE001 - 由调用方重新抛出
             manual_error = error
             if callback is not None:
                 callback.cancel()

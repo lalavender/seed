@@ -26,8 +26,8 @@ from ..types import (
 from .oauth_http import request
 from .pkce import generate_pkce
 
-# Every login registers a new client with this ID; OpenAI returns the issued
-# client ID in the callback.
+# 每次登录都会用此 ID 注册新 client；OpenAI 在回调中返回
+# 签发的 client ID。
 DYNAMIC_CLIENT_ID = "dynamic_agent_client"
 AGENT_NAME_HINT = "Seed"
 UUID_PATTERN = re.compile(
@@ -42,8 +42,8 @@ CALLBACK_PATH = "/auth/callback"
 REDIRECT_URI = f"http://127.0.0.1:{CALLBACK_PORT}{CALLBACK_PATH}"
 DIRECT_TOKEN_SCOPE = "chatgpt.tokens.use.direct"
 SCOPE = f"openid profile email offline_access resource.invoke {DIRECT_TOKEN_SCOPE}"
-# Refresh this long before the real expiry so a request never starts with a token
-# about to expire.
+# 在真正过期前提前刷新，避免请求开始时 token
+# 即将过期。
 EXPIRY_MARGIN_MS = 3 * 60 * 1000
 
 
@@ -200,7 +200,7 @@ async def start_callback_server(expected_state: str) -> CallbackServer:
             )
             if not result.done():
                 result.set_result(authorization_result)
-        except Exception:  # noqa: BLE001 - the browser only sees a page
+        except Exception:  # noqa: BLE001 - 浏览器只会看到页面
             await send_html(
                 writer,
                 500,
@@ -234,7 +234,7 @@ async def request_token(form: dict[str, str], signal: AbortSignal) -> TokenRespo
         )
     data = response.body
     if not isinstance(data, dict):
-        raise RuntimeError("OpenAI OAuth token response must be an object")  # noqa: TRY004 - response validation
+        raise RuntimeError("OpenAI OAuth token response must be an object")  # noqa: TRY004 - 响应校验
     return cast("TokenResponse", data)
 
 
@@ -284,7 +284,7 @@ async def exchange_authorization_code(
         },
         signal,
     )
-    # Seed does not use the ID token; the presence check is part of the contract.
+    # seed 不使用 ID token；存在性检查是契约的一部分。
     id_token = token.get("id_token")
     if not isinstance(id_token, str) or not id_token.strip():
         raise RuntimeError("OpenAI OAuth token response did not contain an ID token")
@@ -312,7 +312,7 @@ async def refresh_access_token(
 
 
 def agent_host_id(device_id: str | None) -> str:
-    """OpenAI identifies each installation ("agent host") by a stable URI such as ``urn:uuid:<uuid>``."""
+    """OpenAI 用稳定 URI（如 ``urn:uuid:<uuid>``）标识每个安装（“agent host”）。"""
     if not device_id or not UUID_PATTERN.match(device_id):
         raise RuntimeError(
             "Sign in with ChatGPT requires a device ID (UUID) for this installation"
@@ -328,9 +328,9 @@ async def login_open_ai_chat_gpt(
     pkce = generate_pkce()
     state = random_value()
     nonce = random_value()
-    # Without this server, the browser's callback would reach whatever else holds
-    # the port (another pending login or the Codex CLI), which rejects it as a
-    # state mismatch. Fail with a clear error instead.
+    # 没有此服务器时，浏览器的回调会到达占用端口的其他程序
+    # （另一个待处理登录或 Codex CLI），它们会以 state 不匹配
+    # 拒绝。这里改为抛出明确错误。
     try:
         callback = await start_callback_server(state)
     except OSError as error:

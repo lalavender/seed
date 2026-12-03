@@ -30,9 +30,9 @@ CLIENT_ID = base64.b64decode("OWQxYzI1MGEtZTYxYi00NGQ5LTg4ZWQtNTk0NGQxOTYyZjVl")
 AUTHORIZE_URL = "https://claude.ai/oauth/authorize"
 TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
 CALLBACK_HOST = get_provider_env_value("SEED_OAUTH_CALLBACK_HOST") or "127.0.0.1"
-# Preferred so the port can be forwarded into containers or over SSH. Anthropic
-# accepts any loopback port, so login falls back to a free port when this one
-# cannot be bound.
+# 首选，这样端口可以转发到容器或通过 SSH 访问。Anthropic
+# 接受任意 loopback 端口，因此此端口无法绑定时，登录会
+# 回退到空闲端口。
 CALLBACK_PORT = 53692
 CALLBACK_PATH = "/callback"
 REDIRECT_URI = f"http://localhost:{CALLBACK_PORT}{CALLBACK_PATH}"
@@ -43,7 +43,7 @@ SCOPES = "org:create_api_key user:profile user:inference user:sessions:claude_co
 
 
 def parse_authorization_input(input: str) -> dict[str, str]:
-    """Parse a pasted redirect URL, ``code#state`` pair, query string, or bare code."""
+    """解析粘贴的重定向 URL、``code#state`` 对、查询字符串或裸 code。"""
     value = input.strip()
     if not value:
         return {}
@@ -169,7 +169,7 @@ async def login_anthropic(
         )
         return await start_o_auth_callback_server(options)
 
-    # Without a callback server, login continues with the pasted redirect URL.
+    # 没有回调服务器时，登录会继续使用粘贴的重定向 URL。
     callback: OAuthCallbackServer[str] | None
     try:
         callback = await try_start_callback_server(CALLBACK_PORT)
@@ -379,5 +379,5 @@ anthropic_o_auth = OAuthAuth(
 def json_loads(text: str) -> dict[str, Any]:
     parsed = json.loads(text)
     if not isinstance(parsed, dict):
-        raise ValueError("Expected a JSON object")  # noqa: TRY004 - callers catch ValueError
+        raise ValueError("Expected a JSON object")  # noqa: TRY004 - 调用方会捕获 ValueError
     return parsed

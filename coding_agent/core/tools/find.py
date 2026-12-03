@@ -8,7 +8,7 @@ import asyncio
 import builtins
 import os
 from contextlib import suppress
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from ui.tui import Text
 
@@ -24,7 +24,7 @@ from .render_utils import (
 )
 from .tool_definition_wrapper import wrap_tool_definition
 from .tool_utils import await_maybe, check_aborted
-from .truncate import DEFAULT_MAX_BYTES, format_size, truncate_head
+from .truncate import DEFAULT_MAX_BYTES, TruncationResult, format_size, truncate_head
 
 if TYPE_CHECKING:
     from coding_agent.core.extensions.types import (
@@ -63,7 +63,7 @@ class FindToolInput(TypedDict, total=False):
 
 
 class FindToolDetails(TypedDict, total=False):
-    truncation: dict[str, Any]
+    truncation: TruncationResult
     resultLimitReached: int
 
 
@@ -278,6 +278,7 @@ def create_find_tool_definition(
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
+        stdout = cast("asyncio.StreamReader", proc.stdout)
         stderr_task = asyncio.create_task(_read_stream(proc.stderr))
         lines: list[str] = []
 
@@ -288,7 +289,7 @@ def create_find_tool_definition(
 
         try:
             while True:
-                raw = await proc.stdout.readline()
+                raw = await stdout.readline()
                 if not raw:
                     break
                 lines.append(raw.decode("utf-8", "replace").rstrip("\n"))

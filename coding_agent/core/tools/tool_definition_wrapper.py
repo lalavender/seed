@@ -1,6 +1,7 @@
 """在扩展 ``ToolDefinition`` 与 agent ``AgentTool`` 之间转换。"""
 
 from collections.abc import Callable
+from typing import cast
 
 from agent.abort import AbortSignal
 from agent.types import (
@@ -24,12 +25,15 @@ def wrap_tool_definition(
         signal: AbortSignal | None = None,
         on_update: AgentToolUpdateCallback | None = None,
     ) -> AgentToolResult:
-        return await definition["execute"](
-            tool_call_id,
-            params,
-            signal,
-            on_update,
-            ctx_factory() if ctx_factory is not None else None,
+        return cast(
+            "AgentToolResult",
+            await definition["execute"](
+                tool_call_id,
+                params,
+                signal,
+                on_update,
+                ctx_factory() if ctx_factory is not None else None,
+            ),
         )
 
     return AgentToolDefinition(

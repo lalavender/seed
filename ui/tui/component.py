@@ -1,6 +1,6 @@
 """Component interfaces."""
 
-from typing import Protocol, runtime_checkable
+from typing import Protocol, TypeGuard, runtime_checkable
 
 CURSOR_MARKER = "\x1b_pi:c\x07"
 """Zero-width APC sequence marking the hardware cursor position."""
@@ -26,6 +26,6 @@ class Focusable(Protocol):
     focused: bool
 
 
-def is_focusable(component: object) -> bool:
+def is_focusable(component: object) -> TypeGuard[Focusable]:
     """Return whether ``component`` implements :class:`Focusable`."""
     return component is not None and hasattr(component, "focused")

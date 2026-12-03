@@ -1,6 +1,4 @@
-"""System One models on the Workers AI REST endpoint. Third-party models wrap the
-output in a Cloudflare run record; Cloudflare-hosted models return it directly.
-"""
+"""Workers AI REST 端点上的 System One 模型。第三方模型把输出包在 Cloudflare run record 中；Cloudflare 托管模型直接返回。"""
 
 from typing import Any
 
@@ -77,5 +75,5 @@ async def classify(
     context: ClassifierContext,
     options: ClassifierOptions | None = None,
 ) -> ClassifierResult:
-    """Cloudflare Workers AI System One classification."""
+    """Cloudflare Workers AI System One 分类。"""
     return await classify_system_one(TRANSPORT, model, context, options)

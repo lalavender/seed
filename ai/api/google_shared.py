@@ -18,13 +18,13 @@ from .core.constrained_sampling import (
 )
 from .core.transform_messages import transform_messages
 
-#: Thinking level for Gemini 3 models; mirrors Google's ``ThinkingLevel`` enum.
+#: Gemini 3 模型的 thinking 级别；对应 Google 的 ``ThinkingLevel`` 枚举。
 type GoogleApiThinkingLevel = Literal[
     "THINKING_LEVEL_UNSPECIFIED", "MINIMAL", "LOW", "MEDIUM", "HIGH"
 ]
 type ResolvedGoogleThinkingLevel = Literal["minimal", "low", "medium", "high"]
 
-#: Wire modes of ``FunctionCallingConfigMode``.
+#: ``FunctionCallingConfigMode`` 的线格式模式。
 type FunctionCallingConfigMode = Literal[
     "MODE_UNSPECIFIED", "AUTO", "ANY", "NONE", "VALIDATED"
 ]
@@ -33,7 +33,7 @@ type FunctionCallingConfigMode = Literal[
 def resolve_google_thinking_level(
     model: Model[Any], level: ThinkingLevel
 ) -> ResolvedGoogleThinkingLevel:
-    """Resolve a supported seed level or model-specific Google mapping to a standard level."""
+    """把支持的 seed 级别或模型特定的 Google 映射解析为标准级别。"""
     mapped = (model.get("thinkingLevelMap") or {}).get(level)
     resolved_level = mapped.lower() if isinstance(mapped, str) else level
     if resolved_level in ("minimal", "low", "medium", "high"):
@@ -45,20 +45,19 @@ def resolve_google_thinking_level(
 
 
 def uses_google_thinking_level(model: Model[Any]) -> bool:
-    """Whether the model uses Gemini's discrete ``thinkingLevel`` control.
+    """模型是否使用 Gemini 的离散 ``thinkingLevel`` 控制。
 
-    The token-based ``thinkingBudget`` control is used otherwise. Supported levels
-    come from the model's ``thinkingLevelMap``; this only selects the wire format.
+    否则使用基于 token 的 ``thinkingBudget`` 控制。支持的级别来自模型的 ``thinkingLevelMap``；这里只选择线格式。
     """
     id = model["id"].lower()
     return (
-        # Gemini 3 Pro/Flash with or without a minor version.
+        # Gemini 3 Pro/Flash，可带或不带次版本号。
         re.search(r"gemini-3(?:\.\d+)?-(?:pro|flash)", id) is not None
-        # Gemini 4 and later.
+        # Gemini 4 及更高版本。
         or re.search(r"gemini-(?:[4-9]|[1-9]\d)", id) is not None
         or id == "gemini-flash-latest"
         or id == "gemini-flash-lite-latest"
-        # Both hosted Gemma 4 naming forms.
+        # 两种托管的 Gemma 4 命名形式。
         or re.search(r"gemma-?4", id) is not None
     )
 
@@ -80,7 +79,7 @@ def to_google_thinking_level(
 def to_google_sdk_thinking_level(
     level: GoogleApiThinkingLevel,
 ) -> GoogleApiThinkingLevel:
-    """The SDK's ``ThinkingLevel`` enum carries the same wire strings."""
+    """SDK 的 ``ThinkingLevel`` 枚举携带相同的线格式字符串。"""
     return level
 
 
@@ -98,18 +97,18 @@ def get_disabled_google_thinking_config(model: Model[Any]) -> dict[str, Any]:
 
 
 def is_thinking_part(part: dict[str, Any]) -> bool:
-    """``thought: true`` is the definitive marker for thinking content."""
+    """``thought: true`` 是 thinking 内容的确定标记。"""
     return part.get("thought") is True
 
 
 def retain_thought_signature(existing: str | None, incoming: str | None) -> str | None:
-    """Keep the last non-empty signature within the same streamed block."""
+    """在同一流式块内保留最后一个非空签名。"""
     if isinstance(incoming, str) and incoming:
         return incoming
     return existing
 
 
-# Thought signatures must be base64 for Google APIs (TYPE_BYTES).
+# 对 Google API 而言，thought 签名必须是 base64（TYPE_BYTES）。
 _BASE64_SIGNATURE_PATTERN = re.compile(r"^[A-Za-z0-9+/]+={0,2}$")
 
 
@@ -124,7 +123,7 @@ def is_valid_thought_signature(signature: str | None) -> bool:
 def resolve_thought_signature(
     is_same_provider_and_model: bool, signature: str | None
 ) -> str | None:
-    """Only keep signatures from the same provider/model and with valid base64."""
+    """只保留来自同一 provider/模型且 base64 合法的签名。"""
     return (
         signature
         if is_same_provider_and_model and is_valid_thought_signature(signature)
@@ -133,7 +132,7 @@ def resolve_thought_signature(
 
 
 def requires_tool_call_id(model_id: str) -> bool:
-    """Models via Google APIs that require explicit tool call IDs."""
+    """通过 Google API 访问且需要显式工具调用 ID 的模型。"""
     gemini_major_version = _get_gemini_major_version(model_id)
     return model_id.startswith(("claude-", "gpt-oss-")) or (
         gemini_major_version is not None and gemini_major_version >= 3
@@ -155,9 +154,9 @@ def supports_multimodal_function_response(model_id: str) -> bool:
 def convert_messages(
     model: Model[Any], context: TranscriptContext
 ) -> list[dict[str, Any]]:
-    """Convert internal messages to Gemini ``Content[]`` format."""
-    # Gemini has no mid-conversation system messages; the leading prompt is sent
-    # as systemInstruction.
+    """把内部消息转换为 Gemini ``Content[]`` 格式。"""
+    # Gemini 没有会话中途 system 消息；开头的 prompt 作为
+    # systemInstruction 发送。
     conversation = without_initial_system_message(
         collapse_system_messages(context)["messages"]
     )
@@ -199,7 +198,7 @@ def convert_messages(
 
         elif msg["role"] == "assistant":
             parts = []
-            # Only keep thinking blocks from the same provider and model.
+            # 只保留来自同一 provider 和模型的 thinking 块。
             is_same_provider_and_model = (
                 msg["provider"] == model["provider"] and msg["model"] == model["id"]
             )
@@ -209,8 +208,8 @@ def convert_messages(
                     thought_signature = resolve_thought_signature(
                         is_same_provider_and_model, block.get("textSignature")
                     )
-                    # Skip empty text blocks unless they carry a signature: Gemini can
-                    # attach the signature to an empty part and requires it echoed back.
+                    # 跳过空文本块，除非它带有签名：Gemini 可以把
+                    # 签名附加到空 part 上，并要求原样回传。
                     if (
                         not block["text"] or not block["text"].strip()
                     ) and not thought_signature:
@@ -238,8 +237,8 @@ def convert_messages(
                             thinking_part["thoughtSignature"] = thought_signature
                         parts.append(thinking_part)
                     else:
-                        # Cross-provider/model: the signature is unusable, empty blocks
-                        # stay dropped.
+                        # 跨 provider/模型：签名不可用，空块
+                        # 继续丢弃。
                         if not block["thinking"] or not block["thinking"].strip():
                             continue
                         parts.append({"text": sanitize_surrogates(block["thinking"])})
@@ -279,7 +278,7 @@ def convert_messages(
                 supports_multimodal_function_response(model["id"])
             )
 
-            # Use the "output" key for success and "error" for errors.
+            # 成功使用 "output" 键，错误使用 "error" 键。
             response_value = (
                 sanitize_surrogates(text_result)
                 if has_text
@@ -305,7 +304,7 @@ def convert_messages(
                 "functionResponse": function_response
             }
 
-            # Cloud Code Assist requires all function responses in a single user turn.
+            # Cloud Code Assist 要求所有函数响应放在同一条 user 消息中。
             last_content = contents[-1] if contents else None
             if (
                 last_content is not None
@@ -316,7 +315,7 @@ def convert_messages(
             else:
                 contents.append({"role": "user", "parts": [function_response_part]})
 
-            # For Gemini < 3, add images in a separate user message.
+            # 对 Gemini < 3，把图片放在单独的 user 消息中。
             if has_images and not model_supports_multimodal_function_response:
                 contents.append(
                     {
@@ -341,7 +340,7 @@ JSON_SCHEMA_META_DECLARATIONS = {
 
 
 def sanitize_for_open_api(schema: Any) -> Any:
-    """Strip meta-declarations from a schema object."""
+    """从 schema 对象中移除元声明。"""
     if not isinstance(schema, dict):
         return schema
     return {
@@ -351,7 +350,7 @@ def sanitize_for_open_api(schema: Any) -> Any:
     }
 
 
-#: Schema keywords whose values map names to subschemas.
+#: 值是名称到子 schema 映射的 schema 关键字。
 JSON_SCHEMA_NAME_MAPS = {
     "properties",
     "patternProperties",
@@ -361,7 +360,7 @@ JSON_SCHEMA_NAME_MAPS = {
     "dependencies",
 }
 
-#: Keywords containing a subschema or an array of subschemas, not literal data.
+#: 包含子 schema 或子 schema 数组的关键字，而不是字面数据。
 JSON_SCHEMA_SUBSCHEMAS = {
     "additionalProperties",
     "unevaluatedProperties",
@@ -383,9 +382,9 @@ JSON_SCHEMA_SUBSCHEMAS = {
 
 
 def rewrite_const_as_enum(schema: Any, is_name_map: bool = False) -> Any:
-    """Rewrite string and number ``const`` values to single-value ``enum``s.
+    """把字符串和数字的 ``const`` 值改写为单值 ``enum``。
 
-    Gemini ignores ``const`` in ``parametersJsonSchema`` but honors ``enum``.
+    Gemini 在 ``parametersJsonSchema`` 中忽略 ``const``，但支持 ``enum``。
     """
     if isinstance(schema, list):
         return [rewrite_const_as_enum(item) for item in schema]
@@ -411,10 +410,9 @@ def rewrite_const_as_enum(schema: Any, is_name_map: bool = False) -> Any:
 def convert_tools(
     tools: list[Tool], use_parameters: bool = False, supports_strict_mode: bool = True
 ) -> list[dict[str, Any]] | None:
-    """Convert tools to Gemini function declarations.
+    """把工具转换为 Gemini function 声明。
 
-    ``parametersJsonSchema`` supports full JSON Schema; ``parameters`` uses the
-    legacy OpenAPI 3.03 Schema for Cloud Code Assist with Claude models.
+    ``parametersJsonSchema`` 支持完整 JSON Schema；``parameters`` 使用旧版 OpenAPI 3.03 Schema，用于 Cloud Code Assist 搭配 Claude 模型。
     """
     if not tools:
         return None
@@ -435,7 +433,7 @@ def convert_tools(
 
 
 def supports_google_strict_tool_sampling(model_id: str) -> bool:
-    """Gemini 3+ enforces required function parameters in validated tool-calling modes."""
+    """Gemini 3+ 在 validated 工具调用模式下强制要求函数参数。"""
     major_version = _get_gemini_major_version(model_id)
     return major_version is not None and major_version >= 3
 
@@ -492,7 +490,7 @@ _ERROR_FINISH_REASONS = {
 
 
 def map_stop_reason(reason: str) -> StopReason:
-    """Map a Gemini ``FinishReason`` to a seed stop reason."""
+    """把 Gemini 的 ``FinishReason`` 映射为 seed 停止原因。"""
     if reason in _STOP_REASONS:
         return _STOP_REASONS[reason]
     if reason in _ERROR_FINISH_REASONS:

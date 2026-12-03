@@ -33,6 +33,10 @@ class Harness:
         self.paste.append(content)
         self.paste_event.set()
 
+    @property
+    def buffered_text(self) -> str:
+        return self.buffer._buffer
+
     def process(self, data: str | bytes) -> None:
         self.buffer.process(data)
 
@@ -140,15 +144,15 @@ def test_buffers_incomplete_sgr_mouse_sequence(
     buffer = make_buffer()
     buffer.process("\x1b")
     assert buffer.data == []
-    assert buffer.buffer.get_buffer() == "\x1b"
+    assert buffer.buffered_text == "\x1b"
 
     buffer.process("[<35")
     assert buffer.data == []
-    assert buffer.buffer.get_buffer() == "\x1b[<35"
+    assert buffer.buffered_text == "\x1b[<35"
 
     buffer.process(";20;5m")
     assert buffer.data == ["\x1b[<35;20;5m"]
-    assert buffer.buffer.get_buffer() == ""
+    assert buffer.buffered_text == ""
 
 
 def test_buffers_incomplete_csi_sequence(make_buffer: Callable[[], Harness]) -> None:
@@ -216,7 +220,7 @@ def test_handles_partial_sequence_with_preceding_characters(
     buffer = make_buffer()
     buffer.process("abc\x1b[<35")
     assert buffer.data == ["a", "b", "c"]
-    assert buffer.buffer.get_buffer() == "\x1b[<35"
+    assert buffer.buffered_text == "\x1b[<35"
 
     buffer.process(";20;5m")
     assert buffer.data == ["a", "b", "c", "\x1b[<35;20;5m"]
@@ -390,10 +394,10 @@ def test_buffers_incomplete_old_style_mouse_sequence(
 ) -> None:
     buffer = make_buffer()
     buffer.process("\x1b[M")
-    assert buffer.buffer.get_buffer() == "\x1b[M"
+    assert buffer.buffered_text == "\x1b[M"
 
     buffer.process(" a")
-    assert buffer.buffer.get_buffer() == "\x1b[M a"
+    assert buffer.buffered_text == "\x1b[M a"
 
     buffer.process("b")
     assert buffer.data == ["\x1b[M ab"]
@@ -458,7 +462,7 @@ def test_flushes_incomplete_sequences(make_buffer: Callable[[], Harness]) -> Non
     buffer = make_buffer()
     buffer.process("\x1b[<35")
     assert buffer.buffer.flush() == ["\x1b[<35"]
-    assert buffer.buffer.get_buffer() == ""
+    assert buffer.buffered_text == ""
 
 
 def test_flush_returns_empty_when_nothing_buffered(
@@ -486,10 +490,10 @@ def test_clears_buffered_content_without_emitting(
 ) -> None:
     buffer = make_buffer()
     buffer.process("\x1b[<35")
-    assert buffer.buffer.get_buffer() == "\x1b[<35"
+    assert buffer.buffered_text == "\x1b[<35"
 
     buffer.buffer.clear()
-    assert buffer.buffer.get_buffer() == ""
+    assert buffer.buffered_text == ""
     assert buffer.data == []
 
 
@@ -554,10 +558,10 @@ def test_handles_paste_with_unicode(make_buffer: Callable[[], Harness]) -> None:
 def test_clears_buffer_on_destroy(make_buffer: Callable[[], Harness]) -> None:
     buffer = make_buffer()
     buffer.process("\x1b[<35")
-    assert buffer.buffer.get_buffer() == "\x1b[<35"
+    assert buffer.buffered_text == "\x1b[<35"
 
     buffer.buffer.destroy()
-    assert buffer.buffer.get_buffer() == ""
+    assert buffer.buffered_text == ""
 
 
 def test_clears_pending_timeout_on_destroy(make_buffer: Callable[[], Harness]) -> None:

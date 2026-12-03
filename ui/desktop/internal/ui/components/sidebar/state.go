@@ -37,6 +37,16 @@ func New() State {
 	}
 }
 
+// HasWorkspace 报告工作区是否仍在侧栏中。
+func (s *State) HasWorkspace(workspace string) bool {
+	for _, known := range s.Workspaces {
+		if known == workspace {
+			return true
+		}
+	}
+	return false
+}
+
 // RememberWorkspace 记录出现过的项目；删光会话的项目仍保留在侧栏。
 func (s *State) RememberWorkspace(workspace string) {
 	for _, known := range s.Workspaces {

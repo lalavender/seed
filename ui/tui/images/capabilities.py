@@ -135,15 +135,3 @@ def get_capabilities() -> TerminalCapabilities:
     if _cached_capabilities is None:
         _cached_capabilities = detect_capabilities()
     return _cached_capabilities
-
-
-def reset_capabilities_cache() -> None:
-    """Drop the cached capabilities so the next read detects them again."""
-    global _cached_capabilities
-    _cached_capabilities = None
-
-
-def set_capabilities(caps: TerminalCapabilities) -> None:
-    """Override the cached capabilities (used by tests and by the terminal)."""
-    global _cached_capabilities
-    _cached_capabilities = caps

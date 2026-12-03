@@ -32,7 +32,7 @@ AMAZON_BEDROCK_CLASSIFIER_MODELS = flatten_classifier_model_catalog(
 
 
 def bedrock_auth() -> ApiKeyAuth:
-    """Bedrock accepts a bearer token or the AWS default credential chain."""
+    """Bedrock 接受 bearer token 或 AWS 默认凭据链。"""
 
     async def login(interaction: ProviderAuthInteraction) -> ApiKeyCredential:
         interaction.signal.throw_if_aborted()
@@ -117,7 +117,7 @@ def bedrock_auth() -> ApiKeyAuth:
         credential_env = (credential or {}).get("env") or {}
         profile = credential_env.get("AWS_PROFILE") or await env("AWS_PROFILE")
         if profile:
-            result = {
+            result: AuthResult = {
                 "auth": {},
                 "source": "stored credential"
                 if credential_env.get("AWS_PROFILE")

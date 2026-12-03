@@ -1,7 +1,7 @@
 """目录列表工具。"""
 
 import os
-from typing import TYPE_CHECKING, Any, Protocol, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from ui.tui import Text
 
@@ -9,7 +9,7 @@ from .path_utils import resolve_to_cwd
 from .render_utils import coerce_str, get_field, get_text_output, render_tool_path
 from .tool_definition_wrapper import wrap_tool_definition
 from .tool_utils import await_maybe, check_aborted
-from .truncate import DEFAULT_MAX_BYTES, format_size, truncate_head
+from .truncate import DEFAULT_MAX_BYTES, TruncationResult, format_size, truncate_head
 
 if TYPE_CHECKING:
     from coding_agent.core.extensions.types import (
@@ -42,12 +42,8 @@ class LsToolInput(TypedDict, total=False):
 
 
 class LsToolDetails(TypedDict, total=False):
-    truncation: dict[str, Any]
+    truncation: TruncationResult
     entryLimitReached: int
-
-
-class LsStatResult(Protocol):
-    def is_directory(self) -> bool: ...
 
 
 class LsOperations(TypedDict):
@@ -249,8 +245,8 @@ def create_ls_tool_definition(
         "promptSnippet": "List directory contents",
         "parameters": LS_SCHEMA,
         "execute": execute,
-        "render_call": render_call,
-        "render_result": render_result,
+        "renderCall": render_call,
+        "renderResult": render_result,
     }
 
 

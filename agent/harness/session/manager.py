@@ -640,7 +640,8 @@ async def list_sessions_from_dir(
         return sessions
 
     try:
-        dir_entries = await asyncio.to_thread(os.listdir, dir)
+        # dir 为 str，运行时必然是 str 列表；stub 只给出 str|bytes 联合。
+        dir_entries = cast("list[str]", await asyncio.to_thread(os.listdir, dir))
         files = [
             os.path.join(dir, name) for name in dir_entries if name.endswith(".jsonl")
         ]
@@ -1254,7 +1255,9 @@ class SessionManager:
         try:
             if not os.path.exists(sessions_dir):
                 return []
-            entries = await asyncio.to_thread(os.listdir, sessions_dir)
+            entries = cast(
+                "list[str]", await asyncio.to_thread(os.listdir, sessions_dir)
+            )
             dirs = [
                 os.path.join(sessions_dir, name)
                 for name in entries
@@ -1267,7 +1270,9 @@ class SessionManager:
                 try:
                     files = [
                         name
-                        for name in await asyncio.to_thread(os.listdir, dir)
+                        for name in cast(
+                            "list[str]", await asyncio.to_thread(os.listdir, dir)
+                        )
                         if name.endswith(".jsonl")
                     ]
                     dir_files.append([os.path.join(dir, name) for name in files])

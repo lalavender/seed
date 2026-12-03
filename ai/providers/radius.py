@@ -1,4 +1,4 @@
-"""Radius gateway provider with a persisted, dynamically refreshed catalog."""
+"""带持久化、动态刷新目录的 Radius 网关 provider。"""
 
 import json
 import time
@@ -51,10 +51,7 @@ def radius_provider(options: RadiusProviderOptions | None = None) -> Provider:
     name = options.name or "Radius"
     gateway = normalize_radius_gateway_url(options.gateway or DEFAULT_RADIUS_GATEWAY)
     baseline_models: list[Model[Any]] = (
-        [
-            cast("Model[Any]", {**model, "provider": id})
-            for model in RADIUS_MODELS.values()
-        ]
+        [{**model, "provider": id} for model in RADIUS_MODELS.values()]
         if gateway == normalize_radius_gateway_url(DEFAULT_RADIUS_GATEWAY)
         else []
     )
@@ -97,7 +94,7 @@ def radius_provider(options: RadiusProviderOptions | None = None) -> Provider:
                 return
 
         credential = context.get("credential")
-        # Import catalogs cached by the pre-ModelsStore Radius implementation.
+        # 导入由 ModelsStore 之前的 Radius 实现缓存的目录。
         if (
             stored is None
             and credential is not None

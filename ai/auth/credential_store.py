@@ -1,7 +1,7 @@
 """凭据存储接口与默认内存存储。"""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from typing import Any
 
@@ -22,10 +22,9 @@ async def _settle(awaitable: Awaitable[Any]) -> None:
 
 
 class InMemoryCredentialStore(CredentialStore):
-    """Default in-memory credential store. Apps inject persistent stores.
+    """默认内存凭据存储。应用注入持久化存储。
 
-    Keyed by ``Provider.id``, one credential per provider. Writes are serialized
-    per provider through a task chain.
+    按 ``Provider.id`` 键控，每个 provider 一个凭据。写入按 provider 通过任务链串行化。
     """
 
     def __init__(self) -> None:
@@ -38,7 +37,7 @@ class InMemoryCredentialStore(CredentialStore):
         task: Callable[[], Awaitable[T]],
         options: AuthOperationOptions | None = None,
     ) -> T:
-        """Serialize tasks per provider id without releasing the chain before active work settles."""
+        """按 provider id 串行化任务，在活动工作结束前不释放任务链。"""
         signal = operation_signal(options.get("signal") if options else None)
         previous = self._chains.get(provider_id)
 
@@ -67,7 +66,7 @@ class InMemoryCredentialStore(CredentialStore):
 
     async def list(
         self, options: AuthOperationOptions | None = None
-    ) -> list[CredentialInfo]:
+    ) -> Sequence[CredentialInfo]:
         _throw_if_aborted(options)
         return [
             {"providerId": provider_id, "type": credential["type"]}

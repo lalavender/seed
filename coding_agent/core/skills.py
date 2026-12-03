@@ -1,18 +1,19 @@
 """Coding-agent skill discovery and prompt formatting.
 
-``ignore`` is replaced by ``agent.harness._ignore.IgnoreMatcher`` (the port's
-gitignore-style matcher) and ``node:fs`` by :mod:`os`/:mod:`stat`.
+``ignore`` is replaced by ``coding_agent.utils.ignore.IgnoreMatcher`` (the
+port's gitignore-style matcher) and ``node:fs`` by :mod:`os`/:mod:`stat`.
 """
 
 import os
 import re
 from typing import TYPE_CHECKING, Any, Required, TypedDict
+from xml.sax.saxutils import escape as _xml_escape
 
-from agent.harness.frontmatter import parse_frontmatter
-from agent.harness.ignore import IgnoreMatcher
 from coding_agent.config import CONFIG_DIR_NAME, get_agent_dir
 from coding_agent.core.gitignore import add_ignore_rules
 from coding_agent.core.source_info import create_synthetic_source_info
+from coding_agent.utils.frontmatter import parse_frontmatter
+from coding_agent.utils.ignore import IgnoreMatcher
 from coding_agent.utils.paths import canonicalize_path, resolve_path, to_posix_path
 
 if TYPE_CHECKING:
@@ -43,16 +44,13 @@ class Skill(TypedDict, total=False):
     disableModelInvocation: bool
 
 
+# 与手写转义保持一致：单双引号也编码，便于嵌入 XML 属性。
+_XML_ENTITIES = {'"': "&quot;", "'": "&apos;"}
+
+
 class LoadSkillsResult(TypedDict, total=False):
     skills: Required[list[Skill]]
     diagnostics: Required[list[ResourceDiagnostic]]
-
-
-class LoadSkillsFromDirOptions(TypedDict, total=False):
-    """Directory to scan for skills and the source identifier for them."""
-
-    dir: str
-    source: str
 
 
 class LoadSkillsOptions(TypedDict, total=False):
@@ -310,26 +308,18 @@ def format_skills_for_prompt(skills: list[Skill]) -> str:
 
     for skill in visible_skills:
         lines.append("  <skill>")
-        lines.append(f"    <name>{_escape_xml(skill['name'])}</name>")
+        lines.append(f"    <name>{_xml_escape(skill['name'], _XML_ENTITIES)}</name>")
         lines.append(
-            f"    <description>{_escape_xml(skill['description'])}</description>"
+            f"    <description>{_xml_escape(skill['description'], _XML_ENTITIES)}</description>"
         )
-        lines.append(f"    <location>{_escape_xml(skill['filePath'])}</location>")
+        lines.append(
+            f"    <location>{_xml_escape(skill['filePath'], _XML_ENTITIES)}</location>"
+        )
         lines.append("  </skill>")
 
     lines.append("</available_skills>")
 
     return "\n".join(lines)
-
-
-def _escape_xml(str: str) -> str:
-    return (
-        str.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-        .replace("'", "&apos;")
-    )
 
 
 def load_skills(options: LoadSkillsOptions) -> LoadSkillsResult:

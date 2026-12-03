@@ -1,7 +1,7 @@
 """资源来源元数据。"""
 
 from collections.abc import Mapping
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, cast
 
 SourceScope = Literal["user", "project", "temporary"]
 SourceOrigin = Literal["package", "top-level"]
@@ -34,10 +34,10 @@ def create_source_info(path: str, metadata: Mapping[str, object]) -> SourceInfo:
         info["source"] = source
     scope = metadata.get("scope")
     if scope in ("user", "project", "temporary"):
-        info["scope"] = scope
+        info["scope"] = cast("SourceScope", scope)
     origin = metadata.get("origin")
     if origin in ("package", "top-level"):
-        info["origin"] = origin
+        info["origin"] = cast("SourceOrigin", origin)
     base_dir = metadata.get("baseDir")
     if isinstance(base_dir, str):
         info["baseDir"] = base_dir

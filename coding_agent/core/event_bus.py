@@ -3,7 +3,7 @@
 import asyncio
 import inspect
 import sys
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 
@@ -19,7 +19,7 @@ class EventBusController(EventBus, Protocol):
     def clear(self) -> None: ...
 
 
-async def _log_errors(channel: str, awaitable: object) -> None:
+async def _log_errors(channel: str, awaitable: Awaitable[object]) -> None:
     try:
         await awaitable  # type: ignore[misc]
     except Exception as err:  # noqa: BLE001 - mirrors console.error logging

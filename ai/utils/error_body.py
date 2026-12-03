@@ -3,20 +3,18 @@
 import json
 from typing import Any, NotRequired, TypedDict
 
-from .text import owned_slice
-
 MAX_PROVIDER_ERROR_BODY_CHARS = 4000
 MAX_CAUSE_DEPTH = 5
 
 
 class NormalizedProviderError(TypedDict):
-    # HTTP status code, when one could be extracted from the SDK error object.
+    # HTTP 状态码，当能从 SDK 错误对象中提取时。
     status: NotRequired[int]
-    # Raw HTTP body reason, already trimmed and truncated to the cap.
+    # 原始 HTTP body reason，已裁剪并截断到上限。
     body: NotRequired[str]
-    # ``error.message``, or ``safeJsonStringify(error)`` for a non-Error throw.
+    # ``error.message``，或非 Error 抛出时的 ``safeJsonStringify(error)``。
     message: str
-    # True when ``message`` already contains the body (no separate body to add).
+    # 当 ``message`` 已包含 body 时为 true（没有单独的 body 需要追加）。
     messageCarriesBody: bool
 
 
@@ -45,11 +43,9 @@ def normalize_provider_error(error: Any) -> NormalizedProviderError:
 
 
 def with_cause_detail(error: BaseException) -> str:
-    """Append the deepest cause to a generic message.
+    """把最深的 cause 追加到通用消息。
 
-    Connection-level failures carry no status or body, and SDKs replace the reason
-    with a generic message. The real reason sits in the ``cause`` chain, often two
-    levels deep.
+    连接级失败没有状态码或 body，SDK 会用通用消息替换原因。真实原因位于 ``cause`` 链中，通常有两层深。
     """
     deepest: BaseException | None = None
     current: Any = getattr(error, "cause", None)
@@ -75,7 +71,7 @@ def with_cause_detail(error: BaseException) -> str:
 
 
 def _extract_status(error: BaseException) -> int | None:
-    """Probe the HTTP status: ``statusCode`` -> ``status`` -> ``$metadata`` -> ``$response``."""
+    """探测 HTTP 状态：``statusCode`` -> ``status`` -> ``$metadata`` -> ``$response``。"""
     status_code = getattr(error, "statusCode", None)
     if isinstance(status_code, int):
         return status_code
@@ -128,7 +124,7 @@ def _is_readable_stream_like(value: Any) -> bool:
 
 
 def _is_plain_non_empty_object(value: Any) -> bool:
-    """Only a plain object counts as an HTTP body (SDK wrapper classes do not)."""
+    """只有普通对象才算 HTTP body（SDK 包装类不算）。"""
     if not isinstance(value, dict):
         return False
     return len(value) > 0
@@ -137,10 +133,10 @@ def _is_plain_non_empty_object(value: Any) -> bool:
 def format_provider_error(
     norm: NormalizedProviderError, prefix: str | None = None
 ) -> str:
-    """Compose a display string from a normalized error.
+    """从归一化错误组合显示字符串。
 
-    - no prefix: ``"<status>: <body>"``
-    - prefix: ``"<prefix> (<status>): <body>"``
+    - 无前缀：``"<status>: <body>"``
+    - 有前缀：``"<prefix> (<status>): <body>"``
     """
     status = norm.get("status")
     body = norm.get("body")
@@ -156,7 +152,7 @@ def format_provider_error(
 def truncate_error_text(text: str, max_chars: int) -> str:
     if len(text) <= max_chars:
         return text
-    return f"{owned_slice(text, 0, max_chars)}... [truncated {len(text) - max_chars} chars]"
+    return f"{text[:max_chars]}... [truncated {len(text) - max_chars} chars]"
 
 
 def safe_json_stringify(value: Any) -> str:

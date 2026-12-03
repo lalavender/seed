@@ -294,8 +294,3 @@ def resolve_headers_or_throw(
             value, f'{description} header "{key}"', env
         )
     return resolved if resolved else None
-
-
-def clear_config_value_cache() -> None:
-    """Clear the config value command cache. Exported for testing."""
-    _command_result_cache.clear()

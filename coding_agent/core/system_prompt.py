@@ -14,19 +14,19 @@ class ContextFile(TypedDict):
 
 class BuildSystemPromptOptions(TypedDict, total=False):
     #: Custom system prompt (replaces default).
-    custom_prompt: str
+    customPrompt: str | None
     #: Tools to include in prompt. Default: [read, bash, edit, write]
-    selected_tools: list[str]
+    selectedTools: list[str]
     #: Optional one-line tool snippets keyed by tool name.
-    tool_snippets: dict[str, str]
+    toolSnippets: dict[str, str]
     #: Additional guideline bullets appended to the default system prompt guidelines.
-    prompt_guidelines: list[str]
+    promptGuidelines: list[str]
     #: Text to append to system prompt.
-    append_system_prompt: str
+    appendSystemPrompt: str | None
     #: Working directory.
     cwd: str
     #: Pre-loaded context files.
-    context_files: list[ContextFile]
+    contextFiles: list[ContextFile]
     #: Pre-loaded skills.
     skills: list[Skill]
 

@@ -400,8 +400,8 @@ async def login_open_ai_codex(
     interaction: ProviderAuthInteraction, options: LoginOptions | None = None
 ) -> CodexCredential:
     flow = await create_authorization_flow((options or {}).get("agentName") or "seed")
-    # Port 1455 is shared with the Codex CLI; when it is taken, fall back to the
-    # pasted redirect URL.
+    # 端口 1455 与 Codex CLI 共享；被占用时回退到
+    # 粘贴重定向 URL。
     callback_options: OAuthCallbackServerOptions[str] = OAuthCallbackServerOptions(
         provider_name="OpenAI",
         host=get_callback_host(),

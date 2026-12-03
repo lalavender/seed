@@ -4,7 +4,7 @@ import os
 import shutil
 import sys
 import traceback
-from typing import Required, TypedDict
+from typing import Required, TypedDict, cast
 
 from ui.tui import Markdown, MarkdownTheme
 
@@ -465,7 +465,7 @@ def parse_project_trust_override(args: list[str]) -> bool | None:
 
 
 class PackageCommandRuntimeOptions(TypedDict, total=False):
-    extensionFactories: list[ExtensionFactory]
+    extensionFactories: list[ExtensionFactory] | None
 
 
 class CommandSettingsResult(TypedDict):
@@ -485,9 +485,9 @@ def report_project_trust_warnings(warnings: list[str]) -> None:
 class CreateCommandSettingsManagerOptions(TypedDict, total=False):
     cwd: Required[str]
     agentDir: Required[str]
-    projectTrustOverride: bool
+    projectTrustOverride: bool | None
     useSavedProjectTrustOnly: bool
-    extensionFactories: list[ExtensionFactory]
+    extensionFactories: list[ExtensionFactory] | None
 
 
 async def create_command_settings_manager(
@@ -700,14 +700,14 @@ async def handle_package_command(
     try:
         if command == "install":
             await package_manager.install_and_persist(
-                source, {"local": options.get("local")}
+                cast("str", source), {"local": options.get("local")}
             )
             print(chalk.green(f"Installed {source}"))
             return True
 
         if command == "remove":
             removed = await package_manager.remove_and_persist(
-                source, {"local": options.get("local")}
+                cast("str", source), {"local": options.get("local")}
             )
             if not removed:
                 print(

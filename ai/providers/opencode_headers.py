@@ -41,5 +41,5 @@ class _OpenCodeStreams:
 
 
 def with_open_code_session_header(streams: ProviderStreams) -> ProviderStreams:
-    """Adds OpenCode's required per-conversation routing header before API dispatch."""
+    """在 API 分发前添加 OpenCode 要求的按会话路由请求头。"""
     return _OpenCodeStreams(streams)

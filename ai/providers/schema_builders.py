@@ -1,9 +1,6 @@
-"""Schema builders for model metadata and provider configuration.
+"""模型元数据和 provider 配置的 schema builder。
 
-Schemas are plain JSON Schema objects (``dict[str, Any]``): they serialize with
-``json.dumps`` and validate with any JSON Schema validator. Names that would
-shadow Python builtins get a trailing underscore (``str_``, ``int_``,
-``bool_``, ``tuple_``, ``map_``).
+Schema 是普通 JSON Schema 对象（``dict[str, Any]``）：可用 ``json.dumps`` 序列化，并可用任意 JSON Schema 校验器校验。会遮蔽 Python 内置名称的 builder 带尾随下划线（``str_``、``int_``、``bool_``、``tuple_``、``map_``）。
 """
 
 from collections.abc import Mapping
@@ -13,18 +10,18 @@ type Schema = dict[str, Any]
 
 
 class Annotations(TypedDict, total=False):
-    """Annotations every builder accepts: they describe the schema and never change what it accepts."""
+    """每个 builder 都接受的注解：它们描述 schema，从不改变其接受范围。"""
 
     title: str
     description: str
     examples: list[Any]
     deprecated: bool
-    # A default value, an annotation for tools and forms; validation never inserts it.
+    # 默认值，供工具和表单使用的注解；校验永远不会插入它。
     default: Any
 
 
 class OptionalProperty[T]:
-    """An optional property of :func:`obj`; ``{"name": opt(str_())}`` may omit ``name``."""
+    """:func:`obj` 的可选属性；``{"name": opt(str_())}`` 可以省略 ``name``。"""
 
     __slots__ = ("schema",)
 
@@ -33,7 +30,7 @@ class OptionalProperty[T]:
 
 
 def opt[S: Schema](schema: S) -> OptionalProperty[S]:
-    """Mark an ``obj()`` property as optional."""
+    """把 ``obj()`` 属性标记为可选。"""
     return OptionalProperty(schema)
 
 
@@ -48,66 +45,66 @@ def _merge(schema: Schema, options: Mapping[str, Any] | None) -> Schema:
 
 
 def str_(options: Mapping[str, Any] | None = None, **keywords: Any) -> Schema:
-    """A string, with optional length bounds (in code points), pattern and format."""
+    """字符串，可带长度边界（按码点）、pattern 和 format。"""
     return _merge({"type": "string"}, {**(options or {}), **keywords})
 
 
 def num(options: Mapping[str, Any] | None = None, **keywords: Any) -> Schema:
-    """A number within optional bounds."""
+    """有可选边界的数字。"""
     return _merge({"type": "number"}, {**(options or {}), **keywords})
 
 
 def int_(options: Mapping[str, Any] | None = None, **keywords: Any) -> Schema:
-    """An integer within optional bounds."""
+    """有可选边界的整数。"""
     return _merge({"type": "integer"}, {**(options or {}), **keywords})
 
 
 def bool_(options: Mapping[str, Any] | None = None, **keywords: Any) -> Schema:
-    """A boolean."""
+    """布尔值。"""
     return _merge({"type": "boolean"}, {**(options or {}), **keywords})
 
 
 def nul(options: Mapping[str, Any] | None = None) -> Schema:
-    """``null``."""
+    """空值 ``null``。"""
     return _merge({"type": "null"}, options)
 
 
 def unknown(options: Mapping[str, Any] | None = None) -> Schema:
-    """Any value."""
+    """任意值。"""
     return dict(options or {})
 
 
 def lit(value: str | float | bool | None, options: Annotations | None = None) -> Schema:
-    """Exactly ``value`` (a string, number, boolean or null)."""
+    """精确等于 ``value``（字符串、数字、布尔值或 null）。"""
     return _merge({"const": value}, options)
 
 
 def one_of(
     values: list[str] | tuple[str, ...] | list[int], options: Annotations | None = None
 ) -> Schema:
-    """One of the given values."""
+    """给定值之一。"""
     return _merge({"enum": list(values)}, options)
 
 
 def union(schemas: list[Schema], options: Mapping[str, Any] | None = None) -> Schema:
-    """Any of the given schemas."""
+    """给定 schema 之一。"""
     return _merge({"anyOf": schemas}, options)
 
 
 def nullable(schema: Schema, options: Mapping[str, Any] | None = None) -> Schema:
-    """``schema`` or ``null``."""
+    """``schema`` 或 ``null``。"""
     return _merge({"anyOf": [schema, {"type": "null"}]}, options)
 
 
 def arr(
     items: Schema, options: Mapping[str, Any] | None = None, **keywords: Any
 ) -> Schema:
-    """An array of ``items``, with optional length bounds and unique items."""
+    """``items`` 数组，可带长度边界和唯一性要求。"""
     return _merge({"type": "array", "items": items}, {**(options or {}), **keywords})
 
 
 def tuple_(items: list[Schema], options: Mapping[str, Any] | None = None) -> Schema:
-    """A fixed-length array whose items match ``items`` in order."""
+    """固定长度数组，其项按顺序匹配 ``items``。"""
     return _merge(
         {"type": "array", "prefixItems": items, "items": False, "minItems": len(items)},
         options,
@@ -115,17 +112,17 @@ def tuple_(items: list[Schema], options: Mapping[str, Any] | None = None) -> Sch
 
 
 def map_(value: Schema, options: Mapping[str, Any] | None = None) -> Schema:
-    """An object with string keys and values of ``value`` (a record)."""
+    """字符串键、``value`` 值的对象（record）。"""
     return _merge({"type": "object", "additionalProperties": value}, options)
 
 
 def unsafe[T](schema: Schema | None = None) -> dict[str, Any]:
-    """``schema`` typed as accepting ``T``, for values the builders cannot express."""
+    """把 ``schema`` 类型标注为接受 ``T``，用于 builder 无法表达的值。"""
     return schema if schema is not None else {}
 
 
 def recursive[T](id: str, build: Any) -> Schema:
-    """A schema that contains itself; ``id`` becomes the schema's ``$id`` and ``$ref`` target."""
+    """包含自身的 schema；``id`` 成为 schema 的 ``$id`` 和 ``$ref`` 目标。"""
     schema: Schema = build({"$ref": id})
     schema["$id"] = id
     return schema
@@ -137,7 +134,7 @@ def obj(
     *,
     open: bool = False,
 ) -> Schema:
-    """A closed object: the given properties (required unless ``opt()``) and no others."""
+    """封闭对象：给定属性（除非用 ``opt()``，否则必填）且不允许其他属性。"""
     props: dict[str, Schema] = {}
     required: list[str] = []
     for name, property in properties.items():
@@ -155,14 +152,14 @@ def obj(
 
 
 # ---------------------------------------------------------------------------
-# Builders for the configuration schemas
+# 配置 schema 的 builder
 # ---------------------------------------------------------------------------
 
 
 def open_object(
     properties: Properties, options: Mapping[str, Any] | None = None
 ) -> Schema:
-    """An object that allows other properties; ``additionalProperties: true`` says so explicitly."""
+    """允许其他属性的对象；``additionalProperties: true`` 显式说明这一点。"""
     annotations = dict(options or {})
     additional_properties = annotations.pop("additionalProperties", None)
     schema = obj(properties, annotations, open=True)
@@ -170,12 +167,12 @@ def open_object(
 
 
 def string_literal(value: str, options: Mapping[str, Any] | None = None) -> Schema:
-    """One string: ``{"type": "string", "const": value}``."""
+    """单个字符串：``{"type": "string", "const": value}``。"""
     return _merge({"type": "string", "const": value}, options)
 
 
 def string_record(value: Schema, options: Mapping[str, Any] | None = None) -> Schema:
-    """An object with any string keys and values of ``value``."""
+    """任意字符串键、``value`` 值的对象。"""
     return _merge({"type": "object", "patternProperties": {"^.*$": value}}, options)
 
 

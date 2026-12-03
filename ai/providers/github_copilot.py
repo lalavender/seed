@@ -32,7 +32,7 @@ GITHUB_COPILOT_CLASSIFIER_MODELS = flatten_classifier_model_catalog(
 def filter_copilot_models(
     models: Sequence[Model[Api]], credential: Credential | None
 ) -> Sequence[Model[Api]]:
-    """OAuth tokens list the models the subscription may use."""
+    """OAuth token 会列出订阅可使用的模型。"""
     if credential is None or credential.get("type") != "oauth":
         return models
     available_model_ids = cast("Any", credential).get("availableModelIds")

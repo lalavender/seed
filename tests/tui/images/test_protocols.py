@@ -9,30 +9,28 @@ from ui.tui.images import (
     ImageRenderOptions,
     TerminalCapabilities,
     calculate_image_cell_size,
-    calculate_image_rows,
     get_cell_dimensions,
     hyperlink,
     image_fallback,
     is_image_line,
     render_image,
-    reset_capabilities_cache,
-    set_capabilities,
     set_cell_dimensions,
 )
+from ui.tui.images import capabilities as capabilities_module
 
 
 @pytest.fixture(autouse=True)
 def _reset_image_state():
-    reset_capabilities_cache()
+    capabilities_module._cached_capabilities = None
     set_cell_dimensions(CellDimensions())
     yield
-    reset_capabilities_cache()
+    capabilities_module._cached_capabilities = None
     set_cell_dimensions(CellDimensions())
 
 
 def _set_images(images: str | None) -> None:
-    set_capabilities(
-        TerminalCapabilities(images=images, true_color=True, hyperlinks=True)
+    capabilities_module._cached_capabilities = TerminalCapabilities(
+        images=images, true_color=True, hyperlinks=True
     )
 
 
@@ -154,11 +152,6 @@ def test_calculate_image_cell_size_clamps_to_at_least_one_cell():
     assert calculate_image_cell_size(
         ImageDimensions(100, 100), 0, 0, CellDimensions(10, 10)
     ) == ImageCellSize(columns=1, rows=1)
-
-
-def test_calculate_image_rows():
-    assert calculate_image_rows(ImageDimensions(800, 600), 80) == 30
-    assert calculate_image_rows(ImageDimensions(20, 20), 2, CellDimensions(10, 10)) == 2
 
 
 def test_render_image_returns_none_without_image_support():

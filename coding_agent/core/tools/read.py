@@ -24,7 +24,13 @@ from .render_utils import (
 )
 from .tool_definition_wrapper import wrap_tool_definition
 from .tool_utils import check_aborted
-from .truncate import DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, format_size, truncate_head
+from .truncate import (
+    DEFAULT_MAX_BYTES,
+    DEFAULT_MAX_LINES,
+    TruncationResult,
+    format_size,
+    truncate_head,
+)
 
 if TYPE_CHECKING:
     from coding_agent.core.extensions.types import (
@@ -58,7 +64,7 @@ class ReadToolInput(TypedDict, total=False):
 
 
 class ReadToolDetails(TypedDict, total=False):
-    truncation: dict[str, Any]
+    truncation: TruncationResult
 
 
 class CompactReadClassification(TypedDict):

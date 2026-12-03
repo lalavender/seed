@@ -119,7 +119,7 @@ class InteractiveThemeController:
             self.show_error(
                 f'Failed to load theme "{theme_name}": {result.get("error")}\nFell back to dark theme.'
             )
-        return result
+        return cast("ThemeResult", result)
 
     def notify_changed(self) -> None:
         self.ui.invalidate()

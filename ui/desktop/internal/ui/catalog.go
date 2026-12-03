@@ -28,6 +28,9 @@ func (a *app) loadCatalog(workspace string, selectLatest bool) {
 
 // applySessions 用该工作区的真实会话替换侧栏；启动工作区未动过的草稿让位给最近会话。
 func (a *app) applySessions(workspace string, entries []session.Entry, selectLatest bool) {
+	if !a.side.HasWorkspace(workspace) {
+		return
+	}
 	others := make([]*chat, 0, len(a.chats))
 	for _, c := range a.chats {
 		if c.workspace != workspace {
@@ -65,6 +68,9 @@ func (a *app) refreshWorkspace(workspace string) {
 
 // mergeSessions 按会话文件或 ID 合并目录结果：已连接会话保留原对象，新会话追加到前面。
 func (a *app) mergeSessions(workspace string, entries []session.Entry) {
+	if !a.side.HasWorkspace(workspace) {
+		return
+	}
 	byPath := map[string]*chat{}
 	byID := map[string]*chat{}
 	for _, c := range a.chats {

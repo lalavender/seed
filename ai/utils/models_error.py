@@ -10,7 +10,7 @@ type ModelsErrorCode = Literal[
 
 
 class ModelsError(Exception):
-    """Error raised by the model registry; carries a machine-readable ``code``."""
+    """模型注册表抛出的错误；携带机器可读的 ``code``。"""
 
     def __init__(self, code: ModelsErrorCode, message: str, cause: Any = None) -> None:
         super().__init__(_with_cause_detail(message, cause))
@@ -20,7 +20,7 @@ class ModelsError(Exception):
 
 
 def _with_cause_detail(message: str, cause: Any) -> str:
-    """Callers surface ``error.message`` only, so keep the underlying reason in it."""
+    """调用方只展示 ``error.message``，因此把底层原因保留在其中。"""
     if cause is None:
         return message
     detail = format_thrown_value(cause).strip()

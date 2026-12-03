@@ -1,7 +1,4 @@
-"""Google Vertex AI adapter. Builds the Vertex REST request over ``httpx`` SSE and
-authenticates with either a Vertex API key (Express mode) or Application
-Default Credentials.
-"""
+"""Google Vertex AI 适配器。通过 ``httpx`` SSE 构建 Vertex REST 请求，并使用 Vertex API key（Express 模式）或 Application Default Credentials 鉴权。"""
 
 import asyncio
 import json
@@ -59,18 +56,18 @@ from .google_shared import (
 
 API_VERSION = "v1"
 GCP_VERTEX_CREDENTIALS_MARKER = "gcp-vertex-credentials"
-#: Express-mode endpoint, also used for the ``global`` location.
+#: Express 模式端点，也用于 ``global`` 位置。
 DEFAULT_BASE_URL = "https://aiplatform.googleapis.com"
-#: Locations that use the multi-regional ``rep`` endpoint.
+#: 使用多区域 ``rep`` 端点的位置。
 MULTI_REGIONAL_LOCATIONS = ("us", "eu")
 
-# Counter for generating unique tool call IDs.
+# 用于生成唯一工具调用 ID 的计数器。
 tool_call_counter = 0
 
 
 class GoogleVertexThinkingOptions(TypedDict, total=False):
     enabled: bool
-    # -1 for dynamic, 0 to disable.
+    # -1 表示动态，0 表示禁用。
     budgetTokens: int
     level: GoogleApiThinkingLevel
 
@@ -83,13 +80,13 @@ class GoogleVertexOptions(StreamOptions, total=False):
 
 
 class GoogleVertexClient(TypedDict):
-    """Resolved endpoint and headers for one request."""
+    """一次请求解析后的端点和请求头。"""
 
     baseUrl: str
-    # Empty when the custom base URL already carries the version segment.
+    # 当自定义 base URL 已包含版本段时为空。
     apiVersion: str
-    # ``projects/<project>/locations/<location>``; empty for Express mode and for
-    # a custom base URL, which is treated as the collection root.
+    # ``projects/<project>/locations/<location>``；Express 模式以及
+    # 自定义 base URL 时为空，此时把 base URL 视为集合根。
     projectPath: str
     headers: dict[str, str]
 
@@ -118,11 +115,11 @@ async def create_client(
     env: ProviderEnv | None = None,
     identity: ClientIdentity | None = None,
 ) -> GoogleVertexClient:
-    """Vertex client authenticated with Application Default Credentials."""
+    """使用 Application Default Credentials 鉴权的 Vertex 客户端。"""
     access_token = await get_google_access_token(env)
     base_url, api_version, project_path = _resolve_endpoint(model, project, location)
     headers = _build_headers(model, options_headers, identity)
-    # The SDK only adds auth headers that the caller did not set.
+    # SDK 只添加调用方未设置的鉴权请求头。
     if not _has_header(headers, "authorization"):
         headers["Authorization"] = f"Bearer {access_token}"
     return GoogleVertexClient(
@@ -139,7 +136,7 @@ def create_client_with_api_key(
     options_headers: ProviderHeaders | None = None,
     identity: ClientIdentity | None = None,
 ) -> GoogleVertexClient:
-    """Vertex client in Express mode, authenticated with an API key."""
+    """Express 模式下使用 API key 鉴权的 Vertex 客户端。"""
     base_url, api_version, project_path = _resolve_endpoint(model, None, None)
     headers = _build_headers(model, options_headers, identity)
     if not _has_header(headers, "x-goog-api-key"):
@@ -157,12 +154,12 @@ def _resolve_endpoint(
     project: str | None,
     location: str | None,
 ) -> tuple[str, str, str]:
-    """``(baseUrl, apiVersion, projectPath)`` for the request, as the SDK builds it."""
+    """请求的 ``(baseUrl, apiVersion, projectPath)``，与 SDK 构建方式一致。"""
     base_url = resolve_custom_base_url(model.get("baseUrl") or "")
     api_version = API_VERSION
     if base_url is not None:
-        # ResourceScope.COLLECTION: the base URL is already the collection root, so
-        # no project/location segment is prepended.
+        # ResourceScope.COLLECTION：base URL 已经是集合根，因此
+        # 不前置 project/location 段。
         if base_url_includes_api_version(base_url):
             api_version = ""
         return base_url.rstrip("/"), api_version, ""
@@ -202,7 +199,7 @@ def base_url_includes_api_version(base_url: str) -> bool:
 
 
 def build_request_url(client: GoogleVertexClient, model_id: str) -> str:
-    """The ``streamGenerateContent`` URL for one request."""
+    """一次请求的 ``streamGenerateContent`` URL。"""
     model_path = to_vertex_model_path(model_id)
     segments = [client["baseUrl"]]
     if client["apiVersion"]:
@@ -214,7 +211,7 @@ def build_request_url(client: GoogleVertexClient, model_id: str) -> str:
 
 
 def to_vertex_model_path(model_id: str) -> str:
-    """The model resource path the SDK derives from a model id."""
+    """SDK 从模型 ID 推导出的模型资源路径。"""
     if not model_id or ".." in model_id or "?" in model_id or "&" in model_id:
         raise RuntimeError("invalid model parameter")
     if model_id.startswith(("publishers/", "projects/", "models/")):
@@ -273,7 +270,7 @@ def build_params(
     context: TranscriptContext,
     options: GoogleVertexOptions | None = None,
 ) -> dict[str, Any]:
-    """Build the ``GenerateContentParameters`` shape (``config`` included)."""
+    """构建 ``GenerateContentParameters`` 形状（包含 ``config``）。"""
     options = options or {}
     contents = convert_messages(model, context)
     initial_system_message = get_initial_system_message(context["messages"])
@@ -335,7 +332,7 @@ def build_params(
 
 
 def to_request_body(params: dict[str, Any]) -> dict[str, Any]:
-    """Translate ``GenerateContentParameters`` into the REST request body."""
+    """把 ``GenerateContentParameters`` 转换为 REST 请求体。"""
     config: dict[str, Any] = params.get("config") or {}
     body: dict[str, Any] = {"contents": params.get("contents") or []}
     if system_instruction_value := config.get("systemInstruction"):
@@ -411,7 +408,7 @@ def stream(
     context: TranscriptContext,
     options: GoogleVertexOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """Stream a Vertex AI response."""
+    """流式传输 Vertex AI 响应。"""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     normalized_context = collapse_system_messages(context)
@@ -423,7 +420,7 @@ def stream(
         output = _create_output(model)
         try:
             api_key = resolve_api_key(options)
-            # Either a Vertex API key or ADC with project and location.
+            # 要么是 Vertex API key，要么是带 project 和 location 的 ADC。
             client = (
                 create_client_with_api_key(
                     model, api_key, options.get("headers"), options.get("identity")
@@ -499,8 +496,8 @@ def stream(
                 if not isinstance(chunk, dict):
                     continue
 
-                # ``responseId`` is an output-only field identifying each response;
-                # keep the first non-empty one from the stream.
+                # ``responseId`` 是标识每次响应的输出字段；
+                # 保留流中第一个非空值。
                 if not output.get("responseId") and chunk.get("responseId"):
                     output["responseId"] = chunk["responseId"]
                 candidates = chunk.get("candidates")
@@ -617,14 +614,14 @@ def stream(
                                     )
                                 current_block = None
 
-                            # Generate a unique ID when none is provided or the ID repeats.
+                            # 未提供 ID 或 ID 重复时生成唯一 ID。
                             provided_id = function_call.get("id")
                             needs_new_id = not provided_id or any(
                                 block["type"] == "toolCall"
                                 and block["id"] == provided_id
                                 for block in output["content"]
                             )
-                            # The TS adapter increments only when an ID is generated.
+                            # TS 适配器只在生成 ID 时递增。
                             if needs_new_id:
                                 tool_call_counter += 1
                                 tool_call_id = (
@@ -759,7 +756,7 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             signal = options.get("signal")
             output["stopReason"] = (
                 "aborted" if signal is not None and signal.aborted else "error"

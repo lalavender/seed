@@ -9,9 +9,9 @@ import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Required, TypedDict
 
-from agent.harness.frontmatter import parse_frontmatter
 from coding_agent.config import CONFIG_DIR_NAME
 from coding_agent.core.source_info import create_synthetic_source_info
+from coding_agent.utils.frontmatter import parse_frontmatter
 from coding_agent.utils.paths import resolve_path
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ class PromptTemplate(TypedDict, total=False):
     """Represents a prompt template loaded from a markdown file."""
 
     name: Required[str]
-    description: str
+    description: str | None
     argumentHint: str
     content: Required[str]
     sourceInfo: SourceInfo

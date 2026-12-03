@@ -18,7 +18,7 @@ class ProviderRetryOptions(TypedDict, total=False):
     maxRetries: int
     maxRetryDelayMs: int
     signal: AbortSignal
-    # HTTP statuses that fail at once although the default policy would retry them.
+    # 默认策略会重试，但应立即失败的 HTTP 状态码。
     noRetryStatuses: NotRequired[Sequence[int]]
 
 
@@ -35,7 +35,7 @@ def _is_provider_error(error: Any) -> bool:
 
 
 def _is_retryable_provider_error(error: Any) -> bool:
-    """Mirrors the pinned OpenAI/Anthropic SDK retry policy."""
+    """对应固定版本的 OpenAI/Anthropic SDK 重试策略。"""
     should_retry = lookup_header(error.headers, "x-should-retry")
     if should_retry == "true":
         return True
@@ -136,12 +136,9 @@ async def _abortable_sleep(ms: float, signal: AbortSignal | None = None) -> None
 async def retry_provider_request[T](
     request: Callable[[], Awaitable[T]], options: ProviderRetryOptions | None = None
 ) -> T:
-    """Reproduce the OpenAI/Anthropic SDK retry behavior with an interruptible backoff.
+    """用可中断的退避复现 OpenAI/Anthropic SDK 的重试行为。
 
-    Their built-in retry timers ignore the request signal, so callers must invoke
-    the SDK with ``maxRetries: 0`` and wrap the request with this helper.
-    Provider-requested delays above ``maxRetryDelayMs`` fail immediately (60
-    seconds by default); set it to zero to disable the limit.
+    它们的内置重试计时器忽略请求 signal，因此调用方必须以 ``maxRetries: 0`` 调用 SDK，并用此 helper 包装请求。provider 请求的延迟超过 ``maxRetryDelayMs`` 时立即失败（默认 60 秒）；设为 0 可禁用限制。
     """
     opts = options or {}
     signal = opts.get("signal")
@@ -150,7 +147,7 @@ async def retry_provider_request[T](
 
     while True:
         try:
-            # Each retry is a fresh request, so X-Stainless-Retry-Count remains zero.
+            # 每次重试都是新请求，因此 X-Stainless-Retry-Count 保持为 0。
             return await request()
         except Exception as error:
             if signal is not None and signal.aborted:
@@ -161,7 +158,7 @@ async def retry_provider_request[T](
                 or not _is_retryable_provider_error(error)
             ):
                 raise
-            status = error.status  # type: ignore[attr-defined]
+            status = getattr(error, "status", None)
             no_retry_statuses = opts.get("noRetryStatuses")
             if status is not None and no_retry_statuses and status in no_retry_statuses:
                 raise

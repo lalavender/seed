@@ -1,7 +1,4 @@
-"""Builds the JSON Schemas for model metadata and declares the matching Python
-types. The schemas and the types are written next to each other and kept in
-sync by hand.
-"""
+"""为模型元数据构建 JSON Schema，并声明匹配的 Python 类型。schema 和类型相邻编写，由人工保持同步。"""
 
 from collections.abc import Mapping
 from typing import Any, Literal, NotRequired, TypedDict
@@ -166,7 +163,7 @@ ModelInputLimitsSchema = open_object(
 )
 
 # ---------------------------------------------------------------------------
-# Types (TS: Static<typeof ...Schema>)
+# 类型（TS: Static<typeof ...Schema>）
 # ---------------------------------------------------------------------------
 
 type ThinkingLevel = Literal["minimal", "low", "medium", "high", "xhigh", "max"]
@@ -179,7 +176,7 @@ type ModelPromptCacheRetention = Literal["short", "long"]
 
 
 class ThinkingLevelMap(TypedDict, total=False):
-    """Provider value sent for each thinking level. ``None`` marks a level unsupported."""
+    """每个 thinking 级别发送给 provider 的值。``None`` 标记该级别不受支持。"""
 
     off: str | None
     minimal: str | None
@@ -191,14 +188,14 @@ class ThinkingLevelMap(TypedDict, total=False):
 
 
 class ModelPromptCache(TypedDict, total=False):
-    """Best-effort prompt cache lifetime in seconds for the short and long retention tiers."""
+    """short 和 long 保留层级的最佳努力 prompt 缓存生命周期（秒）。"""
 
     short: float
     long: float
 
 
 class ModelCostRates(TypedDict):
-    """Costs in USD per million tokens."""
+    """每百万 token 的美元成本。"""
 
     input: float
     output: float
@@ -207,7 +204,7 @@ class ModelCostRates(TypedDict):
 
 
 class ModelCostTier(ModelCostRates):
-    """Request-wide pricing tier, applied when total request input exceeds the threshold."""
+    """请求级定价层级，在请求总输入超过阈值时应用。"""
 
     inputTokensAbove: float
 
@@ -217,11 +214,11 @@ class ModelCost(ModelCostRates):
 
 
 class ModelImageResizeOptions(TypedDict, total=False):
-    """Cache-safe resize profile applied before a new image enters conversation history."""
+    """新图片进入对话历史前应用的缓存安全缩放配置。"""
 
     maxWidth: int
     maxHeight: int
-    maxBytes: int  # Maximum base64-encoded payload size in bytes.
+    maxBytes: int  # base64 编码载荷的最大字节数。
     jpegQuality: int  # 1-100
 
 
@@ -232,7 +229,7 @@ class ModelImageInputLimits(TypedDict, total=False):
 
 
 class ModelInputLimits(TypedDict, total=False):
-    """Provider input limits and cache-safe preprocessing metadata."""
+    """provider 输入限制和缓存安全预处理元数据。"""
 
-    maxRequestBytes: int  # Maximum serialized provider request size in bytes.
+    maxRequestBytes: int  # 序列化 provider 请求的最大字节数。
     images: ModelImageInputLimits

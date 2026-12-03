@@ -8,6 +8,7 @@ the loop; the sync path sleeps in place.
 """
 
 import asyncio
+import builtins
 import json
 import os
 import time
@@ -189,7 +190,7 @@ class FileAuthStorageBackend:
                 os.chmod(self.auth_path, 0o600)
             return locked.get("result")
         finally:
-            if release:
+            if release is not None:
                 release()
 
     async def withLockAsync(  # noqa: N802 - AuthStorageBackend 协议方法名
@@ -218,7 +219,7 @@ class FileAuthStorageBackend:
                 os.chmod(self.auth_path, 0o600)
             return locked.get("result")
         finally:
-            if release:
+            if release is not None:
                 with suppress(Exception):  # 解锁失败不得覆盖主路径结果
                     await release()
 
@@ -357,9 +358,9 @@ class AuthStorage:
         self.data.pop(provider, None)
         self.persist_provider_change(provider, None)
 
-    def list(self) -> list[str]:
+    def list(self) -> builtins.list[str]:
         """List all providers with credentials."""
-        return list(self.data.keys())
+        return builtins.list(self.data.keys())
 
     def has(self, provider: str) -> bool:
         """Check if credentials exist for a provider in auth.json."""
@@ -391,7 +392,7 @@ class AuthStorage:
         """Get all credentials (for passing to getOAuthApiKey)."""
         return {**self.data}
 
-    def drain_errors(self) -> list[BaseException]:
+    def drain_errors(self) -> builtins.list[BaseException]:
         drained = list(self.errors)
         self.errors = []
         return drained
@@ -432,7 +433,7 @@ class AuthStorage:
             if time.time() * 1000 < cred["expires"]:
                 return {
                     "result": {
-                        "apiKey": provider.get_api_key(cred),
+                        "apiKey": provider.get_api_key(cast(OAuthCredentials, cred)),
                         "newCredentials": cred,
                     }
                 }
@@ -518,7 +519,7 @@ class AuthStorage:
                     return None
             else:
                 # Token not expired, use current access token
-                return provider.get_api_key(cred)
+                return provider.get_api_key(cast(OAuthCredentials, cred))
 
         if options is not None and options.get("includeFallback") is False:
             return None
@@ -530,6 +531,6 @@ class AuthStorage:
 
         return None
 
-    def get_o_auth_providers(self) -> list[Any]:
+    def get_o_auth_providers(self) -> builtins.list[Any]:
         """Get all registered OAuth providers."""
         return get_o_auth_providers()

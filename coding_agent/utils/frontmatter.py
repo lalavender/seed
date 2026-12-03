@@ -1,7 +1,7 @@
-"""用于 skills 与 prompt template 的 YAML frontmatter 解析。
+"""YAML frontmatter 解析。
 
 PyYAML 是项目依赖。解析失败或顶层不是映射时元数据降级为空映射、正文照常
-返回，因此一行坏 YAML 不会让整个 skill 或模板被丢弃。
+返回，因此一行坏 YAML 不会让整个资源被丢弃。
 """
 
 from dataclasses import dataclass

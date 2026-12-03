@@ -314,7 +314,6 @@ class StreamOptions(ProviderRequestOptions[Model[Api]]):
     metadata: NotRequired[dict[str, Any]]
 
 
-# TS 中为 `StreamOptions & Record<string, unknown>`：这里允许额外键。
 type ProviderStreamOptions = StreamOptions
 
 
@@ -330,16 +329,20 @@ type DeferredCancelOptions = ProviderRequestOptions[Model[Api]]
 
 # 每个 API 的选项类型定义在各 API 实现模块里，尚未移植，
 # 因此此处保持不透明。将来替换为从 ai/api/* 导入。
-type AnthropicOptions = dict[str, Any]  # api/anthropic_messages.py
-type AzureOpenAIResponsesOptions = dict[str, Any]  # api/azure_openai_responses.py
-type BedrockOptions = dict[str, Any]  # api/bedrock_converse_stream.py
-type GoogleOptions = dict[str, Any]  # api/google_generative_ai.py
-type GoogleVertexOptions = dict[str, Any]  # api/google_vertex.py
-type MistralOptions = dict[str, Any]  # api/mistral_conversations.py
-type OpenAICodexResponsesOptions = dict[str, Any]  # api/openai_codex_responses.py
-type OpenAICompletionsOptions = dict[str, Any]  # api/openai_completions.py
-type OpenAIResponsesOptions = dict[str, Any]  # api/openai_responses.py
-type PiMessagesOptions = dict[str, Any]  # api/messages.py
+type AnthropicOptions = dict[str, Any]  # 实现见 api/anthropic_messages.py
+type AzureOpenAIResponsesOptions = dict[
+    str, Any
+]  # 实现见 api/azure_openai_responses.py
+type BedrockOptions = dict[str, Any]  # 实现见 api/bedrock_converse_stream.py
+type GoogleOptions = dict[str, Any]  # 实现见 api/google_generative_ai.py
+type GoogleVertexOptions = dict[str, Any]  # 实现见 api/google_vertex.py
+type MistralOptions = dict[str, Any]  # 实现见 api/mistral_conversations.py
+type OpenAICodexResponsesOptions = dict[
+    str, Any
+]  # 实现见 api/openai_codex_responses.py
+type OpenAICompletionsOptions = dict[str, Any]  # 实现见 api/openai_completions.py
+type OpenAIResponsesOptions = dict[str, Any]  # 实现见 api/openai_responses.py
+type PiMessagesOptions = dict[str, Any]  # 实现见 api/messages.py
 
 
 # 把已知 API 映射到各自完整的 provider 选项类型。
@@ -360,9 +363,7 @@ ApiOptionsMap = TypedDict(
     },
 )
 
-# TS 会把已知 API 解析为 `ApiOptionsMap[TApi]`，对自定义 API 字符串回退到
-# `StreamOptions & Record<string, unknown>`。此处各 API 选项类型不透明，
-# 所以统一用回退分支覆盖两种情况。
+
 type ApiStreamOptions[TApi: Api] = StreamOptions
 
 
@@ -569,8 +570,8 @@ class ImageContent(TypedDict):
     """base64 编码的图片内容块。"""
 
     type: Literal["image"]
-    data: str  # base64 encoded image data
-    mimeType: str  # e.g. "image/jpeg", "image/png"
+    data: str  # base64 编码的图片数据
+    mimeType: str  # 例如 "image/jpeg"、"image/png"
 
 
 class ToolCall(TypedDict):
@@ -593,10 +594,10 @@ class ToolCall(TypedDict):
 class Cost(TypedDict):
     """一次请求的费用明细。"""
 
-    input: float  # Catalog-derived input cost.
-    output: float  # Catalog-derived output cost.
-    cacheRead: float  # Catalog-derived cache-read cost.
-    cacheWrite: float  # Catalog-derived cache-write cost.
+    input: float  # 目录推导的输入成本。
+    output: float  # 目录推导的输出成本。
+    cacheRead: float  # 目录推导的缓存读取成本。
+    cacheWrite: float  # 目录推导的缓存写入成本。
     # 可得的最佳总额：provider 支持时用其结算成本，否则用目录估算值。
     total: float
     # `total` 为 provider 结算成本时为 true；为目录估算值时 false；
@@ -626,7 +627,7 @@ type StopReason = Literal[
 
 
 def empty_cost() -> Cost:
-    """A fresh zero ``Cost`` (pi-ai's ``EMPTY_USAGE.cost`` literal)."""
+    """一个新的零值 ``Cost``（pi-ai 的 ``EMPTY_USAGE.cost`` 字面量）。"""
     return {
         "input": 0.0,
         "output": 0.0,
@@ -637,7 +638,7 @@ def empty_cost() -> Cost:
 
 
 def empty_usage() -> Usage:
-    """A fresh zero ``Usage`` (pi-ai's ``EMPTY_USAGE`` literal)."""
+    """一个新的零值 ``Usage``（pi-ai 的 ``EMPTY_USAGE`` 字面量）。"""
     return {
         "input": 0,
         "output": 0,
@@ -688,7 +689,7 @@ class SystemMessage(TypedDict):
     toolsAdded: NotRequired[list[Tool]]
     # 从此刻起不再可用的工具。
     toolsRemoved: NotRequired[list[ToolReference]]
-    timestamp: int  # Unix timestamp in milliseconds
+    timestamp: int  # Unix 时间戳，单位毫秒
 
 
 class UserMessage(TypedDict):
@@ -696,7 +697,7 @@ class UserMessage(TypedDict):
 
     role: Literal["user"]
     content: str | list[TextContent | ImageContent]
-    timestamp: int  # Unix timestamp in milliseconds
+    timestamp: int  # Unix 时间戳，单位毫秒
 
 
 class AssistantMessage(TypedDict):
@@ -727,7 +728,7 @@ class AssistantMessage(TypedDict):
     # provider 对「模型是否显式结束本轮」的指示。
     # 仅为调试保留，不影响 agent 控制流。
     endTurn: NotRequired[bool]
-    timestamp: int  # Unix timestamp in ms when the request started.
+    timestamp: int  # 请求开始时的 Unix 时间戳，单位毫秒。
     # 从 `timestamp` 到响应结束的毫秒数，用单调时钟测得。
     # 仅当流看到该响应开始时的最后一条消息才设置；历史消息以及
     # 事后拉取的延迟结果缺省。
@@ -764,7 +765,7 @@ class ToolResultMessage[TDetails = JsonValue](TypedDict):
     role: Literal["toolResult"]
     toolCallId: str
     toolName: str
-    content: list[TextContent | ImageContent]  # Supports text and images.
+    content: list[TextContent | ImageContent]  # 支持文本和图片。
     details: NotRequired[TDetails]
     usage: NotRequired[
         Usage
@@ -773,7 +774,7 @@ class ToolResultMessage[TDetails = JsonValue](TypedDict):
         NestedToolCalls
     ]  # 该工具调用过的其他工具。仅保留在会话记录里，不发给模型。
     isError: bool
-    timestamp: int  # Unix timestamp in ms when the result was created.
+    timestamp: int  # 结果创建时的 Unix 时间戳，单位毫秒。
     durationMs: NotRequired[int]  # 工具执行的毫秒耗时，用单调时钟测得。
 
 
@@ -808,7 +809,7 @@ class AssistantImages(TypedDict):
     usage: NotRequired[Usage]
     stopReason: ImagesStopReason
     errorMessage: NotRequired[str]
-    timestamp: int  # Unix timestamp in milliseconds
+    timestamp: int  # Unix 时间戳，单位毫秒
 
 
 # ---------------------------------------------------------------------------
@@ -901,7 +902,7 @@ class ClassifierResult(TypedDict):
     usage: NotRequired[Usage]
     stopReason: ClassifierStopReason
     errorMessage: NotRequired[str]
-    timestamp: int  # Unix timestamp in milliseconds
+    timestamp: int  # Unix 时间戳，单位毫秒
 
 
 # ---------------------------------------------------------------------------
@@ -911,7 +912,7 @@ class ClassifierResult(TypedDict):
 # OpenAI 受限采样所用的语法变体。
 type GrammarFormat = Literal["openai_lark", "openai_regex"]
 
-type GrammarVariants = dict[GrammarFormat, str]  # Partial: every key optional
+type GrammarVariants = dict[GrammarFormat, str]  # 部分：每个键都是可选的
 
 
 class ConstrainedSamplingJsonSchema(TypedDict):

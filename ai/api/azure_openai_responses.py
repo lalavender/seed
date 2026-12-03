@@ -1,7 +1,4 @@
-"""Azure OpenAI Responses adapter. Reuses the shared Responses conversion and
-stream normalizer; Azure-specific bits are endpoint/deployment resolution and
-error formatting.
-"""
+"""Azure OpenAI Responses 适配器。复用共享的 Responses 转换和流归一化；Azure 特有部分是端点/部署解析和错误格式化。"""
 
 import asyncio
 import json
@@ -36,7 +33,6 @@ from .core.simple_options import build_base_options, resolve_sampling_params
 from .core.transport import open_sse_stream
 from .openai_prompt_cache import clamp_open_ai_prompt_cache_key
 from .openai_responses_shared import (
-    OpenAIResponsesStreamOptions,
     convert_responses_messages,
     convert_responses_tools,
     get_responses_tool_support,
@@ -44,7 +40,7 @@ from .openai_responses_shared import (
 )
 
 AZURE_TOOL_CALL_PROVIDERS = {"openai", "openai-codex", "opencode", "azure"}
-# OpenAI Responses rejects max_output_tokens below 16.
+# OpenAI Responses 拒绝低于 16 的 max_output_tokens。
 OPENAI_RESPONSES_MIN_OUTPUT_TOKENS = 16
 
 
@@ -100,7 +96,7 @@ def build_params(
     grammar_tool_input_properties: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     options = options or {}
-    compat: dict[str, Any] = cast("dict[str, Any]", model.get("compat") or {})
+    compat: dict[str, Any] = model.get("compat") or {}
     grammar_props = (
         grammar_tool_input_properties
         if grammar_tool_input_properties is not None
@@ -191,7 +187,7 @@ def build_params(
         elif "off" not in level_map or level_map["off"] is not None:
             params["reasoning"] = {"effort": level_map.get("off") or "none"}
 
-    # Last, so model and request sampling parameters override named request fields.
+    # 放在最后，使模型和请求采样参数覆盖命名的请求字段。
     sampling_params = resolve_sampling_params(
         model, reasoning_effort or "off", options.get("samplingParams")
     )
@@ -238,7 +234,7 @@ def stream(
     context: TranscriptContext,
     options: AzureOpenAIResponsesOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """Generate a response with the Azure OpenAI Responses API."""
+    """使用 Azure OpenAI Responses API 生成响应。"""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     normalized_context = resolve_transcript(
@@ -255,7 +251,7 @@ def stream(
             if not api_key:
                 raise RuntimeError(f"No API key for provider: {model['provider']}")
             client = create_client(model, api_key, options)
-            compat: dict[str, Any] = cast("dict[str, Any]", model.get("compat") or {})
+            compat: dict[str, Any] = model.get("compat") or {}
             grammar_tool_input_properties = create_grammar_tool_input_properties(
                 get_declared_tools(normalized_context["messages"]),
                 compat.get("supportsOpenAIGrammarTools", False),
@@ -322,22 +318,19 @@ def stream(
                 output,
                 event_stream,
                 cast("Model[Any]", model),
-                cast(
-                    "OpenAIResponsesStreamOptions",
-                    {
-                        "grammarToolInputProperties": grammar_tool_input_properties,
-                        **(
-                            {"onProviderStreamEvent": on_provider_stream_event}
-                            if (
-                                on_provider_stream_event := options.get(
-                                    "onProviderStreamEvent"
-                                )
+                {
+                    "grammarToolInputProperties": grammar_tool_input_properties,
+                    **(
+                        {"onProviderStreamEvent": on_provider_stream_event}
+                        if (
+                            on_provider_stream_event := options.get(
+                                "onProviderStreamEvent"
                             )
-                            is not None
-                            else {}
-                        ),
-                    },
-                ),
+                        )
+                        is not None
+                        else {}
+                    ),
+                },
             )
 
             signal = options.get("signal")
@@ -360,7 +353,7 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             signal = options.get("signal")
             output["stopReason"] = (
                 "aborted" if signal is not None and signal.aborted else "error"

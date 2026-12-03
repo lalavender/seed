@@ -313,10 +313,7 @@ async def stream_assistant_response(
     """
     # 若配置了上下文变换则应用（AgentMessage[] -> AgentMessage[]）
     messages = context["messages"]
-    transform_context = cast(
-        Callable[..., Awaitable[list[AgentMessage]]] | None,
-        config.get("transformContext"),
-    )
+    transform_context = config.get("transformContext")
     if transform_context:
         messages = await transform_context(messages, signal)
 
@@ -344,7 +341,7 @@ async def stream_assistant_response(
 
     # 解析 API key（对会过期的 token 很重要）
     resolved_api_key = None
-    get_api_key = cast(Callable[[str], Any] | None, config.get("getApiKey"))
+    get_api_key = config.get("getApiKey")
     if get_api_key:
         resolved_api_key = await maybe_await(get_api_key(config["model"]["provider"]))
     resolved_api_key = resolved_api_key or config.get("apiKey")
@@ -615,7 +612,10 @@ async def execute_tool_calls_parallel(
     async def _resolve(
         entry: FinalizedToolCall | Awaitable[FinalizedToolCall],
     ) -> FinalizedToolCall:
-        return entry if isinstance(entry, dict) else await entry
+        # TypedDict 与 Awaitable 在运行时都可能表现为 dict，ty 无法据此收窄。
+        if isinstance(entry, dict):
+            return cast("FinalizedToolCall", entry)
+        return await cast("Awaitable[FinalizedToolCall]", entry)
 
     ordered_finalized_calls = await asyncio.gather(
         *(_resolve(entry) for entry in finalized_calls)

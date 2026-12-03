@@ -23,12 +23,6 @@ from ..utils.fs_watch import (
 )
 
 
-class GitPaths(Protocol):
-    repoDir: str  # noqa: N815 - GitPaths 协议字段名
-    commonGitDir: str  # noqa: N815 - GitPaths 协议字段名
-    headPath: str  # noqa: N815 - GitPaths 协议字段名
-
-
 def _exists(path: str) -> bool:
     return os.path.exists(path)
 
@@ -149,7 +143,7 @@ class _FilePoller:
             return None
 
     def _run(self, interval: float) -> None:
-        previous = self._previous
+        previous = self._stats()
         while not self._stop.wait(interval):
             current = self._stats()
             if current is None or previous is None:

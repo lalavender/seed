@@ -31,11 +31,14 @@ from .types import (
     ExtensionUIContext,
     ExtensionUIDialogOptions,
     ExtensionWidgetOptions,
+    ForkHandlerOptions,
     InputEventResult,
     InputSource,
     LoadExtensionsResult,
     MessageEndEvent,
     MessageRenderer,
+    NavigateTreeOptions,
+    NewSessionHandlerOptions,
     ProjectTrustContext,
     ProjectTrustEvent,
     ProviderConfig,
@@ -43,6 +46,7 @@ from .types import (
     RegisteredTool,
     ResolvedCommand,
     SessionShutdownEvent,
+    SwitchSessionOptions,
     ToolCallEvent,
     ToolCallEventResult,
     ToolResultEvent,
@@ -319,10 +323,15 @@ class _ExtensionContext:
     ``bindCore``/``setUIContext`` 做出的变更会被反映出来。
     """
 
-    def __init__(self, runner: ExtensionRunner) -> None:
+    def __init__(
+        self,
+        runner: ExtensionRunner,
+        get_system_prompt: Callable[[], str] | None = None,
+    ) -> None:
         self._runner = runner
         # 上游在上下文创建时捕获 ``const getModel = this.getModel``。
         self._getModel = runner.get_model
+        self._getSystemPrompt = get_system_prompt or runner.getSystemPromptFn
 
     @property
     def ui(self) -> ExtensionUIContext:
@@ -394,7 +403,7 @@ class _ExtensionContext:
 
     def getSystemPrompt(self) -> str:  # noqa: N802 - 扩展 API/协议名
         self._runner.assert_active()
-        return self._runner.getSystemPromptFn()
+        return self._getSystemPrompt()
 
 
 class _ExtensionCommandContext(_ExtensionContext):
@@ -409,28 +418,34 @@ class _ExtensionCommandContext(_ExtensionContext):
         return await self._runner.waitForIdleFn()
 
     async def newSession(  # noqa: N802 - 扩展 API/协议名
-        self, options: dict[str, Any] | None = None
+        self, options: NewSessionHandlerOptions | None = None
     ) -> dict[str, bool]:
         self._runner.assert_active()
         return await self._runner.newSessionHandler(options)
 
     async def fork(
-        self, entry_id: str, options: dict[str, Any] | None = None
+        self,
+        entryId: str,
+        options: ForkHandlerOptions | None = None,  # noqa: N803
     ) -> dict[str, bool]:
         self._runner.assert_active()
-        return await self._runner.forkHandler(entry_id, options)
+        return await self._runner.forkHandler(entryId, options)
 
     async def navigateTree(  # noqa: N802 - 扩展 API/协议名
-        self, target_id: str, options: dict[str, Any] | None = None
+        self,
+        targetId: str,
+        options: NavigateTreeOptions | None = None,  # noqa: N803
     ) -> dict[str, bool]:
         self._runner.assert_active()
-        return await self._runner.navigateTreeHandler(target_id, options)
+        return await self._runner.navigateTreeHandler(targetId, options)
 
     async def switchSession(  # noqa: N802 - 扩展 API/协议名
-        self, session_path: str, options: dict[str, Any] | None = None
+        self,
+        sessionPath: str,
+        options: SwitchSessionOptions | None = None,  # noqa: N803
     ) -> dict[str, bool]:
         self._runner.assert_active()
-        return await self._runner.switchSessionHandler(session_path, options)
+        return await self._runner.switchSessionHandler(sessionPath, options)
 
     async def reload(self) -> None:
         self._runner.assert_active()
@@ -783,9 +798,11 @@ class ExtensionRunner:
 
     # ---------------------------------------------------------------- contexts
 
-    def create_context(self) -> ExtensionContext:
+    def create_context(
+        self, get_system_prompt: Callable[[], str] | None = None
+    ) -> ExtensionContext:
         """为事件处理器与工具执行创建 ``ExtensionContext``。"""
-        return _ExtensionContext(self)
+        return _ExtensionContext(self, get_system_prompt)
 
     def create_command_context(self) -> ExtensionCommandContext:
         return _ExtensionCommandContext(self)
@@ -1034,13 +1051,12 @@ class ExtensionRunner:
         system_prompt_options: BuildSystemPromptOptions,
     ) -> BeforeAgentStartCombinedResult | None:
         current_system_prompt = system_prompt
-        ctx = self.create_context()
 
         def getSystemPrompt() -> str:  # noqa: N802 - 扩展 API/协议名
             self.assert_active()
             return current_system_prompt
 
-        ctx.getSystemPrompt = getSystemPrompt  # type: ignore[method-assign]
+        ctx = self.create_context(getSystemPrompt)
         messages: list[Any] = []
         system_prompt_modified = False
 

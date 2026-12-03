@@ -1,5 +1,6 @@
 """OAuth 浏览器页面。"""
 
+import html
 from typing import NotRequired, TypedDict
 
 LOGO_SVG = (
@@ -74,22 +75,12 @@ class PageOptions(TypedDict):
     details: NotRequired[str]
 
 
-def _escape_html(value: str) -> str:
-    return (
-        value.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-        .replace("'", "&#39;")
-    )
-
-
 def _render_page(options: PageOptions) -> str:
-    title = _escape_html(options["title"])
-    heading = _escape_html(options["heading"])
-    message = _escape_html(options["message"])
+    title = html.escape(options["title"])
+    heading = html.escape(options["heading"])
+    message = html.escape(options["message"])
     details = (
-        _escape_html(details_value)
+        html.escape(details_value)
         if (details_value := options.get("details"))
         else None
     )

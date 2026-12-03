@@ -1,7 +1,4 @@
-"""Streams the ``pi-messages`` protocol: one POST of ``{model, context, options}`` to
-``<baseUrl>/messages``, answered by an SSE stream of serialized assistant-message
-events plus a terminal ``done``/``error`` event.
-"""
+"""流式传输 ``pi-messages`` 协议：向 ``<baseUrl>/messages`` 发送一次 ``{model, context, options}`` POST，由 SSE 流返回序列化的 assistant 消息事件，以及终止性的 ``done``/``error`` 事件。"""
 
 import asyncio
 import json
@@ -47,12 +44,12 @@ type PiMessagesToolChoice = (
 class PiMessagesOptions(StreamOptions, total=False):
     reasoning: ThinkingLevel
     toolChoice: PiMessagesToolChoice
-    # Ask the backend for debug metadata (e.g. routing response headers).
+    # 向后端请求调试元数据（例如路由响应头）。
     debug: bool
 
 
 class PiMessagesRewriteImpact(TypedDict):
-    """Impact summary of a server-side message rewrite (e.g. a gateway policy)."""
+    """服务端消息改写（例如网关策略）的影响摘要。"""
 
     policyId: str
     policyVersion: int
@@ -62,13 +59,13 @@ class PiMessagesRewriteImpact(TypedDict):
     systemPromptChanged: bool
 
 
-#: Serialized assistant-message event sent by a pi-messages backend.
+#: pi-messages 后端发送的序列化 assistant 消息事件。
 #:
-#: The wire payload is JSON discriminated by ``type``: ``start``, ``text_start``,
-#: ``text_delta``, ``text_end``, ``thinking_start``, ``thinking_delta``,
-#: ``thinking_end``, ``toolcall_start``, ``toolcall_delta``, ``toolcall_end``,
-#: ``done``, and ``error``.
-#: The port keeps it as a plain object because adapters forward it untouched.
+#: 线载荷是 JSON，按 ``type`` 区分：``start``、``text_start``、
+#: 事件包括 ``text_delta``、``text_end``、``thinking_start``、``thinking_delta``；
+#: 以及 ``thinking_end``、``toolcall_start``、``toolcall_delta``、``toolcall_end``。
+#: ``done`` 和 ``error``。
+#: 移植版保持为普通对象，因为适配器会原样转发。
 type PiMessagesEvent = dict[str, Any]
 
 
@@ -340,7 +337,7 @@ def resolve_cache_retention(
 ) -> CacheRetention | None:
     if cache_retention:
         return cache_retention
-    # Backend defaults apply when unset; only the legacy env opt-in is mapped.
+    # 未设置时使用后端默认值；只映射旧版环境变量 opt-in。
     return (
         "long"
         if get_provider_env_value("SEED_CACHE_RETENTION", env) == "long"
@@ -485,7 +482,7 @@ def stream(
             raise RuntimeError(
                 f"{model['provider']} stream ended without a terminal event"
             )
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             signal = options.get("signal")
             event_stream.push(
                 create_error_event(model, error, signal is not None and signal.aborted)

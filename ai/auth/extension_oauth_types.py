@@ -7,7 +7,7 @@ from ..utils.abort_signal import AbortSignal
 
 
 class OAuthPrompt(TypedDict, total=False):
-    """Legacy extension OAuth prompt."""
+    """旧版扩展 OAuth 提示。"""
 
     message: str
     placeholder: str
@@ -15,20 +15,20 @@ class OAuthPrompt(TypedDict, total=False):
 
 
 class OAuthAuthInfo(TypedDict, total=False):
-    """Legacy extension OAuth authorization link."""
+    """旧版扩展 OAuth 授权链接。"""
 
     url: str
     instructions: str
 
 
 class OAuthDeviceCodeInfo(TypedDict):
-    """Legacy extension OAuth device-code notification."""
+    """旧版扩展 OAuth 设备码通知。"""
 
     userCode: str
     verificationUri: str
-    # Offer best-effort browser opening on user confirmation. Defaults to true.
+    # 在用户确认时提供尽力而为的浏览器打开。默认 true。
     openBrowserOnConfirm: NotRequired[bool]
-    # Offer copying of userCode on user confirmation. Defaults to true.
+    # 在用户确认时提供复制 userCode。默认 true。
     copyCodeOnConfirm: NotRequired[bool]
     intervalSeconds: NotRequired[float]
     expiresInSeconds: NotRequired[float]
@@ -45,7 +45,7 @@ class OAuthSelectPrompt(TypedDict):
 
 
 class OAuthLoginCallbacks(Protocol):
-    """Callback surface retained only for coding-agent extension compatibility."""
+    """仅为 coding-agent 扩展兼容性保留的回调接口。"""
 
     signal: AbortSignal | None
 

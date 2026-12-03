@@ -16,14 +16,6 @@ class KeybindingDefinition:
     description: str | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class KeybindingConflict:
-    """A key claimed by more than one user binding."""
-
-    key: KeyId
-    keybindings: list[str]
-
-
 #: Registry of keybinding ids to their definitions.
 KeybindingDefinitions = dict[str, KeybindingDefinition]
 #: User overrides keyed by keybinding id; ``None`` means "unset".
@@ -121,29 +113,10 @@ class KeybindingsManager:
         self._definitions = definitions
         self._user_bindings: KeybindingsConfig = dict(user_bindings or {})
         self._keys_by_id: dict[str, list[KeyId]] = {}
-        self._conflicts: list[KeybindingConflict] = []
         self._rebuild()
 
     def _rebuild(self) -> None:
         self._keys_by_id.clear()
-        self._conflicts = []
-
-        # User claims in insertion order, mirroring the upstream Set ordering so
-        # conflict reports stay deterministic.
-        user_claims: dict[KeyId, list[str]] = {}
-        for keybinding, keys in self._user_bindings.items():
-            if keybinding not in self._definitions:
-                continue
-            for key in _normalize_keys(keys):
-                claimants = user_claims.setdefault(key, [])
-                if keybinding not in claimants:
-                    claimants.append(keybinding)
-
-        for key, keybindings in user_claims.items():
-            if len(keybindings) > 1:
-                self._conflicts.append(
-                    KeybindingConflict(key=key, keybindings=list(keybindings))
-                )
 
         for keybinding, definition in self._definitions.items():
             user_keys = self._user_bindings.get(keybinding)
@@ -165,25 +138,10 @@ class KeybindingsManager:
         """Return the keys currently bound to ``keybinding``."""
         return list(self._keys_by_id.get(keybinding, ()))
 
-    def get_definition(self, keybinding: str) -> KeybindingDefinition | None:
-        """Return the definition for ``keybinding``, if any."""
-        return self._definitions.get(keybinding)
-
-    def get_conflicts(self) -> list[KeybindingConflict]:
-        """Return conflicts among user bindings (defaults never conflict)."""
-        return [
-            KeybindingConflict(key=conflict.key, keybindings=list(conflict.keybindings))
-            for conflict in self._conflicts
-        ]
-
     def set_user_bindings(self, user_bindings: KeybindingsConfig) -> None:
         """Replace the user bindings and rebuild the resolved keys."""
         self._user_bindings = dict(user_bindings)
         self._rebuild()
-
-    def get_user_bindings(self) -> KeybindingsConfig:
-        """Return a copy of the user bindings."""
-        return dict(self._user_bindings)
 
     def get_resolved_bindings(self) -> KeybindingsConfig:
         """Return the effective binding for every defined keybinding."""

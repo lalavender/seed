@@ -1,1 +1,1 @@
-"""Built-in image API providers."""
+"""内置图片 API provider。"""

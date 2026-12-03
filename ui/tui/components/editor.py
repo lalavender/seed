@@ -7,7 +7,7 @@ import re
 import threading
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import regex
 
@@ -720,7 +720,7 @@ class Editor(Component, Focusable):
 
     def _deliver_autocomplete_async(
         self,
-        finished: object,
+        finished: Any,
         request_id: int,
         signal: CancellationToken,
         snapshot: tuple[str, int, int],
@@ -909,12 +909,6 @@ class Editor(Component, Focusable):
     def get_expanded_text(self) -> str:
         """Return the text with paste markers expanded to their content."""
         return self._expand_paste_markers("\n".join(self._state.lines))
-
-    def get_lines(self) -> list[str]:
-        return list(self._state.lines)
-
-    def get_cursor(self) -> dict[str, int]:
-        return {"line": self._state.cursor_line, "col": self._state.cursor_col}
 
     def set_text(self, text: str) -> None:
         self.cancel_autocomplete()

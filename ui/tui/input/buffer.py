@@ -327,11 +327,6 @@ class StdinBuffer:
             self._paste_buffer = ""
             self._pending_kitty_printable_codepoint = None
 
-    def get_buffer(self) -> str:
-        """Return the currently buffered (incomplete) input."""
-        with self._lock:
-            return self._buffer
-
     def destroy(self) -> None:
         """Release timers and buffered state."""
         self.clear()

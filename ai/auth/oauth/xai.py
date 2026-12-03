@@ -21,7 +21,7 @@ XAI_CLIENT_ID = "b1a00492-073a-47ea-816f-4c329264a828"
 XAI_SCOPE = "openid profile email offline_access grok-cli:access api:access"
 XAI_DEVICE_CODE_URL = "https://auth.x.ai/oauth2/device/code"
 XAI_TOKEN_URL = "https://auth.x.ai/oauth2/token"
-# Refresh slightly before the reported expiry to avoid using a token that dies mid-request.
+# 在报告过期前稍作提前刷新，避免使用会在请求中途失效的 token。
 REFRESH_SKEW_MS = 5 * 60 * 1000
 DEFAULT_TOKEN_LIFETIME_SECONDS = 3600
 
@@ -50,7 +50,7 @@ def positive_number(body: dict[str, Any], field: str) -> float:
 
 
 def validate_verification_uri(raw: str) -> str:
-    """Force the verification URI to be https so a malicious response cannot open something else."""
+    """强制验证 URI 使用 https，使恶意响应无法打开其他内容。"""
     try:
         parts = urlsplit(raw)
     except ValueError:
@@ -96,8 +96,8 @@ def request_failure(action: str, response: HttpResponse) -> RuntimeError:
 
 
 def parse_device_code(body: dict[str, Any]) -> XaiDeviceCode:
-    # RFC 8628 allows interval 0 (no minimum wait); fall back to the poller's
-    # default instead of failing on non-positive or malformed values.
+    # RFC 8628 允许 interval 0（无最小等待）；对非正数或格式错误的值，
+    # 回退到轮询器的默认值而不是失败。
     interval = body.get("interval")
     interval_seconds = (
         interval
@@ -131,7 +131,7 @@ def credentials_from_token_response(
     body: dict[str, Any], previous_refresh_token: str | None = None
 ) -> OAuthCredential:
     access = required_string(body, "access_token")
-    # xAI may omit refresh_token on refresh when the token is not rotated.
+    # xAI 在 token 未轮换时刷新可能省略 refresh_token。
     refresh = (
         previous_refresh_token
         if body.get("refresh_token") is None and previous_refresh_token

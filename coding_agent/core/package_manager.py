@@ -1,6 +1,6 @@
 """Npm/git/local package resolution.
 
-- ``ignore`` uses ``agent.harness._ignore.IgnoreMatcher`` (gitignore subset).
+- ``ignore`` uses ``coding_agent.utils.ignore.IgnoreMatcher`` (gitignore subset).
 - ``minimatch``/``glob`` are replaced by a small in-module matcher and
   :mod:`glob` (same ``*``/``**``/``?``/``[]``/``{a,b}`` semantics).
 - ``semver`` range logic is a local subset (``*``, ``^``, ``~``, comparators,
@@ -22,19 +22,19 @@ import json
 import os
 import re
 import shutil
-import sys
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from functools import cmp_to_key
 from typing import TYPE_CHECKING, Any, Literal, Protocol, Required, TypedDict, cast
 
-from agent.harness.ignore import IgnoreMatcher
+from ai.utils.provider_env import get_process_env
 from coding_agent.config import CONFIG_DIR_NAME
 from coding_agent.core.gitignore import add_ignore_rules
 from coding_agent.core.output_guard import is_stdout_taken_over
 from coding_agent.env import offline_mode_enabled
 from coding_agent.utils.child_process import spawn_process_sync
 from coding_agent.utils.git import GitSource, parse_git_url
+from coding_agent.utils.ignore import IgnoreMatcher
 from coding_agent.utils.paths import (
     canonicalize_path,
     is_local_path,
@@ -505,20 +505,8 @@ def _minimatch(path: str, pattern: str) -> bool:
 
 
 def get_env() -> dict[str, str]:
-    """``process.env``, falling back to ``/proc/self/environ`` on bare Linux."""
-    if sys.platform != "linux" or len(os.environ) > 0:
-        return dict(os.environ)
-    try:
-        with open("/proc/self/environ", "rb") as handle:
-            data = handle.read().decode("utf-8", "replace")
-    except OSError:
-        return dict(os.environ)
-    env: dict[str, str] = {}
-    for entry in data.split("\0"):
-        index = entry.find("=")
-        if index > 0:
-            env[entry[:index]] = entry[index + 1 :]
-    return env
+    """``process.env``，Linux 裸装环境下回退到 ``/proc/self/environ``。"""
+    return get_process_env()
 
 
 def get_home_dir() -> str:

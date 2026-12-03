@@ -1,8 +1,6 @@
-"""Compatibility detection for the OpenAI completions adapter.
+"""OpenAI completions 适配器的兼容性检测。
 
-``detectCompat()`` / ``getCompat()``. Kept in its own module because every
-conversion helper needs the resolved compat, and the adapter file itself is
-still growing.
+``detectCompat()`` / ``getCompat()``。放在独立模块中，因为每个转换 helper 都需要解析后的 compat，而适配器文件本身仍在增长。
 """
 
 from typing import Literal, NotRequired, TypedDict, cast
@@ -27,7 +25,7 @@ type ThinkingFormat = Literal[
 
 
 class ResolvedOpenAICompletionsCompat(TypedDict):
-    """``OpenAICompletionsCompat`` with every field the adapter reads resolved."""
+    """``OpenAICompletionsCompat`` 中适配器读取的每个字段都已解析。"""
 
     supportsStore: bool
     supportsDeveloperRole: bool
@@ -64,10 +62,9 @@ class ResolvedOpenAICompletionsCompat(TypedDict):
 def detect_compat(
     model: Model[Literal["openai-completions"]],
 ) -> ResolvedOpenAICompletionsCompat:
-    """Auto-detect compatibility settings from provider name and baseUrl.
+    """根据 provider 名称和 baseUrl 自动检测兼容性设置。
 
-    Used as the base when ``model.compat`` is not set; explicit ``model.compat``
-    entries override these detected values.
+    当未设置 ``model.compat`` 时作为基础；显式 ``model.compat`` 条目会覆盖这些检测值。
     """
     provider = model["provider"]
     base_url = model["baseUrl"]
@@ -176,7 +173,7 @@ def detect_compat(
         "chatTemplateArgs": {},
         "zaiToolStream": False,
         "supportsThinkingTokenBudget": False,
-        # OpenAI compatibility alone does not imply strict JSON-schema tool support.
+        # 仅 OpenAI 兼容并不代表支持严格 JSON-schema 工具。
         "supportsStrictMode": False,
         "supportsOpenAIGrammarTools": False,
         "supportsMidConvoSystemMessages": False,
@@ -199,7 +196,7 @@ def detect_compat(
 def get_compat(
     model: Model[Literal["openai-completions"]],
 ) -> ResolvedOpenAICompletionsCompat:
-    """Resolved compatibility settings: auto-detected, then overridden by ``model.compat``."""
+    """解析后的兼容性设置：先自动检测，再由 ``model.compat`` 覆盖。"""
     detected = detect_compat(model)
     explicit = model.get("compat")
     if not explicit:
@@ -217,7 +214,10 @@ def get_compat(
         "supportsReasoningEffort": bool(pick("supportsReasoningEffort")),
         "supportsUsageInStreaming": bool(pick("supportsUsageInStreaming")),
         "supportsFinishReason": bool(pick("supportsFinishReason")),
-        "maxTokensField": pick("maxTokensField"),  # type: ignore[typeddict-item]
+        "maxTokensField": cast(
+            'Literal["max_completion_tokens", "max_tokens"]',
+            pick("maxTokensField"),
+        ),
         "requiresToolResultName": bool(pick("requiresToolResultName")),
         "requiresAssistantAfterToolResult": bool(
             pick("requiresAssistantAfterToolResult")
@@ -230,7 +230,7 @@ def get_compat(
         "requiresReasoningContentOnAssistantMessages": bool(
             pick("requiresReasoningContentOnAssistantMessages")
         ),
-        "thinkingFormat": pick("thinkingFormat"),  # type: ignore[typeddict-item]
+        "thinkingFormat": cast(ThinkingFormat, pick("thinkingFormat")),
         "openRouterRouting": explicit.get("openRouterRouting") or {},
         "vercelGatewayRouting": explicit.get("vercelGatewayRouting")
         or detected["vercelGatewayRouting"],
@@ -269,7 +269,7 @@ def get_compat(
 def resolve_cache_retention(
     cache_retention: CacheRetention | None = None, env: ProviderEnv | None = None
 ) -> CacheRetention:
-    """``resolveCacheRetention()`` from the adapter: explicit value, then env, then "short"."""
+    """适配器中的 ``resolveCacheRetention()``：显式值，然后环境变量，然后 "short"。"""
     if cache_retention:
         return cache_retention
     if get_provider_env_value("SEED_CACHE_RETENTION", env) == "long":

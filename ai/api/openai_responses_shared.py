@@ -1,6 +1,4 @@
-"""Message/tool conversion and the response stream normalizer shared by the
-OpenAI Responses adapters (OpenAI, Azure, Codex).
-"""
+"""OpenAI Responses 适配器（OpenAI、Azure、Codex）共享的消息/工具转换和响应流归一化。"""
 
 import json
 from collections.abc import AsyncIterable, Callable
@@ -44,7 +42,7 @@ from .core.constrained_sampling import (
 from .core.transform_messages import transform_messages
 
 # =============================================================================
-# Utilities
+# 工具函数
 # =============================================================================
 
 
@@ -77,7 +75,7 @@ def parse_text_signature(signature: str | None) -> dict[str, Any] | None:
 def convert_tool_result_output(
     model: Model[Api], content: list[TextContent | ImageContent]
 ) -> str | list[dict[str, Any]]:
-    """Tool result output: a string, or text/image parts for vision models."""
+    """工具结果输出：字符串，或视觉模型的文本/图片片段。"""
     text_result = "\n".join(
         block["text"] for block in content if block["type"] == "text"
     )
@@ -114,14 +112,14 @@ class OpenAIResponsesStreamOptions(TypedDict, total=False):
 class ConvertResponsesMessagesOptions(TypedDict, total=False):
     includeSystemPrompt: bool
     grammarToolInputProperties: dict[str, str]
-    # Whether later system messages are sent in place; otherwise they are folded
-    # into the leading prompt.
+    # 后续 system 消息是否原地发送；否则会折叠
+    # 到开头的 prompt 中。
     supportsMidConvoSystemMessages: bool
     supportsAdditionalTools: bool
     supportsToolSearch: bool
     toolOptions: ConvertResponsesToolsOptions
-    # Effort for the reply being generated. When set, the thinking level is sent
-    # as configuration_update items instead of a changing reasoning.effort.
+    # 正在生成的回复的 effort。设置后，thinking 级别会以
+    # configuration_update 项发送，而不是变化的 reasoning.effort。
     configurationUpdateEffort: str
 
 
@@ -133,20 +131,16 @@ class ConvertResponsesToolsOptions(TypedDict, total=False):
 
 
 # =============================================================================
-# Message conversion
+# 消息转换
 # =============================================================================
 
 
 def get_responses_tool_support(
     options: dict[str, Any],
 ) -> TranscriptToolSupport:
-    """How a Responses transport expresses tool changes.
+    """Responses 传输如何表达工具变更。
 
-    ``additional_tools`` items accumulate: a later item adds tools and replaces
-    same-name definitions from earlier items, but cannot replace a top-level tool
-    or remove any tool. Every tool is therefore declared in ``additional_tools``
-    items, and removals are announced as text. Synthetic tool search can only add
-    tools. Without mid-conversation system messages there is nothing to anchor.
+    ``additional_tools`` 项会累积：后面的项添加工具并替换之前同名定义，但不能替换顶层工具或移除任何工具。因此每个工具都在 ``additional_tools`` 项中声明，移除则以文本通知。合成的工具搜索只能添加工具。没有会话中途 system 消息时，就没有可锚定的内容。
     """
     if options.get("supportsMidConvoSystemMessages") and options.get(
         "supportsAdditionalTools"
@@ -181,7 +175,7 @@ def convert_responses_messages(
     allowed_tool_call_providers: set[str],
     options: ConvertResponsesMessagesOptions | None = None,
 ) -> list[dict[str, Any]]:
-    """Convert a transcript to OpenAI Responses input items."""
+    """把对话记录转换为 OpenAI Responses 输入项。"""
     options = options or {}
     normalized_context = resolve_transcript(
         context, options.get("supportsMidConvoSystemMessages")
@@ -216,7 +210,7 @@ def convert_responses_messages(
             if is_foreign_tool_call
             else normalize_id_part(item_id)
         )
-        # The Responses API requires item ids to start with "fc".
+        # Responses API 要求 item id 以 "fc" 开头。
         if not normalized_item_id.startswith("fc_"):
             normalized_item_id = normalize_id_part(f"fc_{normalized_item_id}")
         return f"{normalized_call_id}|{normalized_item_id}"
@@ -231,11 +225,11 @@ def convert_responses_messages(
         normalized_context["messages"], tool_support
     )
     declared_additional_tools = {"value": False}
-    # Tools announced as removed and not declared again since.
+    # 已宣布移除且此后未再声明的工具。
     unavailable_tools: set[str] = set()
     tool_options = options.get("toolOptions") or {}
 
-    compat = cast("dict[str, Any]", model.get("compat") or {})
+    compat = model.get("compat") or {}
     instruction_role = (
         "developer"
         if model.get("reasoning") and compat.get("supportsDeveloperRole") is not False
@@ -309,8 +303,8 @@ def convert_responses_messages(
 
         if msg["role"] == "system":
             system_message: SystemMessage = msg
-            # transformMessages keeps system messages in order, so their position
-            # matches the transcript.
+            # transformMessages 保持 system 消息的顺序，因此它们的位置
+            # 与对话记录一致。
             anchors_tool_changes = (
                 system_index >= transcript_tools["foldedSystemMessages"]
             )
@@ -324,8 +318,8 @@ def convert_responses_messages(
                     else render_system_message_update(system_message)
                 ]
                 if anchors_tool_changes:
-                    # A redefinition is a removal plus an addition of the same name;
-                    # only true removals are announced.
+                    # 重定义是移除加同名添加；
+                    # 只有真正的移除才会被宣布。
                     added = {
                         tool["name"]
                         for tool in (system_message.get("toolsAdded") or [])
@@ -337,8 +331,8 @@ def convert_responses_messages(
                     ]
                     if removed:
                         parts.append(render_tool_removal_notice(removed))
-                    # Recorded after this message's additions, whose notice precedes
-                    # this removal notice.
+                    # 记录在本消息的添加之后，这些添加的通知先于
+                    # 本次移除通知。
                     unavailable_tools.update(removed)
                 text = "\n\n".join(part for part in parts if part)
                 if text:
@@ -405,7 +399,7 @@ def convert_responses_messages(
                         else f"msg_pi_{msg_index}_{text_block_index}"
                     )
                     text_block_index += 1
-                    # OpenAI requires ids to be at most 64 characters.
+                    # OpenAI 要求 id 最多 64 个字符。
                     msg_id = (parsed_signature or {}).get("id")
                     if not msg_id:
                         msg_id = fallback_message_id
@@ -438,9 +432,9 @@ def convert_responses_messages(
                     custom_input_property = grammar_props.get(tool_call["name"])
                     item_id: str | None = item_id_raw
 
-                    # For different-model messages, drop the id to avoid pairing
-                    # validation. Also drop ids that do not match the replayed item
-                    # type: function_call ids must be fc_*, custom_tool_call ctc_*.
+                    # 对不同模型的消息，丢弃 id 以避免配对
+                    # 校验。也丢弃与重放 item 类型不匹配的 id：
+                    # function_call id 必须是 fc_*，custom_tool_call 是 ctc_*。
                     item_id_prefix = "fc_" if custom_input_property is None else "ctc_"
                     if is_different_model or not (item_id or "").startswith(
                         item_id_prefix
@@ -533,7 +527,7 @@ def convert_responses_messages(
 
 
 # =============================================================================
-# Tool conversion
+# 工具转换
 # =============================================================================
 
 
@@ -589,12 +583,12 @@ def convert_responses_tools(
 
 
 # =============================================================================
-# Stream processing
+# 流处理
 # =============================================================================
 
 
 class _Slot:
-    """One output slot: a thinking/text block or a tool call with its stream state."""
+    """一个输出槽：thinking/text 块，或带流状态的工具调用。"""
 
     __slots__ = ("block", "content_index", "input", "type")
 
@@ -636,7 +630,7 @@ def _send_custom_input(
 def append_custom_input(
     block: dict[str, Any], input: dict[str, Any], delta: str
 ) -> str | None:
-    """Append to a streaming custom tool input; returns the matching JSON piece."""
+    """追加到流式 custom 工具输入；返回匹配的 JSON 片段。"""
     return _send_custom_input(
         block,
         input,
@@ -647,7 +641,7 @@ def append_custom_input(
 def close_custom_input(
     block: dict[str, Any], input: dict[str, Any], final_input: str | None
 ) -> str | None:
-    """Close a custom tool input with the provider's complete input, if it sent one."""
+    """用 provider 提供的完整输入关闭 custom 工具输入（如果提供了）。"""
     return _send_custom_input(
         block,
         input,
@@ -687,11 +681,11 @@ async def process_responses_stream(
     model: Model[Api],
     options: OpenAIResponsesStreamOptions | None = None,
 ) -> None:
-    """Normalize Responses stream events into seed assistant message events."""
+    """把 Responses 流事件归一化为 seed assistant 消息事件。"""
     options = options or {}
     saw_terminal_response_event = False
     output_slots: dict[int, _Slot] = {}
-    # Tool calls whose output_item.done has not arrived yet.
+    # 尚未收到 output_item.done 的工具调用。
     unfinished_tool_calls: set[int] = set()
     reasoning_blocks_by_id: dict[str, dict[str, Any]] = {}
 
@@ -801,8 +795,8 @@ async def process_responses_stream(
         return output_slots.get(output_index) or create_slot(output_index, item)
 
     def backfill_reasoning_signatures(response_output: list[dict[str, Any]]) -> None:
-        # Azure OpenAI can omit reasoning.encrypted_content from
-        # response.output_item.done and provide it only in the terminal response.
+        # Azure OpenAI 可能从 response.output_item.done 中省略
+        # reasoning.encrypted_content，只在最终响应中提供。
         for item in response_output:
             if item.get("type") != "reasoning" or not item.get("encrypted_content"):
                 continue
@@ -831,7 +825,7 @@ async def process_responses_stream(
             cache_write_tokens = input_details.get("cache_write_tokens") or 0
             output_details = usage.get("output_tokens_details") or {}
             output["usage"] = {
-                # OpenAI includes cached and cache-write tokens in input_tokens.
+                # OpenAI 的 input_tokens 包含缓存读取和缓存写入 token。
                 "input": max(
                     0,
                     (usage.get("input_tokens") or 0)
@@ -862,8 +856,8 @@ async def process_responses_stream(
             )
             apply_pricing(output["usage"], service_tier)
 
-        # Map status to stop reason. For incomplete responses, retain the
-        # provider's specific reason so truncation and filtering stay distinct.
+        # 把状态映射为停止原因。对不完整响应，保留
+        # provider 的具体原因，使截断和过滤保持区分。
         status = response.get("status")
         incomplete_details = response.get("incomplete_details") or {}
         incomplete_reason = (
@@ -1116,8 +1110,8 @@ async def process_responses_stream(
         raise RuntimeError(
             "OpenAI Responses stream ended before a terminal response event"
         )
-    # The agent runs every tool call in the final message. Refuse to hand over
-    # calls whose output_item.done never arrived.
+    # agent 会执行最终消息中的每个工具调用。拒绝转交
+    # 那些 output_item.done 从未到达的调用。
     if output["stopReason"] == "toolUse":
         for block in output["content"]:
             if block["type"] == "toolCall" and id(block) in unfinished_tool_calls:

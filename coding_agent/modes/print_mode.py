@@ -4,9 +4,9 @@ import asyncio
 import signal as signal_module
 import sys
 from collections.abc import Callable
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, TypedDict, cast
 
-from ai.types import ImageContent
+from ai.types import AssistantMessage, ImageContent
 
 from ..core.agent_session_runtime import AgentSessionRuntime
 from ..core.output_guard import flush_raw_stdout, write_raw_stdout
@@ -23,10 +23,10 @@ class PrintModeOptions(TypedDict, total=False):
     messages: list[str]
     """Array of additional prompts to send after initialMessage."""
 
-    initialMessage: str
+    initialMessage: str | None
     """First message to send (may contain @file content)."""
 
-    initialImages: list[ImageContent]
+    initialImages: list[ImageContent] | None
     """Images to attach to the initial message."""
 
 
@@ -86,11 +86,14 @@ async def run_print_mode(
             except ValueError:
                 # Not the main thread: Python cannot own signal handlers here.
                 continue
-            signal_cleanup_handlers.append(
-                lambda _signal_number=signal_number, _previous=previous: (
-                    signal_module.signal(_signal_number, _previous)
-                )
-            )
+
+            def restore_signal(
+                _signal_number: int = signal_number,
+                _previous: Any = previous,
+            ) -> None:
+                signal_module.signal(_signal_number, _previous)
+
+            signal_cleanup_handlers.append(restore_signal)
 
     async def rebind_session() -> None:
         nonlocal session, unsubscribe
@@ -192,7 +195,7 @@ async def run_print_mode(
             last_message = state.messages[-1] if state.messages else None
 
             if last_message is not None and last_message.get("role") == "assistant":
-                assistant_msg = last_message
+                assistant_msg = cast("AssistantMessage", last_message)
                 stop_reason = assistant_msg.get("stopReason")
                 if stop_reason == "error" or stop_reason == "aborted":
                     print(
@@ -203,7 +206,7 @@ async def run_print_mode(
                 else:
                     for content in assistant_msg.get("content") or []:
                         if content.get("type") == "text":
-                            write_raw_stdout(f"{content.get('text')}\n")  # type: ignore[union-attr]
+                            write_raw_stdout(f"{content.get('text')}\n")
 
         return exit_code
     except Exception as error:  # noqa: BLE001 - 顶层错误直接打印并返回非零退出码

@@ -31,16 +31,16 @@ UNSUPPORTED_STRICT_SCHEMA_KEYS = (
 
 
 class UnsupportedStrictJsonSchemaError(Exception):
-    """The schema is outside the strict JSON-schema subset a provider accepts."""
+    """该 schema 超出了 provider 接受的严格 JSON schema 子集。"""
 
 
 def _json(value: Any) -> str:
-    """``JSON.stringify``: compact, UTF-8 literal."""
+    """``JSON.stringify``：紧凑的 UTF-8 字面量。"""
     return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
 
 
 def _json_string_content(value: str) -> str:
-    """``JSON.stringify(value).slice(1, -1)``: a JSON string literal without its quotes."""
+    """``JSON.stringify(value).slice(1, -1)``：去掉引号的 JSON 字符串字面量。"""
     return _json(value)[1:-1]
 
 
@@ -88,7 +88,7 @@ def make_json_schema_node_strict(
     schema: Any,
     is_unsupported_keyword: UnsupportedStrictSchemaKeywordCheck | None = None,
 ) -> None:
-    """Convert one schema node in place to the strict subset (OpenAI strict mode)."""
+    """就地把一个 schema 节点转换为严格子集（OpenAI 严格模式）。"""
     if not is_json_schema_object(schema):
         raise UnsupportedStrictJsonSchemaError("boolean schemas are unsupported")
     for key in UNSUPPORTED_STRICT_SCHEMA_KEYS:
@@ -101,8 +101,8 @@ def make_json_schema_node_strict(
                     f"{key}: {_json(value)} is unsupported"
                 )
 
-    # OpenAI strict mode rejects nodes without a type; a bare enum counts as typed,
-    # a bare const does not.
+    # OpenAI 严格模式拒绝没有 type 的节点；裸 enum 算有类型，
+    # 裸 const 不算。
     if (
         schema.get("type") is None
         and schema.get("anyOf") is None
@@ -169,7 +169,7 @@ def make_strict_json_schema(
     schema: Any,
     is_unsupported_keyword: UnsupportedStrictSchemaKeywordCheck | None = None,
 ) -> dict[str, Any]:
-    """Convert a tool schema to the strict subset expected by provider constrained sampling."""
+    """把工具 schema 转换为 provider 受限采样期望的严格子集。"""
     cloned = copy.deepcopy(schema)
     if not is_json_schema_object(cloned):
         raise UnsupportedStrictJsonSchemaError("root schema must have type object")
@@ -180,7 +180,7 @@ def make_strict_json_schema(
 
 
 def prefers_json_schema_strict_sampling(tool: Tool) -> bool:
-    """Whether a tool asks for strict sampling only when possible (``strict: "prefer"``)."""
+    """工具是否只在可能时请求严格采样（``strict: "prefer"``）。"""
     config = tool.get("constrainedSampling")
     return bool(
         isinstance(config, dict)
@@ -202,7 +202,7 @@ class GrammarConstrainedSampling(TypedDict):
 
 @dataclass
 class GrammarToolInputJsonBuffer:
-    """Streaming state for a grammar tool call's single string input property."""
+    """grammar 工具调用单个字符串输入属性的流式状态。"""
 
     input: str = ""
     started: bool = False
@@ -214,7 +214,7 @@ def get_grammar_tool_input(
 ) -> str:
     input = arguments_.get(input_property)
     if not isinstance(input, str):
-        raise RuntimeError(  # noqa: TRY004 - matches the upstream message contract
+        raise RuntimeError(  # noqa: TRY004 - 与上游消息契约保持一致
             f'Grammar tool call "{tool_name}" requires argument "{input_property}" to be a string.'
         )
     return input
@@ -223,9 +223,9 @@ def get_grammar_tool_input(
 def append_grammar_tool_input_json_delta(
     buffer: GrammarToolInputJsonBuffer, input_property: str, input_delta: str
 ) -> str | None:
-    """Append ``inputDelta`` to a streaming grammar tool input; returns the matching JSON text piece.
+    """把 ``inputDelta`` 追加到流式 grammar 工具输入；返回匹配的 JSON 文本片段。
 
-    Costs time linear in the delta, never in the input so far.
+    耗时与 delta 长度线性相关，与目前已累积的输入无关。
     """
     if buffer.closed:
         raise RuntimeError(
@@ -242,11 +242,9 @@ def append_grammar_tool_input_json_delta(
 def close_grammar_tool_input_json(
     buffer: GrammarToolInputJsonBuffer, input_property: str, final_input: str | None
 ) -> str | None:
-    """Close a streaming grammar tool input; returns the rest of its JSON arguments text.
+    """关闭流式 grammar 工具输入；返回其 JSON 参数文本的剩余部分。
 
-    ``finalInput`` is the complete input when the provider sends one; it must
-    continue the input streamed so far. Closing again with the same input returns
-    None.
+    ``finalInput`` 是 provider 发送的完整输入；它必须接续已流式传输的输入。用相同输入再次关闭会返回 None。
     """
     if buffer.closed:
         if final_input is None or final_input == buffer.input:
@@ -268,7 +266,7 @@ def close_grammar_tool_input_json(
 def grammar_tool_input_json_start(
     buffer: GrammarToolInputJsonBuffer, input_property: str
 ) -> str:
-    """The opening of the JSON arguments text, once."""
+    """JSON 参数文本的开头，只返回一次。"""
     if buffer.started:
         return ""
     buffer.started = True
@@ -309,10 +307,9 @@ def resolve_json_schema_strict_sampling(
     supports_strict_mode: bool,
     is_unsupported_keyword: UnsupportedStrictSchemaKeywordCheck | None = None,
 ) -> bool | None:
-    """Whether a JSON-schema tool is sent in strict mode.
+    """JSON-schema 工具是否以严格模式发送。
 
-    ``isUnsupportedKeyword`` lets a provider reject extra keywords its strict mode
-    does not accept, so "prefer" tools fall back to non-strict.
+    ``isUnsupportedKeyword`` 让 provider 拒绝其严格模式不接受的额外关键字，因此 "prefer" 工具会回退到非严格模式。
     """
     config = tool.get("constrainedSampling")
     if not isinstance(config, dict) or config.get("type") != "json_schema":

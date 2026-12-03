@@ -29,22 +29,10 @@ class FakeTerminal:
     def kitty_protocol_active(self) -> bool:
         return False
 
-    def move_by(self, lines: int) -> None:
-        pass
-
     def hide_cursor(self) -> None:
         pass
 
     def show_cursor(self) -> None:
-        pass
-
-    def clear_line(self) -> None:
-        pass
-
-    def clear_from_cursor(self) -> None:
-        pass
-
-    def clear_screen(self) -> None:
         pass
 
     def set_title(self, title: str) -> None:

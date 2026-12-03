@@ -29,7 +29,7 @@ class BashResult(TypedDict, total=False):
     exitCode: int | None
     cancelled: bool
     truncated: bool
-    fullOutputPath: str
+    fullOutputPath: str | None
 
 
 def _utf16_len(text: str) -> int:

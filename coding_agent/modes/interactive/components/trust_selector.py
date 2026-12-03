@@ -1,7 +1,7 @@
 """项目信任选择器。"""
 
 from collections.abc import Callable
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from ui.tui import Container, Spacer, Text, get_keybindings
 
@@ -159,7 +159,7 @@ class TrustSelectorComponent(Container):
                 self.onSelectCallback(
                     {
                         "trusted": selected["trusted"],
-                        "updates": selected.get("updates") or [],
+                        "updates": cast("list[object]", selected.get("updates") or []),
                     }
                 )
         elif kb.matches(key_data, "tui.select.cancel"):

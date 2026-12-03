@@ -58,14 +58,25 @@ func TestRemoveWorkspaceKeepsFilesAndSelectsNeighbor(t *testing.T) {
 	}
 }
 
-func TestRemoveLastWorkspaceIgnored(t *testing.T) {
-	a := &app{side: sidebar.New(), config: config.Store{
-		Path: filepath.Join(t.TempDir(), "settings.json"),
-	}}
+func TestRemoveLastWorkspaceFallsBackToDefault(t *testing.T) {
+	store := config.Store{Path: filepath.Join(t.TempDir(), "settings.json")}
+	defaultDir := filepath.Join(t.TempDir(), ".seed", "workspace")
+	a := &app{
+		side:                     sidebar.New(),
+		config:                   store,
+		defaultWorkspaceOverride: defaultDir,
+	}
 	a.rememberWorkspace("/tmp/only-ws")
 	sidebar.RemoveNow(a, &a.side, "/tmp/only-ws")
-	if len(a.side.Workspaces) != 1 || a.side.Workspaces[0] != "/tmp/only-ws" {
-		t.Fatalf("最后一个工作区不应移除：%v", a.side.Workspaces)
+	want := sidebar.NormalizeWorkspace(defaultDir)
+	if len(a.side.Workspaces) != 1 || a.side.Workspaces[0] != want {
+		t.Fatalf("移除最后工作区后应使用默认工作区：%v", a.side.Workspaces)
+	}
+	if a.pending == nil || a.pending.workspace != want {
+		t.Fatalf("草稿应迁移到默认工作区：%+v", a.pending)
+	}
+	if saved := store.Load(); len(saved.Desktop.Workspaces) != 1 || saved.Desktop.Workspaces[0] != want {
+		t.Fatalf("默认工作区未写入配置：%+v", saved)
 	}
 }
 
@@ -79,5 +90,108 @@ func TestRemoveWorkspaceReplacesDraft(t *testing.T) {
 	sidebar.RemoveNow(a, &a.side, "/tmp/removed-ws")
 	if a.pending == nil || a.pending.workspace != "/tmp/keep-ws" {
 		t.Fatalf("草稿应迁移到剩余工作区：%+v", a.pending)
+	}
+}
+
+func TestNewAppDoesNotReAddRemovedLaunchWorkspace(t *testing.T) {
+	store := config.Store{Path: filepath.Join(t.TempDir(), "settings.json")}
+	removed := t.TempDir()
+	keep := t.TempDir()
+	if err := store.SaveDesktop(config.DesktopSettings{Workspaces: []string{keep}}); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(Options{Workspace: removed}, store)
+	want := sidebar.NormalizeWorkspace(keep)
+	if len(a.side.Workspaces) != 1 || a.side.Workspaces[0] != want {
+		t.Fatalf("启动工作区不应重新加入已移除的工作区：%v", a.side.Workspaces)
+	}
+	if a.pending == nil || a.pending.workspace != want {
+		t.Fatalf("草稿应使用保留的工作区：%+v", a.pending)
+	}
+}
+
+func TestNewAppUsesDefaultWorkspaceOnFirstRun(t *testing.T) {
+	store := config.Store{Path: filepath.Join(t.TempDir(), "settings.json")}
+	defaultDir := filepath.Join(t.TempDir(), ".seed", "workspace")
+	a := newApp(Options{DefaultWorkspace: defaultDir}, store)
+	want := sidebar.NormalizeWorkspace(defaultDir)
+	if len(a.side.Workspaces) != 1 || a.side.Workspaces[0] != want {
+		t.Fatalf("首次启动应使用默认工作区：%v", a.side.Workspaces)
+	}
+	if a.pending == nil || a.pending.workspace != want {
+		t.Fatalf("首次启动草稿应使用默认工作区：%+v", a.pending)
+	}
+	if _, err := os.Stat(defaultDir); err != nil {
+		t.Fatalf("默认工作区未创建：%v", err)
+	}
+}
+
+func TestNewAppUsesExplicitWorkspaceOnFirstRun(t *testing.T) {
+	store := config.Store{Path: filepath.Join(t.TempDir(), "settings.json")}
+	launch := t.TempDir()
+	defaultDir := t.TempDir()
+	a := newApp(Options{Workspace: launch, DefaultWorkspace: defaultDir}, store)
+	want := sidebar.NormalizeWorkspace(launch)
+	if len(a.side.Workspaces) != 1 || a.side.Workspaces[0] != want {
+		t.Fatalf("显式工作区应优先于默认工作区：%v", a.side.Workspaces)
+	}
+	if a.pending == nil || a.pending.workspace != want {
+		t.Fatalf("显式工作区应作为草稿工作区：%+v", a.pending)
+	}
+}
+
+func TestPrepareDefaultWorkspaceUsesHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	got := prepareDefaultWorkspace("")
+	want := filepath.Join(home, ".seed", "workspace")
+	if got != want {
+		t.Fatalf("默认工作区 = %q，期望 %q", got, want)
+	}
+	if _, err := os.Stat(want); err != nil {
+		t.Fatalf("默认工作区未创建：%v", err)
+	}
+}
+
+func TestNewAppUsesLaunchWorkspaceWhenStillSaved(t *testing.T) {
+	store := config.Store{Path: filepath.Join(t.TempDir(), "settings.json")}
+	other := t.TempDir()
+	launch := t.TempDir()
+	if err := store.SaveDesktop(config.DesktopSettings{
+		Workspaces: []string{other, launch},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(Options{Workspace: launch}, store)
+	want := sidebar.NormalizeWorkspace(launch)
+	if len(a.side.Workspaces) != 2 {
+		t.Fatalf("已保存的工作区数量不符：%v", a.side.Workspaces)
+	}
+	if a.pending == nil || a.pending.workspace != want {
+		t.Fatalf("启动工作区仍在列表中时应作为草稿工作区：%+v", a.pending)
+	}
+}
+
+func TestRemovedWorkspaceStaysRemovedAfterRestart(t *testing.T) {
+	store := config.Store{Path: filepath.Join(t.TempDir(), "settings.json")}
+	removed := t.TempDir()
+	keep := t.TempDir()
+	if err := store.SaveDesktop(config.DesktopSettings{
+		Workspaces: []string{removed, keep},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(Options{}, store)
+	wantRemoved := sidebar.NormalizeWorkspace(removed)
+	wantKeep := sidebar.NormalizeWorkspace(keep)
+	sidebar.RemoveNow(a, &a.side, wantRemoved)
+
+	restarted := newApp(Options{}, store)
+	if len(restarted.side.Workspaces) != 1 || restarted.side.Workspaces[0] != wantKeep {
+		t.Fatalf("重启后已移除的工作区不应出现：%v", restarted.side.Workspaces)
+	}
+	if restarted.pending == nil || restarted.pending.workspace != wantKeep {
+		t.Fatalf("重启后草稿应使用剩余工作区：%+v", restarted.pending)
 	}
 }

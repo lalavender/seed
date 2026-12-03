@@ -8,10 +8,8 @@ _UNPAIRED_SURROGATE = re.compile(
 
 
 def sanitize_surrogates(text: str) -> str:
-    """Remove unpaired Unicode surrogates.
+    """移除未配对的 Unicode surrogate。
 
-    Unpaired surrogates make JSON serialization fail in many provider APIs.
-    Properly paired surrogates (emoji and other characters outside the Basic
-    Multilingual Plane) are preserved.
+    未配对的 surrogate 会让许多 provider API 的 JSON 序列化失败。正确配对的 surrogate（emoji 和其他基本多文种平面之外的字符）会保留。
     """
     return _UNPAIRED_SURROGATE.sub("", text)

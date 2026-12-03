@@ -1,6 +1,6 @@
-"""Thinking-level helpers.
+"""Thinking 级别 helper。
 
-They live here and ``ai.models`` will re-export them once it exists.
+它们放在这里，``ai.models`` 存在后会重新导出。
 """
 
 from typing import Any
@@ -20,7 +20,7 @@ EXTENDED_THINKING_LEVELS: list[ModelThinkingLevel] = [
 
 
 def get_supported_thinking_levels(model: Model[Any]) -> list[ModelThinkingLevel]:
-    """The thinking levels this model accepts. Models without reasoning support only "off"."""
+    """此模型接受的 thinking 级别。不支持 reasoning 的模型只有 "off"。"""
     if not model.get("reasoning"):
         return ["off"]
 
@@ -29,7 +29,7 @@ def get_supported_thinking_levels(model: Model[Any]) -> list[ModelThinkingLevel]
     for level in EXTENDED_THINKING_LEVELS:
         mapped = level_map.get(level)
         if mapped is None and level in level_map:
-            continue  # explicitly marked unsupported
+            continue  # 显式标记为不支持
         if level in ("xhigh", "max") and mapped is None:
             continue
         supported.append(level)
@@ -39,7 +39,7 @@ def get_supported_thinking_levels(model: Model[Any]) -> list[ModelThinkingLevel]
 def clamp_thinking_level(
     model: Model[Any], level: ModelThinkingLevel
 ) -> ModelThinkingLevel:
-    """The closest level the model supports, preferring higher levels over lower ones."""
+    """模型支持的最接近级别，优先更高级别而不是更低级别。"""
     available_levels = get_supported_thinking_levels(model)
     if level in available_levels:
         return level
@@ -59,7 +59,7 @@ def clamp_thinking_level(
 
 
 def models_are_equal(a: Any, b: Any) -> bool:
-    """Whether two models are the same type, id, and provider."""
+    """两个模型是否具有相同的类型、ID 和 provider。"""
     if not a or not b:
         return False
     return (

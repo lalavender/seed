@@ -1,6 +1,4 @@
-"""The Radius gateway publishes its catalog at ``/v1/config``; an OAuth credential
-may embed a cached copy, which the provider restores before any network access.
-"""
+"""Radius 网关在 ``/v1/config`` 发布目录；OAuth 凭据可能内嵌缓存副本，provider 在任何网络访问前恢复它。"""
 
 import json
 from typing import Any, TypedDict, cast

@@ -72,6 +72,21 @@ def test_self_update_plan(monkeypatch) -> None:
     assert plan["shouldRun"] is True
 
 
+def test_pip_update_command_isolated() -> None:
+    """pip 步骤必须隔离环境与工作目录：否则工作区的 pip/ 会顶替真正的 pip。"""
+    plan: SelfUpdatePlan = {
+        "version": "0.2.0",
+        "tag": "v0.2.0",
+        "shouldRun": True,
+    }
+    command = get_self_update_command("pip", plan)
+    assert command is not None
+    step = command["steps"][0]
+    args = step["args"]
+    assert args is not None
+    assert args[:4] == ["-E", "-P", "-m", "pip"]
+
+
 def test_desktop_update_has_no_command() -> None:
     plan: SelfUpdatePlan = {
         "version": "0.2.0",

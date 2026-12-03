@@ -1,8 +1,4 @@
-"""
-
-The TypeSafe System One classifier protocol: one POST per classification, with
-the transport describing the service-specific URL, envelope, and output shape.
-"""
+"""TypeSafe System One 分类器协议：每次分类一次 POST，由传输描述服务特定的 URL、信封和输出形状。"""
 
 import time
 from collections.abc import Callable
@@ -31,24 +27,24 @@ DEFAULT_MAX_RETRIES = 2
 
 
 class SystemOneWireRequest(TypedDict):
-    """TypeSafe System One request body without the transport-specific envelope."""
+    """不含传输特定信封的 TypeSafe System One 请求体。"""
 
     state: dict[str, Any]
     questions: dict[str, Any]
 
 
 class SystemOneTransport(TypedDict):
-    """Differences between services that serve System One models."""
+    """提供 System One 模型的服务之间的差异。"""
 
-    # Classifier API implemented by this transport.
+    # 此传输实现的 Classifier API。
     api: ClassifierApi
-    # Service name used in error messages.
+    # 错误消息中使用的服务名。
     label: str
-    # Absolute request URL.
+    # 绝对请求 URL。
     url: Callable[[ClassifierModel[ClassifierApi]], str]
-    # Wraps the System One request in the service's request envelope.
+    # 把 System One 请求包装进服务的请求信封。
     payload: Callable[[ClassifierModel[ClassifierApi], SystemOneWireRequest], Any]
-    # Extracts the System One output (``{answers, usage}``) from the response envelope.
+    # 从响应信封中提取 System One 输出（``{answers, usage}``）。
     output: Callable[[Any], dict[str, Any]]
 
 
@@ -125,7 +121,7 @@ def _token_count(value: Any) -> int:
 
 
 def parse_usage(value: Any, model: ClassifierModel[ClassifierApi]) -> Usage | None:
-    """Usage from System One's ``{input_tokens, output_tokens}``, priced like chat usage."""
+    """来自 System One ``{input_tokens, output_tokens}`` 的 usage，按 chat usage 的方式计价。"""
     if not is_record(value) or (
         value.get("input_tokens") is None and value.get("output_tokens") is None
     ):
@@ -151,7 +147,7 @@ def parse_usage(value: Any, model: ClassifierModel[ClassifierApi]) -> Usage | No
 
 
 def wire_request(context: ClassifierContext) -> SystemOneWireRequest:
-    """Map public ``bool`` questions to TypeSafe's wire-level ``noul`` type."""
+    """把公开的 ``bool`` 问题映射为 TypeSafe 线格式的 ``noul`` 类型。"""
     questions: dict[str, Any] = {}
     for id, question in context["questions"].items():
         if question["type"] == "bool":
@@ -188,7 +184,7 @@ async def classify_system_one(
     context: ClassifierContext,
     options: ClassifierOptions | None,
 ) -> ClassifierResult:
-    """Run one System One classification over ``transport``."""
+    """通过 ``transport`` 运行一次 System One 分类。"""
     options = options or {}
     output: ClassifierResult = {
         "api": model["api"],
@@ -260,13 +256,13 @@ async def classify_system_one(
             )
 
         result = transport["output"](response.body)
-        # Set before parsing answers: a request with malformed answers was still billed.
+        # 在解析答案前设置：答案格式错误的请求仍会被计费。
         usage = parse_usage(result.get("usage"), model)
         if usage is not None:
             output["usage"] = usage
         output["answers"] = parse_answers(label, result.get("answers"), context)
         return output
-    except Exception as error:  # noqa: BLE001 - the result carries the failure
+    except Exception as error:  # noqa: BLE001 - 结果会携带失败信息
         signal = options.get("signal")
         output["stopReason"] = (
             "aborted" if signal is not None and signal.aborted else "error"

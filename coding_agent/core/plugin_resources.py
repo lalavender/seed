@@ -9,9 +9,8 @@
 import os
 import re
 import shutil
-from typing import Any, Literal, TypedDict, cast
+from typing import Any, Literal, TypedDict
 
-from agent.harness.frontmatter import parse_frontmatter
 from coding_agent.config import CONFIG_DIR_NAME
 from coding_agent.core.package_manager import (
     MissingSourceAction,
@@ -22,6 +21,7 @@ from coding_agent.core.package_manager import (
 from coding_agent.core.resource_loader import DefaultResourceLoader
 from coding_agent.core.settings_manager import SettingsManager
 from coding_agent.core.skills import MAX_NAME_LENGTH
+from coding_agent.utils.frontmatter import parse_frontmatter
 from coding_agent.utils.paths import canonicalize_path, resolve_path, to_posix_path
 
 ResourceScope = Literal["global", "project"]
@@ -172,7 +172,7 @@ def _find_resource(
     return None
 
 
-def _resource_key(kind: ResourceKind) -> str:
+def _resource_key(kind: ResourceKind) -> Literal["skills", "extensions"]:
     return "skills" if kind == "skill" else "extensions"
 
 
@@ -261,7 +261,7 @@ async def set_plugin_resource_enabled(
     """切换资源的启用状态；包提供的资源不支持单独切换。"""
     resolved = await loader.packageManager.resolve(on_missing=_skip_missing)
     key = _resource_key(kind)
-    resource = _find_resource(cast(list[ResolvedResource], resolved[key]), path)
+    resource = _find_resource(resolved[key], path)
     if resource is None:
         raise RuntimeError("找不到要修改的资源")
     metadata = resource["metadata"]
@@ -418,7 +418,7 @@ async def delete_plugin_resource(
     """删除自动发现目录中的资源，或从 settings 中移除显式添加的路径。"""
     resolved = await loader.packageManager.resolve(on_missing=_skip_missing)
     key = _resource_key(kind)
-    resource = _find_resource(cast(list[ResolvedResource], resolved[key]), path)
+    resource = _find_resource(resolved[key], path)
     if resource is None:
         raise RuntimeError("找不到要删除的资源")
     metadata = resource["metadata"]

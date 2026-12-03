@@ -4,6 +4,7 @@ import (
 	myui "github.com/egoist/mygo/ui"
 
 	"seed-desktop/internal/domain"
+	"seed-desktop/internal/ui/components"
 )
 
 // JumpState 是下一帧要执行的跳转；由 ui.app 在视图构建阶段消费。
@@ -37,21 +38,20 @@ func ToTurn(j *JumpState, delta int) {
 }
 
 // Handle 在视图构建阶段消费跳转请求；列表的滚动请求必须从视图发出。
-func Handle(j *JumpState, state *domain.SessionState, list *myui.ListState, expanded map[string]bool) {
+func Handle(j *JumpState, rows []components.TranscriptRow, list *myui.ListState, expanded map[string]bool) {
 	if j.Block != "" {
 		id := j.Block
 		j.Block = ""
-		if index := BlockIndex(state.Blocks, id); index >= 0 {
-			switch state.Blocks[index].Kind {
-			case domain.BlockThinking, domain.BlockTool:
-				expanded[id] = true
+		if index := components.TranscriptRowIndex(rows, id); index >= 0 {
+			if row := rows[index]; row.Kind == components.RowProcess {
+				expanded[row.ID] = true
 			}
 			list.ScrollTo(index, myui.Start)
 		}
 	}
 	if j.Turn != 0 {
 		first, _ := list.Visible()
-		if index := turnTarget(state.Blocks, first, j.Turn); index >= 0 {
+		if index := turnTarget(rows, first, j.Turn); index >= 0 {
 			list.ScrollTo(index, myui.Start)
 		}
 		j.Turn = 0
@@ -76,14 +76,14 @@ func BlockIndex(blocks []domain.Block, id string) int {
 	return -1
 }
 
-// turnTarget 从当前可见首行出发找上一条或下一条用户消息。
-func turnTarget(blocks []domain.Block, first, delta int) int {
-	if len(blocks) == 0 || delta == 0 {
+// turnTarget 从当前可见首行出发找上一条或下一条用户消息所在行。
+func turnTarget(rows []components.TranscriptRow, first, delta int) int {
+	if len(rows) == 0 || delta == 0 {
 		return -1
 	}
 	if delta > 0 {
-		for i := max(first+1, 0); i < len(blocks); i++ {
-			if blocks[i].Kind == domain.BlockUser {
+		for i := max(first+1, 0); i < len(rows); i++ {
+			if rows[i].Kind == components.RowUser {
 				return i
 			}
 		}
@@ -91,10 +91,10 @@ func turnTarget(blocks []domain.Block, first, delta int) int {
 	}
 	start := first - 1
 	if first < 0 {
-		start = len(blocks) - 1
+		start = len(rows) - 1
 	}
 	for i := start; i >= 0; i-- {
-		if blocks[i].Kind == domain.BlockUser {
+		if rows[i].Kind == components.RowUser {
 			return i
 		}
 	}

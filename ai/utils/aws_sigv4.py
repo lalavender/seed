@@ -13,7 +13,7 @@ _SEQUENTIAL_WHITESPACE = re.compile(r"\s+")
 
 
 class AwsSigningCredentials(TypedDict):
-    """The credential fields SigV4 needs."""
+    """SigV4 需要的凭据字段。"""
 
     accessKeyId: str
     secretAccessKey: str
@@ -69,10 +69,9 @@ def sign_aws_request(
     credentials: AwsSigningCredentials,
     now: datetime | None = None,
 ) -> dict[str, str]:
-    """Return ``headers`` plus ``x-amz-date``, session token, and ``authorization``.
+    """返回 ``headers`` 加上 ``x-amz-date``、session token 和 ``authorization``。
 
-    ``headers`` must be the headers that will actually be sent: every entry
-    except ``user-agent``-style client headers is signed.
+    ``headers`` 必须是实际将要发送的请求头：除 ``user-agent`` 风格的客户端请求头外，每个条目都会被签名。
     """
     moment = (now or datetime.now(UTC)).astimezone(UTC)
     amz_date = moment.strftime("%Y%m%dT%H%M%SZ")

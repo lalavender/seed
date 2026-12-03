@@ -34,7 +34,7 @@ def get_callback_host() -> str:
 
 
 def parse_authorization_input(input: str) -> str | None:
-    """Extract the authorization code from a pasted redirect URL, query string, or code."""
+    """从粘贴的重定向 URL、查询字符串或 code 中提取授权码。"""
     value = input.strip()
     if not value:
         return None
@@ -131,8 +131,8 @@ async def login_open_router(
 ) -> OAuthCredential:
     pkce = generate_pkce()
     verifier = pkce["verifier"]
-    # OpenRouter sends no `state`; the random path keeps stray requests from
-    # completing the sign-in.
+    # OpenRouter 不发送 `state`；随机路径可防止杂散请求
+    # 完成登录。
     callback_options: OAuthCallbackServerOptions[OAuthCredential] = (
         OAuthCallbackServerOptions(
             provider_name="OpenRouter",

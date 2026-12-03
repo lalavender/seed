@@ -1,6 +1,4 @@
-"""Image generation over OpenRouter's chat completions endpoint. Upstream calls the
-OpenAI SDK; this port posts the same JSON body with ``httpx``.
-"""
+"""通过 OpenRouter 的 chat completions 端点生成图片。上游调用 OpenAI SDK；此移植用 ``httpx`` 发送相同 JSON 请求体。"""
 
 import re
 import time
@@ -153,7 +151,7 @@ async def generate_images(
                     output["output"].append(image_content)
 
         return output
-    except Exception as error:  # noqa: BLE001 - encoded in the result, like the TS version
+    except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在结果中
         signal = options.get("signal")
         output["stopReason"] = (
             "aborted" if signal is not None and signal.aborted else "error"
@@ -168,7 +166,7 @@ def build_headers(
     options_headers: ProviderHeaders | None = None,
     identity: Any = None,
 ) -> dict[str, str]:
-    """OpenAI client default headers: identity, model, then request headers (None suppresses)."""
+    """OpenAI 客户端默认请求头：身份、模型、然后请求头（None 表示抑制）。"""
     merged = provider_headers_to_record(
         get_identity_headers(model, identity), model.get("headers"), options_headers
     )

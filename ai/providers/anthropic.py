@@ -79,10 +79,10 @@ def anthropic_api_key_auth() -> ApiKeyAuth:
             if api_key:
                 return {"auth": {"apiKey": api_key}, "source": env_var}
 
-        # Workload identity federation: the Anthropic SDK exchanges the identity
-        # token for a short-lived access token and refreshes it itself. Last in
-        # line so keys and ANTHROPIC_AUTH_TOKEN keep winning. The ids are provider
-        # config rather than auth, so they travel in ``env``.
+        # 工作负载身份联合：Anthropic SDK 用 identity token 换取短期
+        # access token 并自行刷新。放在最后，使 key 和 ANTHROPIC_AUTH_TOKEN
+        # 仍然优先。这些 ID 是 provider 配置而不是鉴权，因此
+        # 通过 ``env`` 传递。
         federation: ProviderEnv = {}
         for env_var in (
             ANTHROPIC_FEDERATION_RULE_ID_ENV,

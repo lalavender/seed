@@ -11,38 +11,16 @@ from ..types import AssistantMessage, AssistantMessageEvent
 _UNSET = object()
 
 
-class _FifoQueue[T]:
-    """Queue that enqueues on the left and dequeues on the right (TS ``FifoQueue``)."""
-
-    __slots__ = ("_incoming", "_outgoing")
-
-    def __init__(self) -> None:
-        self._incoming: list[T] = []
-        self._outgoing: list[T] = []
-
-    def __len__(self) -> int:
-        return len(self._incoming) + len(self._outgoing)
-
-    def enqueue(self, value: T) -> None:
-        self._incoming.append(value)
-
-    def dequeue(self) -> T | None:
-        if not self._outgoing:
-            while self._incoming:
-                self._outgoing.append(self._incoming.pop())
-        return self._outgoing.pop() if self._outgoing else None
-
-
 class EventStream[T, R = T]:
-    """Generic event stream: producers push events, consumers iterate them.
+    """通用事件流：生产者推送事件，消费者迭代它们。
 
-    ``R`` is the final result delivered by :meth:`result`.
+    ``R`` 是 :meth:`result` 交付的最终结果。
     """
 
     def __init__(
         self, is_complete: Callable[[T], bool], extract_result: Callable[[T], R]
     ) -> None:
-        self._queue: _FifoQueue[T] = _FifoQueue()
+        self._queue: deque[T] = deque()
         self._waiting: deque[asyncio.Future[T | None]] = deque()
         self._is_complete = is_complete
         self._extract_result = extract_result
@@ -50,7 +28,7 @@ class EventStream[T, R = T]:
         self._final_future: asyncio.Future[R] | None = None
         self.done = False
 
-    # -- producer side ------------------------------------------------------
+    # -- 生产者侧 ----------------------------------------------------------
 
     def push(self, event: T) -> None:
         if self.done:
@@ -60,31 +38,29 @@ class EventStream[T, R = T]:
             self.done = True
             self._resolve_final(self._extract_result(event))
 
-        # Deliver to a waiting consumer or queue it.
+        # 交付给等待的消费者或入队。
         waiter = self._waiting.popleft() if self._waiting else None
         if waiter is not None and not waiter.done():
             waiter.set_result(event)
         else:
-            self._queue.enqueue(event)
+            self._queue.append(event)
 
     def end(self, result: R | None = None) -> None:
         self.done = True
         if result is not None:
             self._resolve_final(result)
-        # Notify all waiting consumers that the stream ended.
+        # 通知所有等待的消费者流已结束。
         while self._waiting:
             waiter = self._waiting.popleft()
             if not waiter.done():
                 waiter.set_result(None)
 
-    # -- consumer side ------------------------------------------------------
+    # -- 消费者侧 ----------------------------------------------------------
 
     async def __aiter__(self) -> AsyncIterator[T]:
         while True:
             if len(self._queue) > 0:
-                value = self._queue.dequeue()
-                if value is None:
-                    continue
+                value = self._queue.popleft()
                 yield value
             elif self.done:
                 return
@@ -105,7 +81,7 @@ class EventStream[T, R = T]:
             self._final_future = asyncio.get_running_loop().create_future()
         return await self._final_future
 
-    # -- helpers ------------------------------------------------------------
+    # -- 辅助函数 ----------------------------------------------------------
 
     def _resolve_final(self, result: R) -> None:
         self._final = result
@@ -114,12 +90,9 @@ class EventStream[T, R = T]:
 
 
 class AssistantMessageEventStream(EventStream[AssistantMessageEvent, AssistantMessage]):
-    """Event stream of one assistant response; it also times the response.
+    """一次 assistant 响应的事件流；它也记录响应耗时。
 
-    The final message (``done``/``error`` event, or the result passed to
-    :meth:`end`) gets ``durationMs``, measured with a monotonic clock from the
-    stream's creation, unless the message already has one or its ``timestamp``
-    predates the stream.
+    最终消息（``done``/``error`` 事件，或传给 :meth:`end` 的结果）会获得 ``durationMs``，从流创建开始用单调时钟测量，除非消息已有该字段或其 ``timestamp`` 早于流创建时间。
     """
 
     def __init__(self) -> None:
@@ -163,5 +136,5 @@ def _extract_final_message(event: AssistantMessageEvent) -> AssistantMessage:
 
 
 def create_assistant_message_event_stream() -> AssistantMessageEventStream:
-    """Factory function for AssistantMessageEventStream (for use in extensions)."""
+    """AssistantMessageEventStream 的工厂函数（供扩展使用）。"""
     return AssistantMessageEventStream()

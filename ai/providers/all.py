@@ -99,7 +99,7 @@ def get_builtin_models(provider: str) -> list[Model[Any]]:
 
 
 def builtin_providers() -> list[Provider]:
-    """All built-in providers, freshly constructed."""
+    """所有内置 provider，每次重新构造。"""
     return [
         amazon_bedrock_provider(),
         ant_ling_provider(),
@@ -147,7 +147,7 @@ def builtin_providers() -> list[Provider]:
 
 
 def builtin_models(options: CreateModelsOptions | None = None) -> Models:
-    """A ``Models`` collection with every built-in provider registered."""
+    """注册了所有内置 provider 的 ``Models`` 集合。"""
     models = create_models(options)
     for provider in builtin_providers():
         models.set_provider(provider)

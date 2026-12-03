@@ -16,16 +16,16 @@ from ...types import (
 from ...utils.estimate import estimate_context_tokens
 
 CONTEXT_SAFETY_TOKENS = 4096
-# OpenRouter counts the input with its own tokenizer and rejects input + max_tokens
-# above the window before routing; it counted prose up to 12% above the provider.
+# OpenRouter 用自己的 tokenizer 统计输入，并在路由前拒绝 input + max_tokens
+# 超过窗口；它统计的散文可比 provider 多 12%。
 CONTEXT_SAFETY_RATIO = 0.15
-# The 15% margin is kept only while it leaves at least this much output. Otherwise
-# (a nearly full large window, or any small window such as a 32k local model) only
-# the fixed margin is kept, and output is capped at this size.
+# 只有当至少留下这么多输出时，才保留 15% 余量。否则
+# （接近占满的大窗口，或任何小窗口，例如 32k 本地模型）只
+# 保留固定余量，并把输出限制到这个大小。
 MIN_OUTPUT_WITH_RATIO_MARGIN = 32768
 MIN_MAX_TOKENS = 1
 
-#: Tokens always left for the answer when a thinking budget shares the response ceiling.
+#: thinking budget 与响应上限共享时，始终留给答案的 token 数。
 MIN_ANSWER_TOKENS = 1024
 
 DEFAULT_THINKING_BUDGETS: ThinkingBudgets = {
@@ -39,12 +39,11 @@ DEFAULT_THINKING_BUDGETS: ThinkingBudgets = {
 def clamp_max_tokens_to_context(
     model: Model[Any], context: TranscriptContext, max_tokens: int
 ) -> int:
-    """Fit ``maxTokens`` into the context window, leaving room for the input being
-    counted higher than estimated."""
+    """把 ``maxTokens`` 调整到上下文窗口内，为被高估的输入留出空间。"""
     if model["contextWindow"] <= 0:
         return max(MIN_MAX_TOKENS, max_tokens)
     input_tokens = estimate_context_tokens(context)["tokens"]
-    margin = max(CONTEXT_SAFETY_TOKENS, _ceil(input_tokens * CONTEXT_SAFETY_RATIO))
+    margin = max(CONTEXT_SAFETY_TOKENS, math.ceil(input_tokens * CONTEXT_SAFETY_RATIO))
     room = model["contextWindow"] - input_tokens - margin
     if room < MIN_OUTPUT_WITH_RATIO_MARGIN:
         room = min(
@@ -55,7 +54,7 @@ def clamp_max_tokens_to_context(
 
 
 def resolve_sampling_params(
-    model: Any,  # Model[Api] or an Image/Classifier model: only sampling fields are read
+    model: Any,  # Model[Api] 或 Image/Classifier 模型：只读取采样字段
     thinking_level: ModelThinkingLevel,
     request_params: SamplingParams | None = None,
 ) -> SamplingParams | None:
@@ -134,7 +133,7 @@ def thinking_budget_for_level(
 
 
 def clamp_thinking_budget_to_answer_room(thinking_budget: int, ceiling: int) -> int:
-    """Cap a thinking budget so at least ``MIN_ANSWER_TOKENS`` remain under a shared ceiling."""
+    """限制 thinking budget，使共享上限下至少保留 ``MIN_ANSWER_TOKENS``。"""
     return min(thinking_budget, max(0, ceiling - MIN_ANSWER_TOKENS))
 
 
@@ -144,10 +143,9 @@ def adjust_max_tokens_for_thinking(
     reasoning_level: ThinkingLevel,
     custom_budgets: ThinkingBudgets | None = None,
 ) -> dict[str, int]:
-    """Split a response ceiling between thinking and the answer.
+    """在 thinking 和答案之间分配响应上限。
 
-    ``baseMaxTokens`` is None when the caller set no explicit cap; the model cap
-    then holds both thinking and the answer.
+    ``baseMaxTokens`` 为 None 表示调用方没有设置显式上限；此时模型上限同时覆盖 thinking 和答案。
     """
     thinking_budget = thinking_budget_for_level(reasoning_level, custom_budgets)
     max_tokens = (
@@ -160,7 +158,3 @@ def adjust_max_tokens_for_thinking(
             thinking_budget, max_tokens
         )
     return {"maxTokens": max_tokens, "thinkingBudget": thinking_budget}
-
-
-def _ceil(value: float) -> int:
-    return math.ceil(value)

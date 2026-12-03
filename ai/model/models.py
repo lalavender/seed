@@ -85,15 +85,15 @@ SUPPORTED_MODEL_TYPES: tuple[ModelType, ...] = ("chat", "image", "classifier")
 
 
 class ModelsPublication(TypedDict, total=False):
-    """Provider-selected persisted catalog plus its synchronous state update."""
+    """provider 选择的持久化目录及其同步状态更新。"""
 
-    # Omit to leave storage unchanged; explicit None deletes it.
+    # 省略表示不改变存储；显式 None 表示删除。
     persist: ModelsStoreEntry | None
     update: Callable[[], None]
 
 
 class RefreshModelsContext(TypedDict, total=False):
-    """Context handed to a provider's ``refreshModels``."""
+    """传给 provider ``refreshModels`` 的上下文。"""
 
     credential: Credential
     stored: ModelsStoreEntry
@@ -105,9 +105,9 @@ class RefreshModelsContext(TypedDict, total=False):
 
 class ModelsRefreshOptions(TypedDict, total=False):
     allowNetwork: bool
-    # Restrict refresh to these provider IDs. Unknown and static providers are ignored.
+    # 将刷新限制在这些 provider ID。未知和静态 provider 会被忽略。
     providers: Sequence[str]
-    # Bypass provider freshness checks and fetch immediately when network access is allowed.
+    # 跳过 provider 新鲜度检查，在允许网络访问时立即获取。
     force: bool
     signal: AbortSignal
 
@@ -118,23 +118,23 @@ class ModelsRefreshResult(TypedDict):
 
 
 class ModelsRequestTransforms(TypedDict, total=False):
-    """Transform fully assembled model/auth/request headers before provider dispatch."""
+    """在 provider 分发前转换完全组装好的 model/auth/请求头。"""
 
     transformHeaders: Callable[
         [ProviderHeaders], ProviderHeaders | Awaitable[ProviderHeaders]
     ]
 
 
-type ModelsApiStreamOptions = StreamOptions  # + ModelsRequestTransforms
-type ModelsSimpleStreamOptions = SimpleStreamOptions  # + ModelsRequestTransforms
-type ModelsDeferredFetchOptions = DeferredFetchOptions  # + ModelsRequestTransforms
-type ModelsDeferredCancelOptions = DeferredCancelOptions  # + ModelsRequestTransforms
-type ModelsImagesOptions = ImagesOptions  # + ModelsRequestTransforms
-type ModelsClassifierOptions = ClassifierOptions  # + ModelsRequestTransforms
+type ModelsApiStreamOptions = StreamOptions  # 加上 ModelsRequestTransforms
+type ModelsSimpleStreamOptions = SimpleStreamOptions  # 加上 ModelsRequestTransforms
+type ModelsDeferredFetchOptions = DeferredFetchOptions  # 加上 ModelsRequestTransforms
+type ModelsDeferredCancelOptions = DeferredCancelOptions  # 加上 ModelsRequestTransforms
+type ModelsImagesOptions = ImagesOptions  # 加上 ModelsRequestTransforms
+type ModelsClassifierOptions = ClassifierOptions  # 加上 ModelsRequestTransforms
 
 
 def has_known_model_type(model: AnyModel) -> bool:
-    """Stored models may have types that only newer versions know."""
+    """存储的模型可能带有只有较新版本才知道的类型。"""
     return get_model_type(model) in SUPPORTED_MODEL_TYPES
 
 
@@ -147,7 +147,7 @@ def with_known_model_types(entry: ModelsStoreEntry) -> ModelsStoreEntry:
 
 @dataclass
 class Provider:
-    """The concrete runtime unit: metadata, auth, model listing, and operations."""
+    """具体运行时单元：元数据、鉴权、模型列表和操作。"""
 
     id: str
     name: str
@@ -199,7 +199,7 @@ def merge_headers(
 
 
 class Models:
-    """Runtime collection of providers plus auth application and request convenience."""
+    """provider 的运行时集合，外加鉴权应用和请求便捷方法。"""
 
     def __init__(self, options: CreateModelsOptions | None = None) -> None:
         options = options or CreateModelsOptions()
@@ -215,7 +215,7 @@ class Models:
         self._refresh_controllers: dict[str, AbortController] = {}
         self._publication_chains: dict[str, asyncio.Future[Any]] = {}
 
-    # -- provider collection ------------------------------------------------
+    # -- provider 集合 ------------------------------------------------
 
     def set_provider(self, provider: Provider) -> None:
         self._supersede_provider_refresh(provider.id)
@@ -236,24 +236,24 @@ class Models:
     def get_provider(self, id: str) -> Provider | None:
         return self._providers.get(id)
 
-    # -- model reads --------------------------------------------------------
+    # -- 模型读取 --------------------------------------------------------
 
     def get_models(self, provider: str | None = None) -> list[Model[Api]]:
-        """Last-known chat models. A throwing provider yields no models."""
+        """按模型类型、ID 和 provider 判断相等。任一侧缺失时为 False。"""
         if provider is not None:
             entry = self._providers.get(provider)
             if entry is None:
                 return []
             try:
                 return list(entry.get_models())
-            except Exception:  # noqa: BLE001 - best-effort, like the TS version
+            except Exception:  # noqa: BLE001
                 return []
 
         models: list[Model[Api]] = []
         for entry in self._providers.values():
             try:
                 models.extend(entry.get_models())
-            except Exception:  # noqa: BLE001, S112 - ill-behaved providers yield no models
+            except Exception:  # noqa: BLE001, S112 - 行为异常的 provider 返回空模型列表
                 continue
         return models
 
@@ -268,7 +268,7 @@ class Models:
                     if entry.get_all_models
                     else entry.get_models()
                 )
-            except Exception:  # noqa: BLE001 - best-effort, like the TS version
+            except Exception:  # noqa: BLE001
                 return []
 
         models: list[AnyModel] = []
@@ -279,7 +279,7 @@ class Models:
                     if entry.get_all_models
                     else entry.get_models()
                 )
-            except Exception:  # noqa: BLE001, S112 - ill-behaved providers yield no models
+            except Exception:  # noqa: BLE001, S112 - 行为异常的 provider 返回空模型列表
                 continue
         return models
 
@@ -309,7 +309,7 @@ class Models:
             None,
         )
 
-    # -- refresh ------------------------------------------------------------
+    # -- 刷新 ------------------------------------------------------------
 
     def _supersede_provider_refresh(self, provider_id: str) -> int:
         generation = self._refresh_generations.get(provider_id, 0) + 1
@@ -439,10 +439,10 @@ class Models:
                 credential_error: BaseException | None = None
                 try:
                     stored_credential = await self._read_credential(provider.id, signal)
-                except Exception as error:  # noqa: BLE001 - reported after cached state is restored
+                except Exception as error:  # noqa: BLE001 - 在恢复缓存状态后报告
                     credential_error = error
 
-                # Restore cached provider state before auth resolution or network access.
+                # 在鉴权解析或网络访问前恢复缓存的 provider 状态。
                 await self._run_provider_refresh_phase(
                     provider, stored_credential, False, None, generation, signal
                 )
@@ -462,7 +462,7 @@ class Models:
 
             try:
                 await race_with_abort_signal(operation(), signal)
-            except Exception as error:  # noqa: BLE001 - collected per provider
+            except Exception as error:  # noqa: BLE001 - 按 provider 收集
                 if not signal.aborted:
                     errors[provider.id] = (
                         error
@@ -505,8 +505,8 @@ class Models:
                 return oauth_credential
             if signal.aborted:
                 return None
-            # A refresh that has started survives cancellation or a superseding model
-            # refresh, so a rotated refresh token is always persisted.
+            # 已开始的刷新在取消或被新模型刷新取代后仍会继续，
+            # 因此已轮换的 refresh token 总会被持久化。
             return await refresh_stored_o_auth_credential(
                 self._credentials,
                 provider.id,
@@ -550,7 +550,7 @@ class Models:
                 "auth", f"Credential store read failed for {provider_id}", error
             ) from error
 
-    # -- auth ---------------------------------------------------------------
+    # -- 鉴权 ---------------------------------------------------------------
 
     async def _check_provider_auth(
         self,
@@ -818,7 +818,7 @@ class Models:
                 "auth", f"Credential store delete failed for {provider_id}", error
             ) from error
 
-    # -- request dispatch ---------------------------------------------------
+    # -- 请求分发 -----------------------------------------------------------
 
     def _require_provider(self, model: AnyModel) -> Provider:
         provider = self._providers.get(model["provider"])
@@ -852,7 +852,7 @@ class Models:
             )
         auth = resolution["auth"]
 
-        # Explicit request options win per-field; the Models-only transform runs last.
+        # 显式请求选项按字段优先；仅 Models 的转换最后运行。
         api_key = options.get("apiKey")
         if api_key is None:
             api_key = auth.get("apiKey")
@@ -1015,7 +1015,7 @@ class Models:
             cast("Model[Api]", request_model), handle, request_options
         )
 
-    # -- one-shot operations ------------------------------------------------
+    # -- 一次性操作 ----------------------------------------------------------
 
     async def generate_images(
         self,
@@ -1035,7 +1035,7 @@ class Models:
             return await provider.generate_images(
                 cast("ImageModel[ImageApi]", request_model), context, request_options
             )
-        except Exception as error:  # noqa: BLE001 - operation results carry the failure
+        except Exception as error:  # noqa: BLE001 - 操作结果会携带失败信息
             signal = (options or {}).get("signal")
             return image_error_result(
                 model, error, bool(signal is not None and signal.aborted)
@@ -1061,7 +1061,7 @@ class Models:
                 context,
                 request_options,
             )
-        except Exception as error:  # noqa: BLE001 - operation results carry the failure
+        except Exception as error:  # noqa: BLE001 - 操作结果会携带失败信息
             signal = (options or {}).get("signal")
             return classifier_error_result(
                 model, error, bool(signal is not None and signal.aborted)
@@ -1101,7 +1101,7 @@ def create_models(options: CreateModelsOptions | None = None) -> Models:
 
 @dataclass
 class CreateProviderOptions:
-    """Parts a provider factory is built from."""
+    """最近已知的 chat 模型。抛异常的 provider 返回空模型列表。"""
 
     id: str
     auth: ProviderAuth
@@ -1118,14 +1118,14 @@ class CreateProviderOptions:
     filter_all_models: (
         Callable[[Sequence[AnyModel], Credential | None], Sequence[AnyModel]] | None
     ) = None
-    # A single ``ProviderStreams`` for all chat models, or a map keyed by ``model.api``.
+    # 用于所有 chat 模型的单个 ``ProviderStreams``，或按 ``model.api`` 键控的映射。
     api: ProviderStreams | dict[str, ProviderStreams] | None = None
     images: dict[str, ProviderImages] | None = None
     classifiers: dict[str, ProviderClassifier] | None = None
 
 
 def create_provider(input: CreateProviderOptions) -> Provider:
-    """Build a provider from parts, dispatching operations on ``model.api``."""
+    """provider 工厂的组成部分。"""
     api_module = input.api
     single: ProviderStreams | None = (
         api_module
@@ -1341,12 +1341,12 @@ def create_provider(input: CreateProviderOptions) -> Provider:
 
 
 def has_api(model: AnyModel, api: Api) -> bool:
-    """Runtime narrowing: chat models of one API."""
+    """从各部分构建 provider，按 ``model.api`` 分发操作。"""
     return is_model_type(model, "chat") and model["api"] == api
 
 
 def models_are_equal(a: AnyModel | None, b: AnyModel | None) -> bool:
-    """Equal by model type, id, and provider. False when either side is absent."""
+    """运行时收窄：某一 API 的 chat 模型。"""
     if a is None or b is None:
         return False
     return (

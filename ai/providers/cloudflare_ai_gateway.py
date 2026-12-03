@@ -33,8 +33,7 @@ CLOUDFLARE_AI_GATEWAY_CLASSIFIER_MODELS = flatten_classifier_model_catalog(
 
 
 def cloudflare_ai_gateway_provider() -> Provider:
-    """The api map is pinned to all three APIs: the gateway catalog drops and
-    restores ``workers-ai/*`` (openai-completions) entries over time."""
+    """api 映射固定包含全部三种 API：网关目录会随时间丢弃和恢复 ``workers-ai/*``（openai-completions）条目。"""
     return create_provider(
         CreateProviderOptions(
             id="cloudflare-ai-gateway",

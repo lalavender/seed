@@ -1,7 +1,7 @@
 """子进程启动与同步执行辅助函数。"""
 
 import subprocess
-from typing import Any, TypedDict
+from typing import Any, TypedDict, cast
 
 
 class SpawnOptions(TypedDict, total=False):
@@ -83,8 +83,8 @@ def spawn_process_sync(
     except subprocess.TimeoutExpired as error:
         result["status"] = 1
         result["error"] = error
-        result["stdout"] = error.stdout or ""
-        result["stderr"] = error.stderr or ""
+        result["stdout"] = cast("str", error.stdout or "")
+        result["stderr"] = cast("str", error.stderr or "")
         return result
     result["status"] = completed.returncode
     result["stdout"] = completed.stdout or ""

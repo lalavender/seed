@@ -56,26 +56,6 @@ def _read_dimensions(base64_data: str, expected_format: str) -> ImageDimensions 
     return ImageDimensions(width_px=width, height_px=height)
 
 
-def get_png_dimensions(base64_data: str) -> ImageDimensions | None:
-    """Read PNG dimensions from base64 image data."""
-    return _read_dimensions(base64_data, "PNG")
-
-
-def get_jpeg_dimensions(base64_data: str) -> ImageDimensions | None:
-    """Read JPEG dimensions from base64 image data."""
-    return _read_dimensions(base64_data, "JPEG")
-
-
-def get_gif_dimensions(base64_data: str) -> ImageDimensions | None:
-    """Read GIF dimensions from base64 image data."""
-    return _read_dimensions(base64_data, "GIF")
-
-
-def get_webp_dimensions(base64_data: str) -> ImageDimensions | None:
-    """Read WebP dimensions from base64 image data."""
-    return _read_dimensions(base64_data, "WEBP")
-
-
 def get_image_dimensions(base64_data: str, mime_type: str) -> ImageDimensions | None:
     """Read image dimensions for a supported mime type."""
     expected_format = _MIME_FORMATS.get(mime_type)

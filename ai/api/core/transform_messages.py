@@ -1,7 +1,4 @@
-"""Cross-provider message normalization: unsupported images are downgraded to
-placeholder text, thinking from another model is dropped, tool-call IDs are
-normalized per provider, and orphaned tool calls get synthetic error results.
-"""
+"""跨 provider 消息归一化：不支持的图片降级为占位文本，其他模型的 thinking 被丢弃，工具调用 ID 按 provider 归一化，孤立的工具调用获得合成错误结果。"""
 
 import time
 from collections.abc import Callable, Sequence
@@ -26,11 +23,11 @@ ERROR_TOOL_IMAGE_PLACEHOLDER = "(image attached after the tool results)"
 
 
 class SplitErrorToolResult(TypedDict):
-    """An error tool result split into a text-only result and images to send after the results."""
+    """错误工具结果拆分为纯文本结果和要在结果之后发送的图片。"""
 
-    # The result content with each run of images replaced by a note.
+    # 结果内容，其中每段连续图片替换为一条提示。
     content: list[TextContent]
-    # Text naming the tool call, to send before `images`.
+    # 说明该工具调用的文本，在 `images` 之前发送。
     caption: str
     images: list[ImageContent]
 
@@ -38,11 +35,9 @@ class SplitErrorToolResult(TypedDict):
 def split_error_tool_result_images(
     msg: ToolResultMessage,
 ) -> SplitErrorToolResult | None:
-    """Split the images out of an error tool result.
+    """从错误工具结果中拆出图片。
 
-    Some APIs reject images in error results (Anthropic, and Claude on Bedrock).
-    Send the returned content as the tool result and the caption and images after
-    all tool results of the turn, in the same user message.
+    有些 API 拒绝错误结果中的图片（Anthropic，以及 Bedrock 上的 Claude）。把返回的内容作为工具结果发送，并把说明和图片放在该轮所有工具结果之后、同一条 user 消息中。
     """
     if not msg.get("isError"):
         return None
@@ -116,11 +111,11 @@ def transform_messages(
     normalize_tool_call_id: Callable[[str, Model[Api], AssistantMessage], str]
     | None = None,
 ) -> list[Message]:
-    """Normalize a transcript for one provider request."""
+    """为一次 provider 请求归一化对话记录。"""
     tool_call_id_map: dict[str, str] = {}
 
-    # Normalize null/undefined content from untyped callers so downstream code can
-    # rely on the type contract.
+    # 归一化无类型调用方传来的内容
+
     normalized_messages: list[Any] = [
         {**msg, "content": []} if msg.get("content") is None else msg
         for msg in messages
@@ -152,12 +147,12 @@ def transform_messages(
             content: list[Any] = []
             for block in assistant_msg["content"]:
                 if block["type"] == "thinking":
-                    # Thinking from another model is dropped: signatures and encrypted
-                    # reasoning are only valid for the model that produced them.
+                    # 来自其他模型的 thinking 会被丢弃：签名和加密
+                    # reasoning 只对生成它们的模型有效。
                     if not is_same_model:
                         continue
-                    # Keep redacted and signed blocks even when the text is empty
-                    # (OpenAI encrypted reasoning); they are needed for replay.
+                    # 即使文本为空也保留 redacted 和带签名的块
+                    # （OpenAI 加密 reasoning）；重放需要它们。
                     if block.get("redacted") or block.get("thinkingSignature"):
                         content.append(block)
                         continue
@@ -203,12 +198,12 @@ def transform_messages(
 
         transformed.append(msg)
 
-    # Second pass: insert synthetic empty tool results for orphaned tool calls.
+    # 第二遍：为孤立的工具调用插入合成的空工具结果。
     result: list[Any] = []
     pending_tool_calls: list[ToolCall] = []
     existing_tool_result_ids: set[str] = set()
-    # System messages are transparent to tool-call accounting: one that lands
-    # between a tool call and its results is held back and emitted after them.
+    # system 消息对工具调用计数是透明的：落在工具调用和其结果之间的
+    # system 消息会被暂存，并在结果之后发出。
     held_system_messages: list[Any] = []
 
     def close_pending_tool_calls() -> None:
@@ -235,8 +230,8 @@ def transform_messages(
         if msg["role"] == "assistant":
             close_pending_tool_calls()
 
-            # Skip errored/aborted assistant messages entirely: incomplete turns
-            # must not be replayed (partial reasoning, incomplete tool calls).
+            # 完全跳过出错/中止的 assistant 消息：不完整轮次
+            # 不得重放（部分 reasoning、不完整工具调用）。
             assistant_msg = msg
             if assistant_msg["stopReason"] in ("error", "aborted"):
                 continue
@@ -260,7 +255,7 @@ def transform_messages(
             else:
                 result.append(msg)
         elif msg["role"] == "user":
-            # A new user turn interrupts tool flow - insert synthetic results.
+            # 新的 user 轮次会中断工具流程 - 插入合成结果。
             close_pending_tool_calls()
             result.append(msg)
         else:

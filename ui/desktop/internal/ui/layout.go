@@ -27,13 +27,17 @@ func (a *app) layout(c *myui.Context) {
 	}
 	p := components.NewPalette(c.Theme())
 	if a.settings.Open {
+		builtinFonts, systemFonts := a.fontChoices()
 		settings.Page(c, settings.View{
-			Palette:  p,
-			State:    a.settings,
-			Fonts:    a.fontChoices(),
-			OnClose:  a.closeSettings,
-			OnSelect: a.selectSettingsCategory,
-			OnFont:   a.setUIFont,
+			Palette:        p,
+			State:          a.settings,
+			BuiltinFonts:   builtinFonts,
+			SystemFonts:    systemFonts,
+			FontQuery:      &a.settings.FontQuery,
+			SystemFontList: &a.settingsFontList,
+			OnClose:        a.closeSettings,
+			OnSelect:       a.selectSettingsCategory,
+			OnFont:         a.setUIFont,
 		})
 		return
 	}
@@ -116,7 +120,8 @@ func (a *app) pluginView(p components.Palette, embedded bool) plugins.View {
 
 // model 把 app 状态与动作投影为组件只读模型。
 func (a *app) model(s *chat, p components.Palette) components.Model {
-	sessionui.Handle(&s.jump, &s.state, &s.list, s.expanded)
+	rows := components.TranscriptRows(s.state.Blocks)
+	sessionui.Handle(&s.jump, rows, &s.list, s.expanded)
 	projects, projectIndex := a.projects()
 	active := projectIndex[s.workspace]
 	a.activeProject = s.workspace
@@ -157,14 +162,14 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			Stopping:      s.stopping,
 			Status:        a.status(s),
 			Approval:      a.approval,
-			Blocks:        s.state.Blocks,
+			Rows:          rows,
 			Commands:      s.commands,
 			Slash:         a.slashView(s),
 			Mention:       a.mentionView(s),
 			Images:        pendingImages(s.images),
 			Expanded:      s.expanded,
 			List:          &s.list,
-			Turns:         sessionui.Turns(s.state.Blocks),
+			Turns:         sessionui.TurnsFromRows(rows),
 			Rail:          &s.rail,
 			Usage:         s.usage,
 			Panel:         panel,

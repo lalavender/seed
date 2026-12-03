@@ -135,6 +135,12 @@ def apply_replacements(
     return result
 
 
+class _ReplacementGroup(TypedDict):
+    startLine: int
+    endLine: int
+    replacements: list[TextReplacement | MatchedEdit]
+
+
 def apply_replacements_preserving_unchanged_lines(
     original_content: str,
     base_content: str,
@@ -153,16 +159,16 @@ def apply_replacements_preserving_unchanged_lines(
             "Cannot preserve unchanged lines because the base content has a different line count."
         )
 
-    groups: list[dict[str, object]] = []
+    groups: list[_ReplacementGroup] = []
     sorted_replacements = sorted(
         replacements, key=lambda replacement: replacement["matchIndex"]
     )
     for replacement in sorted_replacements:
         replacement_range = get_replacement_line_range(base_lines, replacement)
         current = groups[-1] if groups else None
-        if current is not None and replacement_range["startLine"] < current["endLine"]:  # type: ignore[operator]
-            current["endLine"] = max(current["endLine"], replacement_range["endLine"])  # type: ignore[type-var,operator]
-            current["replacements"].append(replacement)  # type: ignore[union-attr]
+        if current is not None and replacement_range["startLine"] < current["endLine"]:
+            current["endLine"] = max(current["endLine"], replacement_range["endLine"])
+            current["replacements"].append(replacement)
             continue
         groups.append(
             {
@@ -175,15 +181,15 @@ def apply_replacements_preserving_unchanged_lines(
     original_line_index = 0
     result = ""
     for group in groups:
-        start_line = int(group["startLine"])  # type: ignore[arg-type]
-        end_line = int(group["endLine"])  # type: ignore[arg-type]
+        start_line = group["startLine"]
+        end_line = group["endLine"]
         result += "".join(original_lines[original_line_index:start_line])
 
         group_start_offset = base_lines[start_line]["start"]
         group_end_offset = base_lines[end_line - 1]["end"]
         result += apply_replacements(
             base_content[group_start_offset:group_end_offset],
-            group["replacements"],  # type: ignore[arg-type]
+            group["replacements"],
             group_start_offset,
         )
         original_line_index = end_line

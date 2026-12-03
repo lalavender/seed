@@ -1,5 +1,6 @@
 """参数校验辅助函数。"""
 
+import copy
 import json
 import re
 from collections.abc import Iterator, Sequence
@@ -7,21 +8,22 @@ from typing import Any, cast
 
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
+from jsonschema.protocols import Validator
 
 from ..types import Tool, ToolCall
 
-# One compiled validator per schema object: tool schemas are long-lived. The
-# upstream WeakMap is emulated by keying on the schema's ``id`` and holding a
-# reference, so an entry lives exactly as long as its schema.
-_validator_cache: dict[int, tuple[dict[str, Any], Draft202012Validator]] = {}
+# 每个 schema 对象一个编译后的校验器：工具 schema 生命周期很长。上游的
+# WeakMap 通过以 schema 的 ``id`` 为键并持有引用来模拟，
+# 因此条目生命周期与 schema 完全相同。
+_validator_cache: dict[int, tuple[dict[str, Any], Validator]] = {}
 _OMIT = object()
 
 
-def get_validator(schema: dict[str, Any]) -> Draft202012Validator:
+def get_validator(schema: dict[str, Any]) -> Validator:
     cached = _validator_cache.get(id(schema))
     if cached is not None and cached[0] is schema:
         return cached[1]
-    # A schema that cannot be compiled fails at the call, like pi-schema's compile.
+    # 无法编译的 schema 在调用时失败，与 pi-schema 的 compile 一致。
     try:
         Draft202012Validator.check_schema(schema)
     except SchemaError as error:
@@ -32,9 +34,9 @@ def get_validator(schema: dict[str, Any]) -> Draft202012Validator:
 
 
 def format_validation_path(path: Sequence[str | int] | str) -> str:
-    """A JSON Pointer (or an error path) as the dotted path the model sees.
+    """把 JSON Pointer（或错误路径）转换为模型看到的点分路径。
 
-    ``/edits/0/oldText`` -> ``edits.0.oldText``.
+    ``/edits/0/oldText`` -> ``edits.0.oldText``。
     """
     if isinstance(path, str):
         if path == "":
@@ -49,21 +51,10 @@ def format_validation_path(path: Sequence[str | int] | str) -> str:
     return text or "root"
 
 
-def validate_tool_call(tools: Sequence[Tool], tool_call: ToolCall) -> Any:
-    """Find a tool by name and validate the tool call arguments against its JSON Schema."""
-    tool = next(
-        (candidate for candidate in tools if candidate["name"] == tool_call["name"]),
-        None,
-    )
-    if tool is None:
-        raise ValueError(f'Tool "{tool_call["name"]}" not found')
-    return validate_tool_arguments(tool, tool_call)
-
-
 def validate_tool_arguments(tool: Tool, tool_call: ToolCall) -> Any:
-    """Validate (and coerce) tool call arguments against the tool's JSON Schema.
+    """根据工具的 JSON Schema 校验（并强制转换）工具调用参数。
 
-    Raises ``ValueError`` with a formatted message when validation fails.
+    校验失败时抛出带格式化消息的 ``ValueError``。
     """
     if arguments_error := tool_call.get("argumentsError"):
         raise ValueError(
@@ -72,8 +63,8 @@ def validate_tool_arguments(tool: Tool, tool_call: ToolCall) -> Any:
 
     schema = cast("dict[str, Any]", tool["parameters"])
     validator = get_validator(schema)
-    # A copy, so tools that modify their arguments never modify the tool call in the transcript.
-    arguments = json.loads(json.dumps(tool_call["arguments"]))
+    # 使用副本，使修改参数的工具有不会修改对话记录中的工具调用。
+    arguments = copy.deepcopy(tool_call["arguments"])
     coerced = _coerce(schema, arguments, schema, set())
 
     errors = _validate(validator, coerced, schema)
@@ -88,16 +79,16 @@ def validate_tool_arguments(tool: Tool, tool_call: ToolCall) -> Any:
 
 
 def _validate(
-    validator: Draft202012Validator, value: Any, schema: dict[str, Any]
+    validator: Validator, value: Any, schema: dict[str, Any]
 ) -> list[tuple[str, str]]:
-    """Formatted ``(path, message)`` pairs; a dangling ``$ref`` rejects only values at its place."""
+    """格式化后的 ``(path, message)`` 对；悬空 ``$ref`` 只拒绝其位置上的值。"""
     dangling = list(_dangling_ref_paths(schema, schema))
     if dangling:
         return [(path, "Unresolvable $ref") for path in dangling]
 
     try:
         raw_errors = list(validator.iter_errors(value))
-    except Exception as raw_failure:  # noqa: BLE001 - unresolvable $ref and compile-time failures
+    except Exception as raw_failure:  # noqa: BLE001 - 无法解析的 $ref 和编译期失败
         return [("root", str(raw_failure))]
 
     errors: list[tuple[str, str]] = []
@@ -156,14 +147,14 @@ def _format_error(error: ValidationError) -> list[tuple[str, str]]:
 
 
 # ---------------------------------------------------------------------------
-# Coercion
+# 强制转换
 # ---------------------------------------------------------------------------
 
 
 def _accepts(schema: dict[str, Any], value: Any) -> bool:
     try:
         return bool(get_validator(schema).is_valid(value))
-    except Exception:  # noqa: BLE001 - a schema that cannot be compiled does not accept
+    except Exception:  # noqa: BLE001 - 无法编译的 schema 不接受
         return False
 
 
@@ -234,7 +225,7 @@ def _coerce(schema: Any, value: Any, root: Any, entered: set[tuple[int, int]]) -
     if _accepts(schema, value):
         return value
 
-    # Guard against recursive schemas: (schema, value) pairs already being converted.
+    # 防止递归 schema：已经转换中的 (schema, value) 对。
     key = (id(schema), id(value))
     if key in entered:
         return value
@@ -252,7 +243,7 @@ def _coerce(schema: Any, value: Any, root: Any, entered: set[tuple[int, int]]) -
     types = schema.get("type")
     type_list = [types] if isinstance(types, str) else list(types or [])
 
-    # A single value becomes a one-item array.
+    # 单个值变为单元素数组。
     if "array" in type_list and not isinstance(value, list) and value is not None:
         value = [value]
 
@@ -303,7 +294,7 @@ def _coerce_object(
                 and name not in required
                 and not _accepts(property_schema, None)
             ):
-                # Pass 1: a null in an optional property is dropped, as if omitted.
+                # 第 1 遍：可选属性中的 null 被丢弃，如同省略。
                 del result[name]
                 continue
             result[name] = _coerce(property_schema, result[name], root, entered)
@@ -328,7 +319,7 @@ def _item_schema(index: int, prefix_items: Any, items: Any) -> Any:
 
 
 def _convert_scalar(types: list[str], value: Any) -> Any:
-    """Ajv-style primitive coercion by ``type``; ``_OMIT`` when the value stays as it is."""
+    """按 ``type`` 的 Ajv 风格原始类型强制转换；值保持不变时为 ``_OMIT``。"""
     if not types:
         return _OMIT
 

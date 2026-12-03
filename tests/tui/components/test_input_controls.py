@@ -91,7 +91,7 @@ class DemoTheme:
     no_match: object = lambda text: text
 
 
-def test_select_list_filter_and_confirm():
+def test_select_list_confirm_selected_item():
     items = [
         SelectItem("alpha", "alpha", "first"),
         SelectItem("beta", "beta", "second"),
@@ -105,10 +105,8 @@ def test_select_list_filter_and_confirm():
     assert select.get_selected_item() is items[0]
     select.handle_input("\x1b[B")
     assert select.get_selected_item() is items[1]
-    select.set_filter("gam")
-    assert select.get_selected_item() is items[2]
     select.handle_input("\r")
-    assert selected == [items[2]]
+    assert selected == [items[1]]
 
 
 def test_select_list_click_selects_and_confirms():

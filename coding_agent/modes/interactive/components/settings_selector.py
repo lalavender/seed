@@ -1,7 +1,7 @@
 """设置选择器组件。"""
 
 from collections.abc import Callable
-from typing import Literal, NotRequired, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from agent import ThinkingLevel
 from ai import Transport
@@ -97,33 +97,33 @@ class SettingsConfig(TypedDict, total=False):
 
 
 class SettingsCallbacks(TypedDict, total=False):
-    onAutoCompactChange: Callable[[bool], None]
-    onShowImagesChange: Callable[[bool], None]
-    onImageWidthCellsChange: Callable[[int], None]
-    onAutoResizeImagesChange: Callable[[bool], None]
-    onBlockImagesChange: Callable[[bool], None]
-    onEnableSkillCommandsChange: Callable[[bool], None]
-    onSteeringModeChange: Callable[[SteeringMode], None]
-    onFollowUpModeChange: Callable[[SteeringMode], None]
-    onTransportChange: Callable[[Transport], None]
-    onHttpIdleTimeoutMsChange: Callable[[int], None]
-    onThinkingLevelChange: Callable[[ThinkingLevel], None]
-    onThemeChange: Callable[[str], None]
-    on_theme_preview: NotRequired[Callable[[str], None]]
-    onHideThinkingBlockChange: Callable[[bool], None]
-    onCollapseChangelogChange: Callable[[bool], None]
-    onEnableInstallTelemetryChange: Callable[[bool], None]
-    onDoubleEscapeActionChange: Callable[[DoubleEscapeAction], None]
-    onTreeFilterModeChange: Callable[[TreeFilterMode], None]
-    onShowHardwareCursorChange: Callable[[bool], None]
-    onEditorPaddingXChange: Callable[[int], None]
-    onAutocompleteMaxVisibleChange: Callable[[int], None]
-    onQuietStartupChange: Callable[[bool], None]
-    onDefaultProjectTrustChange: Callable[[DefaultProjectTrust], None]
-    onClearOnShrinkChange: Callable[[bool], None]
-    onShowTerminalProgressChange: Callable[[bool], None]
-    onWarningsChange: Callable[[WarningSettings], None]
-    onCancel: Callable[[], None]
+    onAutoCompactChange: Callable[[bool], Any]
+    onShowImagesChange: Callable[[bool], Any]
+    onImageWidthCellsChange: Callable[[int], Any]
+    onAutoResizeImagesChange: Callable[[bool], Any]
+    onBlockImagesChange: Callable[[bool], Any]
+    onEnableSkillCommandsChange: Callable[[bool], Any]
+    onSteeringModeChange: Callable[[SteeringMode], Any]
+    onFollowUpModeChange: Callable[[SteeringMode], Any]
+    onTransportChange: Callable[[Transport], Any]
+    onHttpIdleTimeoutMsChange: Callable[[int], Any]
+    onThinkingLevelChange: Callable[[ThinkingLevel], Any]
+    onThemeChange: Callable[[str], Any]
+    on_theme_preview: NotRequired[Callable[[str], Any]]
+    onHideThinkingBlockChange: Callable[[bool], Any]
+    onCollapseChangelogChange: Callable[[bool], Any]
+    onEnableInstallTelemetryChange: Callable[[bool], Any]
+    onDoubleEscapeActionChange: Callable[[DoubleEscapeAction], Any]
+    onTreeFilterModeChange: Callable[[TreeFilterMode], Any]
+    onShowHardwareCursorChange: Callable[[bool], Any]
+    onEditorPaddingXChange: Callable[[int], Any]
+    onAutocompleteMaxVisibleChange: Callable[[int], Any]
+    onQuietStartupChange: Callable[[bool], Any]
+    onDefaultProjectTrustChange: Callable[[DefaultProjectTrust], Any]
+    onClearOnShrinkChange: Callable[[bool], Any]
+    onShowTerminalProgressChange: Callable[[bool], Any]
+    onWarningsChange: Callable[[WarningSettings], Any]
+    onCancel: Callable[[], Any]
 
 
 class WarningSettingsSubmenu(Container):
@@ -137,7 +137,7 @@ class WarningSettingsSubmenu(Container):
     ) -> None:
         super().__init__()
 
-        self.state: WarningSettings = dict(warnings)  # type: ignore[assignment]
+        self.state: WarningSettings = cast("WarningSettings", dict(warnings))
 
         items: list[SettingItem] = [
             SettingItem(
@@ -153,9 +153,9 @@ class WarningSettingsSubmenu(Container):
 
         def change(id: str, new_value: str) -> None:
             if id == "anthropic-extra-usage":
-                self.state = dict(self.state)  # type: ignore[assignment]
+                self.state = cast("WarningSettings", dict(self.state))
                 self.state["anthropicExtraUsage"] = new_value == "true"
-                on_change(dict(self.state))  # type: ignore[arg-type]
+                on_change(cast("WarningSettings", dict(self.state)))
 
         self.settings_list = SettingsList(
             items,
@@ -542,10 +542,12 @@ class SettingsSelectorComponent(Container):
 
         supports_images = bool(get_capabilities().images)
         follow_up_key = key_display_text("app.message.followUp")
-        current_warnings: WarningSettings = dict(config.get("warnings") or {})  # type: ignore[assignment]
+        current_warnings: WarningSettings = cast(
+            "WarningSettings", dict(config.get("warnings") or {})
+        )
 
         def _on_thinking_level(value: str, done: Callable[[str | None], None]) -> None:
-            callbacks["onThinkingLevelChange"](value)  # type: ignore[arg-type]
+            callbacks["onThinkingLevelChange"](cast("Any", value))
             done(value)
 
         items: list[SettingItem] = [
@@ -853,11 +855,11 @@ class SettingsSelectorComponent(Container):
             elif id == "skill-commands":
                 callbacks["onEnableSkillCommandsChange"](new_value == "true")
             elif id == "steering-mode":
-                callbacks["onSteeringModeChange"](new_value)  # type: ignore[arg-type]
+                callbacks["onSteeringModeChange"](cast("SteeringMode", new_value))
             elif id == "follow-up-mode":
-                callbacks["onFollowUpModeChange"](new_value)  # type: ignore[arg-type]
+                callbacks["onFollowUpModeChange"](cast("SteeringMode", new_value))
             elif id == "transport":
-                callbacks["onTransportChange"](new_value)  # type: ignore[arg-type]
+                callbacks["onTransportChange"](cast("Transport", new_value))
             elif id == "http-idle-timeout":
                 choice = next(
                     (
@@ -882,9 +884,11 @@ class SettingsSelectorComponent(Container):
                 if default_project_trust is not None:
                     callbacks["onDefaultProjectTrustChange"](default_project_trust)
             elif id == "double-escape-action":
-                callbacks["onDoubleEscapeActionChange"](new_value)  # type: ignore[arg-type]
+                callbacks["onDoubleEscapeActionChange"](
+                    cast("DoubleEscapeAction", new_value)
+                )
             elif id == "tree-filter-mode":
-                callbacks["onTreeFilterModeChange"](new_value)  # type: ignore[arg-type]
+                callbacks["onTreeFilterModeChange"](cast("TreeFilterMode", new_value))
             elif id == "show-hardware-cursor":
                 callbacks["onShowHardwareCursorChange"](new_value == "true")
             elif id == "editor-padding":

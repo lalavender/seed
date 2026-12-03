@@ -46,10 +46,6 @@ def _create_setup_error_message(
     }
 
 
-def _has_result(source: Any) -> bool:
-    return callable(getattr(source, "result", None))
-
-
 async def _forward_stream(
     target: AssistantMessageEventStream,
     source: AsyncIterable[AssistantMessageEvent],
@@ -61,8 +57,9 @@ async def _forward_stream(
             result = event["message"]
         elif event["type"] == "error":
             result = event["error"]
-    if _has_result(source):
-        result = await source.result()  # type: ignore[attr-defined]
+    result_getter = getattr(source, "result", None)
+    if callable(result_getter):
+        result = await result_getter()
     target.end(result)
 
 

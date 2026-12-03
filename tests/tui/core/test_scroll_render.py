@@ -45,10 +45,10 @@ def test_change_above_viewport_forces_full_redraw():
     component = Lines([f"L{index}" for index in range(10)])
     tui.add_child(component)
     tui.do_render()
-    redraws = tui.full_redraws
+    redraws = tui.full_redraw_count
     component.lines[0] = "CHANGED"
     tui.do_render()
-    assert tui.full_redraws > redraws
+    assert tui.full_redraw_count > redraws
     assert viewport(terminal)[-1] == "L9"
 
 

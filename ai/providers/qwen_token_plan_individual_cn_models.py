@@ -1,4 +1,4 @@
-"""Generated model catalog for ``qwen-token-plan-individual-cn``."""
+"""``qwen-token-plan-individual-cn`` 的生成模型目录。"""
 
 import json
 from pathlib import Path

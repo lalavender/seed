@@ -15,5 +15,5 @@ class ResourceCollision(TypedDict, total=False):
 class ResourceDiagnostic(TypedDict, total=False):
     type: Literal["warning", "error", "collision"]
     message: str
-    path: str
+    path: str | None
     collision: ResourceCollision

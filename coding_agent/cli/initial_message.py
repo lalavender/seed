@@ -24,8 +24,8 @@ class InitialMessageInput(TypedDict):
 class InitialMessageResult(TypedDict, total=False):
     """``build_initial_message`` 的结果。"""
 
-    initialMessage: str
-    initialImages: list[ImageContent]
+    initialMessage: str | None
+    initialImages: list[ImageContent] | None
 
 
 def build_initial_message(options: InitialMessageInput) -> InitialMessageResult:

@@ -154,7 +154,10 @@ def get_self_update_command(
             "steps": [
                 {
                     "command": sys.executable,
-                    "args": ["-m", "pip", "install", "--upgrade", source],
+                    # -E 忽略 PYTHONPATH/PYTHONHOME，-P 不把工作目录放进 sys.path。
+                    # 否则在任意工作区运行都会让工作区的 pip/ 等同名包顶替真正的 pip；
+                    # 不用 -I，因为它还会屏蔽用户 site，pip 装在用户目录时就找不到了。
+                    "args": ["-E", "-P", "-m", "pip", "install", "--upgrade", source],
                     "display": "pip install --upgrade seed",
                 }
             ]

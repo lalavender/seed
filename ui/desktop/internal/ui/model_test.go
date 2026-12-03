@@ -63,7 +63,8 @@ func TestDraftModelAndThinkingQueue(t *testing.T) {
 
 func TestThinkingPreferencePersists(t *testing.T) {
 	store := config.Store{Path: filepath.Join(t.TempDir(), "settings.json")}
-	a := newApp(Options{}, store)
+	defaultWorkspace := t.TempDir()
+	a := newApp(Options{DefaultWorkspace: defaultWorkspace}, store)
 	c := newChat("draft", "新会话", "~/x", 0, false)
 	c.models = []session.Model{{Provider: "p", ID: "b"}}
 	a.pending = c
@@ -72,7 +73,7 @@ func TestThinkingPreferencePersists(t *testing.T) {
 	if saved["p/b"] != "high" {
 		t.Fatalf("思考强度未写入配置：%+v", saved)
 	}
-	restored := newApp(Options{}, store)
+	restored := newApp(Options{DefaultWorkspace: defaultWorkspace}, store)
 	if restored.thinkingByModel["p/b"] != "high" {
 		t.Fatalf("重启后未恢复思考强度：%+v", restored.thinkingByModel)
 	}

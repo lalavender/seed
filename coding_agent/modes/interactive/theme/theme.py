@@ -5,7 +5,7 @@ import math
 import os
 import threading
 from collections.abc import Callable
-from typing import Any, Literal, NotRequired, Protocol, TypedDict
+from typing import Any, Literal, NotRequired, Protocol, TypedDict, cast
 
 from jsonschema import Draft202012Validator
 
@@ -28,7 +28,11 @@ from ....core.source_info import SourceInfo
 # ponytail: 待 utils/__init__ 懒加载 changelog 后，移除此顺序注释。
 from ....utils.ansi import RESET_BG, RESET_FG, chalk
 from ....utils.fs_watch import close_watcher, watch_with_error_handler
-from ....utils.syntax_highlight import highlight, supports_language
+from ....utils.syntax_highlight import (
+    HighlightOptions,
+    highlight,
+    supports_language,
+)
 
 # ============================================================================
 # 类型与 Schema
@@ -762,18 +766,6 @@ class TerminalAutoThemeDetector(TerminalBackgroundThemeDetector, Protocol):
     ) -> TerminalTheme | None: ...
 
 
-class TerminalBackgroundThemeDetectionOptions(
-    TerminalThemeDetectionOptions, total=False
-):
-    ui: TerminalBackgroundThemeDetector
-    timeout_ms: int
-
-
-class TerminalAutoThemeDetectionOptions(TerminalThemeDetectionOptions, total=False):
-    ui: TerminalAutoThemeDetector
-    timeout_ms: int
-
-
 def get_color_fg_bg_background_index(colorfgbg: str) -> int | None:
     parts = colorfgbg.split(";")
     for i in range(len(parts) - 1, -1, -1):
@@ -898,7 +890,7 @@ class _ThemeProxy:
         return getattr(t, prop)
 
 
-theme: Theme = _ThemeProxy()  # type: ignore[assignment]
+theme = cast("Theme", _ThemeProxy())
 
 
 def set_global_theme(t: Theme) -> None:
@@ -1230,7 +1222,7 @@ def highlight_code(code: str, lang: str | None = None) -> list[str]:
     # LiveCodeServer 等，给随机英文单词着色。
     if not valid_lang:
         return [theme.fg("mdCodeBlock", line) for line in code.split("\n")]
-    opts = {
+    opts: HighlightOptions = {
         "language": valid_lang,
         "ignoreIllegals": True,
         "theme": get_cli_highlight_theme(theme),
@@ -1320,7 +1312,7 @@ def get_markdown_theme() -> MarkdownTheme:
         # LiveCodeServer 等，给随机英文单词着色。
         if not valid_lang:
             return [theme.fg("mdCodeBlock", line) for line in code.split("\n")]
-        opts = {
+        opts: HighlightOptions = {
             "language": valid_lang,
             "ignoreIllegals": True,
             "theme": get_cli_highlight_theme(theme),
@@ -1366,7 +1358,7 @@ class _SelectListTheme:
 
 
 def get_select_list_theme() -> SelectListTheme:
-    return _SelectListTheme()
+    return cast("SelectListTheme", _SelectListTheme())
 
 
 def get_editor_theme() -> EditorTheme:
@@ -1397,4 +1389,4 @@ class _SettingsListTheme:
 
 
 def get_settings_list_theme() -> SettingsListTheme:
-    return _SettingsListTheme()
+    return cast("SettingsListTheme", _SettingsListTheme())

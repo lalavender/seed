@@ -7,6 +7,7 @@ class ModelSearchItem(TypedDict, total=False):
     id: str
     provider: str
     name: str
+    label: str
 
 
 def get_model_search_text(item: ModelSearchItem) -> str:

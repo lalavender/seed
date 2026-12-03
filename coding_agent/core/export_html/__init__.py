@@ -33,8 +33,8 @@ class RenderedToolHtml(TypedDict, total=False):
 class ExportOptions(TypedDict, total=False):
     """Options for the HTML export functions."""
 
-    outputPath: str
-    themeName: str
+    outputPath: str | None
+    themeName: str | None
     toolRenderer: ToolHtmlRenderer
     """Optional tool renderer for custom tools."""
 

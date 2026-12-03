@@ -18,7 +18,7 @@ CLOUDFLARE_GATEWAY_ID = "CLOUDFLARE_GATEWAY_ID"
 
 
 def resolve_cloudflare_model(model: Any, env: ProviderEnv | None) -> Any:
-    """Materialize account/gateway placeholders in ``model.baseUrl``."""
+    """把 ``model.baseUrl`` 中的 account/gateway 占位符实体化。"""
     if not env:
         return model
     base_url = model["baseUrl"]
@@ -46,7 +46,7 @@ class _CloudflareStreams:
 
 
 def cloudflare_streams(streams: ProviderStreams) -> ProviderStreams:
-    """Wrap an API implementation so Cloudflare placeholders resolve before dispatch."""
+    """包装 API 实现，使 Cloudflare 占位符在分发前解析。"""
     return _CloudflareStreams(streams)
 
 
@@ -67,5 +67,5 @@ class _CloudflareClassifier:
 
 
 def cloudflare_classifier(classifier: ProviderClassifier) -> ProviderClassifier:
-    """Classifier counterpart of :func:`cloudflareStreams`."""
+    """:func:`cloudflareStreams` 的 Classifier 对应实现。"""
     return _CloudflareClassifier(classifier)

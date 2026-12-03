@@ -75,9 +75,9 @@ def safe_json_stringify(value: Any, indent: int | None = None) -> str:
 def parse_iso_ms(timestamp: str) -> int:
     if not timestamp:
         return 0
-    normalized = timestamp.replace("Z", "+00:00")
     try:
-        parsed = datetime.fromisoformat(normalized)
+        # fromisoformat 从 3.11 起原生接受结尾的 ``Z``。
+        parsed = datetime.fromisoformat(timestamp)
     except ValueError:
         return 0
     if parsed.tzinfo is None:

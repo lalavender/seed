@@ -108,3 +108,21 @@ func TestMergeSessionsLeadsWithLocalAndKeepsRenamed(t *testing.T) {
 		t.Fatalf("已命名的标题不应被覆盖：%q", renamed.title)
 	}
 }
+
+func TestApplySessionsIgnoresRemovedWorkspace(t *testing.T) {
+	a := newDraftApp("~/x")
+	a.side.Workspaces = []string{"~/y"}
+	a.applySessions("~/x", []session.Entry{{ID: "s1", Path: "/tmp/s1.jsonl", Title: "会话"}}, false)
+	if len(a.chats) != 0 {
+		t.Fatalf("已移除工作区的会话不应加入：%+v", a.chats)
+	}
+}
+
+func TestMergeSessionsIgnoresRemovedWorkspace(t *testing.T) {
+	a := newDraftApp("~/x")
+	a.side.Workspaces = []string{"~/y"}
+	a.mergeSessions("~/x", []session.Entry{{ID: "s1", Path: "/tmp/s1.jsonl", Title: "会话"}})
+	if len(a.chats) != 0 {
+		t.Fatalf("已移除工作区的合并结果应被忽略：%+v", a.chats)
+	}
+}

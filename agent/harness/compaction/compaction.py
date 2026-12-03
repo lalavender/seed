@@ -579,9 +579,9 @@ async def compact(
                 thinking_level,
             ),
         )
-        if history_result["ok"] is not True:
+        if not history_result["ok"]:
             return err(history_result["error"])
-        if turn_prefix_result["ok"] is not True:
+        if not turn_prefix_result["ok"]:
             return err(turn_prefix_result["error"])
         summary = f"{history_result['value']}\n\n---\n\n**Turn Context (split turn):**\n\n{turn_prefix_result['value']}"
     else:
@@ -595,7 +595,7 @@ async def compact(
             previous_summary,
             thinking_level,
         )
-        if summary_result["ok"] is not True:
+        if not summary_result["ok"]:
             return err(summary_result["error"])
         summary = summary_result["value"]
 

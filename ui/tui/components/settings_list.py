@@ -28,11 +28,20 @@ class SettingItem:
 class SettingsListTheme(Protocol):
     """Theme callbacks for labels, values, hints, and descriptions."""
 
-    label: Callable[[str, bool], str]
-    value: Callable[[str, bool], str]
-    description: Callable[[str], str]
-    cursor: str
-    hint: Callable[[str], str]
+    @property
+    def label(self) -> Callable[[str, bool], str]: ...
+
+    @property
+    def value(self) -> Callable[[str, bool], str]: ...
+
+    @property
+    def description(self) -> Callable[[str], str]: ...
+
+    @property
+    def cursor(self) -> str: ...
+
+    @property
+    def hint(self) -> Callable[[str], str]: ...
 
 
 @dataclass(slots=True)

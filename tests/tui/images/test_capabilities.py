@@ -7,8 +7,6 @@ from ui.tui.images import (
     detect_capabilities,
     get_capabilities,
     probe_tmux_hyperlinks,
-    reset_capabilities_cache,
-    set_capabilities,
 )
 from ui.tui.images import capabilities as capabilities_module
 
@@ -33,9 +31,8 @@ _ENV_KEYS = (
 def _clean_env_and_cache(monkeypatch):
     for key in _ENV_KEYS:
         monkeypatch.delenv(key, raising=False)
-    reset_capabilities_cache()
+    monkeypatch.setattr(capabilities_module, "_cached_capabilities", None)
     yield
-    reset_capabilities_cache()
 
 
 def test_unknown_terminal_is_conservative(monkeypatch):
@@ -242,14 +239,8 @@ def test_get_capabilities_caches_detection(monkeypatch):
     monkeypatch.delenv("KITTY_WINDOW_ID")
     assert get_capabilities().images == "kitty"
 
-    reset_capabilities_cache()
+    capabilities_module._cached_capabilities = None
     assert get_capabilities().images is None
-
-
-def test_set_capabilities_overrides_cache():
-    override = TerminalCapabilities(images="iterm2", true_color=False, hyperlinks=False)
-    set_capabilities(override)
-    assert get_capabilities() is override
 
 
 def test_probe_tmux_hyperlinks_returns_false_without_tmux(monkeypatch):

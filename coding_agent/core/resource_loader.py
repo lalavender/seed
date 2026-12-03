@@ -92,18 +92,18 @@ class DefaultResourceLoaderOptions(TypedDict, total=False):
     agentDir: str
     settingsManager: SettingsManager
     eventBus: EventBus
-    additionalExtensionPaths: list[str]
-    additionalSkillPaths: list[str]
-    additionalPromptTemplatePaths: list[str]
-    additionalThemePaths: list[str]
-    extensionFactories: list[ExtensionFactory]
-    noExtensions: bool
-    noSkills: bool
-    noPromptTemplates: bool
-    noThemes: bool
-    noContextFiles: bool
-    systemPrompt: str
-    appendSystemPrompt: list[str]
+    additionalExtensionPaths: list[str] | None
+    additionalSkillPaths: list[str] | None
+    additionalPromptTemplatePaths: list[str] | None
+    additionalThemePaths: list[str] | None
+    extensionFactories: list[ExtensionFactory] | None
+    noExtensions: bool | None
+    noSkills: bool | None
+    noPromptTemplates: bool | None
+    noThemes: bool | None
+    noContextFiles: bool | None
+    systemPrompt: str | None
+    appendSystemPrompt: list[str] | None
     extensionsOverride: Callable[[LoadExtensionsResult], LoadExtensionsResult]
     skillsOverride: Callable[[dict[str, Any]], dict[str, Any]]
     promptsOverride: Callable[[dict[str, Any]], dict[str, Any]]

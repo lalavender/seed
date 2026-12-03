@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Callable
 from functools import cmp_to_key
-from typing import Literal, TypedDict, cast
+from typing import Any, Literal, TypedDict, cast
 
 from ai import Model, models_are_equal
 from ui.tui import (
@@ -53,7 +53,7 @@ class ModelSelectorComponent(Container, Focusable):
         settings_manager: SettingsManager,
         model_registry: ModelRegistry,
         scoped_models: list[ScopedModelItem],
-        on_select: Callable[[Model], None],
+        on_select: Callable[[Model], Any],
         on_cancel: Callable[[], None],
         initial_search_input: str | None = None,
     ) -> None:
@@ -116,10 +116,10 @@ class ModelSelectorComponent(Container, Focusable):
         # Load models and do initial render
         self._schedule_load(initial_search_input)
 
-    def _on_search_submit(self) -> None:
+    def _on_search_submit(self, _value: str = "") -> None:
         """在搜索框按回车时选择当前模型。"""
         # Enter on search input selects the first filtered item
-        if self.filteredModels[self.selected_index]:
+        if 0 <= self.selected_index < len(self.filteredModels):
             self.handle_select(self.filteredModels[self.selected_index]["model"])
 
     def _schedule_load(self, initial_search_input: str | None) -> None:
@@ -172,7 +172,7 @@ class ModelSelectorComponent(Container, Focusable):
                 scoped["model"]["provider"], scoped["model"]["id"]
             )
             refreshed_scoped.append(
-                {**scoped, "model": refreshed} if refreshed else scoped
+                {**scoped, "model": cast("Model", refreshed)} if refreshed else scoped
             )
         self.scoped_models = refreshed_scoped
         self.scopedModelItems = [

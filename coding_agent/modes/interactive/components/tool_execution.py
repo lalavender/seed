@@ -84,7 +84,7 @@ class ToolExecutionComponent(Container):
         self.args = args
         self.tool_definition = tool_definition
         self.builtInToolDefinition = create_all_tool_definitions(cwd).get(tool_name)
-        show_images = options.get("show_images")
+        show_images = options.get("showImages")
         self.show_images = True if show_images is None else show_images
         image_width_cells = options.get("image_width_cells")
         self.image_width_cells = 60 if image_width_cells is None else image_width_cells
@@ -167,17 +167,17 @@ class ToolExecutionComponent(Container):
     def get_render_context(self, last_component: Component | None) -> ToolRenderContext:
         return ToolRenderContext(
             args=self.args,
-            tool_call_id=self.tool_call_id,
+            toolCallId=self.tool_call_id,
             invalidate=self._render_invalidate,
-            last_component=last_component,
+            lastComponent=last_component,
             state=self.rendererState,
             cwd=self.cwd,
             executionStarted=self.executionStarted,
             argsComplete=self.argsComplete,
-            is_partial=self.is_partial,
+            isPartial=self.is_partial,
             expanded=self.expanded,
-            show_images=self.show_images,
-            is_error=(self.result.get("isError") if self.result is not None else None)
+            showImages=self.show_images,
+            isError=(self.result.get("isError") if self.result is not None else None)
             or False,
         )
 

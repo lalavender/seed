@@ -1,9 +1,6 @@
-"""Amazon Bedrock Converse streaming. The REST request is signed with SigV4 (or
-sent with a Bedrock bearer token), the ``vnd.amazon.eventstream`` response is
-read directly, and the events are normalized into seed's stream.
+"""Amazon Bedrock Converse 流式传输。REST 请求使用 SigV4 签名（或使用 Bedrock bearer token 发送），直接读取 ``vnd.amazon.eventstream`` 响应，并把事件归一化为 seed 的流。
 
-``httpx`` honors ``HTTP(S)_PROXY``/``NO_PROXY`` itself, so no proxy-agent layer
-is needed here.
+``httpx`` 自身会遵循 ``HTTP(S)_PROXY``/``NO_PROXY``，因此这里不需要代理层。
 """
 
 import asyncio
@@ -63,7 +60,7 @@ type BedrockThinkingDisplay = Literal["summarized", "omitted"]
 type BedrockEffort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
-#: ``ToolChoice`` value for a specific tool.
+#: 指定某个具体工具的 ``ToolChoice`` 值。
 class BedrockNamedToolChoice(TypedDict):
     type: Literal["tool"]
     name: str
@@ -76,10 +73,10 @@ class BedrockOptions(StreamOptions, total=False):
     region: str
     profile: str
     toolChoice: BedrockToolChoice
-    # See https://docs.aws.amazon.com/bedrock/latest/userguide/inference-reasoning.html
+    # 参见 https://docs.aws.amazon.com/bedrock/latest/userguide/inference-reasoning.html
     reasoning: ThinkingLevel
     thinkingBudgets: ThinkingBudgets
-    # Only supported by Claude 4.x models.
+    # 仅 Claude 4.x 模型支持。
     interleavedThinking: bool
     thinkingDisplay: BedrockThinkingDisplay
     requestMetadata: dict[str, str]
@@ -88,7 +85,7 @@ class BedrockOptions(StreamOptions, total=False):
 
 EMPTY_TEXT_PLACEHOLDER = "<empty>"
 THINKING_BINDING_CONTROLS_BETA = "thinking-binding-controls-2026-08-01"
-#: Matches the placeholder the Anthropic API path uses for redacted thinking.
+#: 与 Anthropic API 路径用于 redacted thinking 的占位符匹配。
 REDACTED_THINKING_PLACEHOLDER = "[Reasoning redacted]"
 
 BEDROCK_ERROR_PREFIXES = {
@@ -101,7 +98,7 @@ BEDROCK_ERROR_PREFIXES = {
 BEDROCK_DATA_RETENTION_DOCS_URL = (
     "https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html"
 )
-#: Over-long header values are dropped rather than truncated: a truncated request id is not a request id.
+#: 过长的请求头值会被丢弃而不是截断：被截断的请求 ID 不再是请求 ID。
 MAX_BEDROCK_DIAGNOSTIC_VALUE_CHARS = 200
 STREAM_ERROR_EVENTS = {
     "internalServerException": "InternalServerException",
@@ -113,10 +110,9 @@ STREAM_ERROR_EVENTS = {
 
 
 class BedrockServiceError(Exception):
-    """A modeled Bedrock exception delivered as an event or HTTP error.
+    """作为事件或 HTTP 错误传递的建模 Bedrock 异常。
 
-    ``name`` keeps the SDK's exception name so diagnostics and the legacy
-    human-readable prefixes stay identical.
+    ``name`` 保留 SDK 的异常名，使诊断信息和旧的人类可读前缀保持一致。
     """
 
     def __init__(self, name: str, message: str) -> None:
@@ -131,7 +127,7 @@ def stream(
 ) -> AssistantMessageEventStream:
     options = options or {}
     event_stream = AssistantMessageEventStream()
-    # Bedrock has no mid-conversation system messages; fold them into the leading prompt.
+    # Bedrock 没有会话中途 system 消息；把它们折叠进开头的 prompt。
     normalized_context = collapse_system_messages(context)
 
     async def run() -> None:
@@ -139,8 +135,8 @@ def stream(
         blocks: list[dict[str, Any]] = cast("list[dict[str, Any]]", output["content"])
 
         env = options.get("env")
-        # A profile explicitly configured through seed's auth flow must win over
-        # ambient AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, matching the SDK.
+        # 通过 seed 鉴权流程显式配置的 profile 必须优先于
+        # 环境中的 AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY，与 SDK 行为一致。
         options_profile = options.get("profile") or (env or {}).get("AWS_PROFILE")
         configured_region = get_configured_bedrock_region(options)
         has_ambient_configured_profile = bool(get_provider_env_value("AWS_PROFILE"))
@@ -151,7 +147,7 @@ def stream(
             has_ambient_configured_profile,
         )
 
-        # Resolve bearer token for Bedrock API key auth.
+        # 解析 Bedrock API key 鉴权的 bearer token。
         skip_auth = get_provider_env_value("AWS_BEDROCK_SKIP_AUTH", env) == "1"
         bearer_token = (
             options.get("bearerToken")
@@ -169,8 +165,8 @@ def stream(
             env,
         )
 
-        # Kept outside the try so the catch can still correlate a mid-stream failure:
-        # exceptions delivered as stream events carry no HTTP metadata of their own.
+        # 放在 try 之外，使 catch 仍能关联流中途的失败：
+        # 作为流事件传递的异常本身不带 HTTP 元数据。
         response_request_id: dict[str, str | None] = {"value": None}
 
         try:
@@ -316,7 +312,7 @@ def stream(
                     output.get("errorMessage") or "An unknown error occurred"
                 )
 
-            # A stream can settle without stopping every block, so finalize here too.
+            # 流可能在未停止所有块的情况下结束，因此这里也要收尾。
             for block in output["content"]:
                 finalize_streaming_block(cast("dict[str, Any]", block))
             event_stream.push(
@@ -327,7 +323,7 @@ def stream(
                 }
             )
             event_stream.end()
-        except Exception as error:  # noqa: BLE001 - encoded in the stream, like the TS version
+        except Exception as error:  # noqa: BLE001 - 像 TS 版本一样编码在流中
             for block in output["content"]:
                 finalize_streaming_block(cast("dict[str, Any]", block))
             signal = options.get("signal")
@@ -363,7 +359,7 @@ def _build_command_input(
     inference_max_tokens: int | None,
     initial_system_prompt: str | None,
 ) -> dict[str, Any]:
-    """Build the ``ConverseStream`` input, omitting absent optional fields."""
+    """构建 ``ConverseStream`` 输入，省略缺失的可选字段。"""
     env = options.get("env")
     inference_config: dict[str, Any] = {}
     if inference_max_tokens is not None:
@@ -402,7 +398,7 @@ def _resolve_region(
     has_ambient_configured_profile: bool,
     env: ProviderEnv | None,
 ) -> str:
-    """Region resolution: ARN-embedded > explicit option > env vars > profile > default."""
+    """区域解析：ARN 内嵌 > 显式选项 > 环境变量 > profile > 默认值。"""
     arn_region_match = re.match(
         r"^arn:aws(?:-[a-z0-9-]+)?:bedrock:([a-z0-9-]+):", model["id"]
     )
@@ -428,7 +424,7 @@ async def build_request_headers(
     profile: str | None,
     env: ProviderEnv | None,
 ) -> dict[str, str]:
-    """Custom headers merged over the base headers, then signed or bearer-authenticated."""
+    """自定义请求头合并到基础请求头之上，然后进行签名或 bearer 鉴权。"""
     headers = _merge_headers(
         {"content-type": "application/json"},
         provider_headers_to_record(options.get("headers")),
@@ -468,7 +464,7 @@ async def build_request_headers(
 def _merge_headers(
     base: dict[str, str], custom: dict[str, str] | None
 ) -> dict[str, str]:
-    """Merge caller headers case-insensitively; reserved SigV4 headers are skipped."""
+    """大小写不敏感地合并调用方请求头；跳过保留的 SigV4 请求头。"""
     merged = dict(base)
     by_lower_name = {name.lower(): name for name in merged}
     for name, value in (custom or {}).items():
@@ -525,7 +521,7 @@ def _create_output(
 
 
 def format_bedrock_error(error: BaseException) -> str:
-    """Format a Bedrock error with a human-readable prefix."""
+    """格式化 Bedrock 错误，并加上人类可读前缀。"""
     normalized = normalize_provider_error(error)
     status_value = normalized.get("status")
     body_value = normalized.get("body")
@@ -559,10 +555,10 @@ def normalize_diagnostic_value(value: Any) -> str | None:
 
 
 def extract_bedrock_error_code(error: BaseException) -> str | None:
-    """The SDK puts the modeled code on ``error.name``; Bedrock codes end in ``Exception``."""
+    """SDK 把建模代码放在 ``error.name``；Bedrock 代码以 ``Exception`` 结尾。"""
     name = getattr(error, "name", None)
     if not (isinstance(name, str) and name.endswith("Exception")):
-        # HTTP-level errors carry the modeled name in the AWS header instead.
+        # HTTP 层错误则把建模名称放在 AWS 响应头中。
         header_name = lookup_header(getattr(error, "headers", None), "x-amzn-errortype")
         if not header_name:
             return None
@@ -629,8 +625,8 @@ def stream_simple(
                 base["thinkingBudgets"] = thinking_budgets_value
             return stream(model, context, base)
 
-        # Undefined means the caller did not request an output cap; let the helper use
-        # the model cap, or the thinking budget would become the entire maxTokens value.
+        # 未定义表示调用方未请求输出上限；让 helper 使用
+        # 模型上限，否则 thinking budget 会变成整个 maxTokens 值。
         adjusted = adjust_max_tokens_for_thinking(
             base.get("maxTokens"),
             model["maxTokens"],
@@ -703,7 +699,7 @@ def handle_content_block_delta(
     block = blocks[index] if index >= 0 else None
 
     if delta.get("text") is not None:
-        # No contentBlockStart is sent for text blocks, so create on first delta.
+        # 文本块不会发送 contentBlockStart，因此在第一个增量时创建。
         if block is None:
             block = {"type": "text", "text": "", "index": content_block_index}
             output["content"].append(block)
@@ -746,7 +742,7 @@ def handle_content_block_delta(
         )
     elif delta.get("reasoningContent") is not None:
         reasoning = delta["reasoningContent"]
-        thinking_block = block
+        thinking_block: dict[str, Any] | None = block
         thinking_index = index
         if thinking_block is None:
             thinking_block = {
@@ -775,16 +771,16 @@ def handle_content_block_delta(
                         "partial": cast("Any", output),
                     }
                 )
-            # ``thinkingSignature`` holds either an Anthropic signature or an opaque
-            # redacted payload, never both.
+            # ``thinkingSignature`` 保存 Anthropic 签名或不透明
+            # redacted 载荷，二者不会同时存在。
             if reasoning.get("signature") and not thinking_block.get("redacted"):
                 thinking_block["thinkingSignature"] = (
                     thinking_block.get("thinkingSignature") or ""
                 ) + reasoning["signature"]
             redacted_content = reasoning.get("redactedContent")
             if redacted_content:
-                # Encrypted reasoning from non-Anthropic models on Bedrock. The payload
-                # is opaque, so keep it verbatim in ``thinkingSignature``.
+                # Bedrock 上非 Anthropic 模型的加密 reasoning。载荷
+                # 不透明，因此原样保存在 ``thinkingSignature`` 中。
                 if not thinking_block.get("redacted"):
                     thinking_block["redacted"] = True
                     thinking_block["thinkingSignature"] = ""
@@ -802,7 +798,7 @@ def handle_content_block_delta(
 
 
 def flush_redacted_content(block: dict[str, Any]) -> None:
-    """Encode buffered encrypted reasoning into ``thinkingSignature``."""
+    """把缓冲的加密 reasoning 编码进 ``thinkingSignature``。"""
     if block.get("type") != "thinking" or "redactedChunks" not in block:
         return
     block["thinkingSignature"] = base64.b64encode(
@@ -812,7 +808,7 @@ def flush_redacted_content(block: dict[str, Any]) -> None:
 
 
 def finalize_streaming_block(block: dict[str, Any]) -> None:
-    """Strip every streaming scratch field."""
+    """清除所有流式临时字段。"""
     block.pop("index", None)
     block.pop("partialJson", None)
     flush_redacted_content(block)
@@ -839,7 +835,7 @@ def handle_metadata(
     output_usage["totalTokens"] = usage.get("totalTokens") or (
         output_usage["input"] + output_usage["output"]
     )
-    calculate_cost(cast("Any", model), cast("Any", output_usage))
+    calculate_cost(cast("Any", model), output_usage)
 
 
 def handle_content_block_stop(
@@ -900,7 +896,7 @@ def handle_content_block_stop(
 def get_model_match_candidates(
     model_id: str, model_name: str | None = None
 ) -> list[str]:
-    """Model id and display name, each raw and punctuation-normalized."""
+    """模型 ID 和显示名，各自保留原始形式和标点归一化形式。"""
     values = [model_id, model_name] if model_name else [model_id]
     candidates: list[str] = []
     for value in values:
@@ -970,7 +966,7 @@ def map_thinking_level_to_effort(
 def resolve_cache_retention(
     cache_retention: CacheRetention | None, env: ProviderEnv | None
 ) -> CacheRetention:
-    """Defaults to "short"; ``SEED_CACHE_RETENTION`` is kept for backward compatibility."""
+    """默认 "short"；保留 ``SEED_CACHE_RETENTION`` 以兼容旧配置。"""
     if cache_retention:
         return cache_retention
     if get_provider_env_value("SEED_CACHE_RETENTION", env) == "long":
@@ -979,7 +975,7 @@ def resolve_cache_retention(
 
 
 def is_anthropic_claude_model(model: Model[Any]) -> bool:
-    """A Claude model on Bedrock; ids and names cover inference-profile ARNs."""
+    """Bedrock 上的 Claude 模型；ID 和名称覆盖推理配置文件 ARN。"""
     id = (model.get("id") or "").lower()
     name = (model.get("name") or "").lower()
     return (
@@ -992,10 +988,10 @@ def is_anthropic_claude_model(model: Model[Any]) -> bool:
 
 
 def supports_prompt_caching(model: Model[Any], env: ProviderEnv | None = None) -> bool:
-    """Whether the model accepts explicit cache points."""
+    """模型是否接受显式缓存点。"""
     candidates = get_model_match_candidates(model["id"], model.get("name"))
     if not any("claude" in candidate for candidate in candidates):
-        # Application inference profiles don't contain the model name in the ARN.
+        # 应用推理配置文件的 ARN 中不包含模型名。
         return get_provider_env_value("AWS_BEDROCK_FORCE_CACHE", env) == "1"
     if any(
         "fable-5" in candidate or "opus-5" in candidate or "sonnet-5" in candidate
@@ -1112,7 +1108,7 @@ def convert_messages(
             result.append({"role": "user", "content": content})
 
         elif message["role"] == "assistant":
-            # Bedrock rejects messages with empty content arrays (e.g. from aborted requests).
+            # Bedrock 会拒绝内容数组为空的消息（例如中止请求产生的消息）。
             if message["content"]:
                 content_blocks: list[dict[str, Any]] = []
                 for assistant_block in message["content"]:
@@ -1135,8 +1131,8 @@ def convert_messages(
                             }
                         )
                     elif assistant_block["type"] == "thinking":
-                        # Encrypted reasoning is opaque: replay the stored payload as the
-                        # ``redactedContent`` member instead of lowering it to reasoning text.
+                        # 加密 reasoning 是不透明的：把存储的载荷作为
+                        # ``redactedContent`` 成员重放，而不是降级成 reasoning 文本。
                         if assistant_block.get("redacted"):
                             redacted_content = decode_redacted_content(
                                 assistant_block.get("thinkingSignature")
@@ -1154,8 +1150,8 @@ def convert_messages(
                         if not thinking.strip():
                             continue
                         if supports_thinking_signature(model):
-                            # Signatures arrive after thinking deltas. A assistantBlock without one
-                            # can't be replayed as reasoning, so fall back to plain text.
+                            # 签名在 thinking 增量之后到达。没有签名的 assistantBlock
+                            # 无法作为 reasoning 重放，因此回退为纯文本。
                             signature = assistant_block.get("thinkingSignature") or ""
                             if not signature.strip():
                                 content_blocks.append({"text": thinking})
@@ -1182,7 +1178,7 @@ def convert_messages(
                     result.append({"role": "assistant", "content": content_blocks})
 
         elif message["role"] == "toolResult":
-            # Bedrock requires all tool results of one turn in a single user message.
+            # Bedrock 要求一轮中的所有工具结果放在同一条 user 消息中。
             tool_results: list[dict[str, Any]] = [
                 {
                     "toolResult": {
@@ -1218,7 +1214,7 @@ def convert_messages(
 
         index += 1
 
-    # Cache point on the last user message for supported Claude models.
+    # 对支持的 Claude 模型，在最后一条 user 消息上设置缓存点。
     if cache_retention != "none" and supports_prompt_caching(model, env) and result:
         last_message = result[-1]
         if last_message["role"] == "user":
@@ -1341,11 +1337,11 @@ def build_additional_model_request_fields(
     if not is_anthropic_claude_model(model):
         return None
 
-    # GovCloud Bedrock currently rejects the Claude thinking.display field.
+    # GovCloud Bedrock 目前拒绝 Claude 的 thinking.display 字段。
     is_gov_cloud = is_gov_cloud_bedrock_target(model, options)
     display = None if is_gov_cloud else (options.get("thinkingDisplay") or "summarized")
-    # Replayed signed thinking blocks are bound to the system prompt and tools they
-    # were created with; drop stale blocks instead of failing the replay.
+    # 已重放的带签名 thinking 块绑定到创建时的 system prompt 和工具；
+    # 丢弃过期块，而不是让重放失败。
     use_block_binding = not is_gov_cloud and supports_thinking_block_binding(model)
     adaptive = supports_adaptive_thinking(model["id"], model.get("name"))
 
@@ -1362,7 +1358,7 @@ def build_additional_model_request_fields(
         if use_block_binding:
             result["anthropic_beta"] = [THINKING_BINDING_CONTROLS_BETA]
     else:
-        # Custom budgets only cover token-based levels through high.
+        # 自定义 budget 只覆盖到 high 的基于 token 的级别。
         level = "high" if reasoning in ("xhigh", "max") else reasoning
         budget = (options.get("thinkingBudgets") or {}).get(level) or (
             DEFAULT_REASONING_BUDGETS[reasoning]
@@ -1398,7 +1394,7 @@ def create_image_block(mime_type: str, data: str) -> dict[str, Any]:
 
 
 def decode_redacted_content(signature: str | None) -> str | None:
-    """A stored redacted payload is base64 on the wire; drop unparseable ones."""
+    """存储的 redacted 载荷在线上是 base64；丢弃无法解析的项。"""
     if not signature:
         return None
     try:

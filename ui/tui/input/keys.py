@@ -130,67 +130,6 @@ _LEGACY_CTRL_SEQUENCES: Final[dict[str, tuple[str, ...]]] = {
     "end": ("\x1b[8^",),
 }
 
-_LEGACY_SEQUENCE_KEY_IDS: Final[dict[str, KeyId]] = {
-    "\x1bOA": "up",
-    "\x1bOB": "down",
-    "\x1bOC": "right",
-    "\x1bOD": "left",
-    "\x1bOH": "home",
-    "\x1bOF": "end",
-    "\x1b[E": "clear",
-    "\x1bOE": "clear",
-    "\x1bOe": "ctrl+clear",
-    "\x1b[e": "shift+clear",
-    "\x1b[2~": "insert",
-    "\x1b[2$": "shift+insert",
-    "\x1b[2^": "ctrl+insert",
-    "\x1b[3$": "shift+delete",
-    "\x1b[3^": "ctrl+delete",
-    "\x1b[[5~": "pageUp",
-    "\x1b[[6~": "pageDown",
-    "\x1b[a": "shift+up",
-    "\x1b[b": "shift+down",
-    "\x1b[c": "shift+right",
-    "\x1b[d": "shift+left",
-    "\x1bOa": "ctrl+up",
-    "\x1bOb": "ctrl+down",
-    "\x1bOc": "ctrl+right",
-    "\x1bOd": "ctrl+left",
-    "\x1b[5$": "shift+pageUp",
-    "\x1b[6$": "shift+pageDown",
-    "\x1b[7$": "shift+home",
-    "\x1b[8$": "shift+end",
-    "\x1b[5^": "ctrl+pageUp",
-    "\x1b[6^": "ctrl+pageDown",
-    "\x1b[7^": "ctrl+home",
-    "\x1b[8^": "ctrl+end",
-    "\x1bOP": "f1",
-    "\x1bOQ": "f2",
-    "\x1bOR": "f3",
-    "\x1bOS": "f4",
-    "\x1b[11~": "f1",
-    "\x1b[12~": "f2",
-    "\x1b[13~": "f3",
-    "\x1b[14~": "f4",
-    "\x1b[[A": "f1",
-    "\x1b[[B": "f2",
-    "\x1b[[C": "f3",
-    "\x1b[[D": "f4",
-    "\x1b[[E": "f5",
-    "\x1b[15~": "f5",
-    "\x1b[17~": "f6",
-    "\x1b[18~": "f7",
-    "\x1b[19~": "f8",
-    "\x1b[20~": "f9",
-    "\x1b[21~": "f10",
-    "\x1b[23~": "f11",
-    "\x1b[24~": "f12",
-    "\x1bb": "alt+left",
-    "\x1bf": "alt+right",
-    "\x1bp": "alt+up",
-    "\x1bn": "alt+down",
-}
-
 _FUNCTION_KEY_IDS: Final[frozenset[str]] = frozenset(
     f"f{number}" for number in range(1, 13)
 )
@@ -283,10 +222,6 @@ class Key:
     def ctrl(key: str) -> str:
         return f"ctrl+{key}"
 
-    @staticmethod
-    def ctrl_super(key: str) -> str:
-        return f"ctrl+super+{key}"
-
 
 # =============================================================================
 # Global Kitty protocol state
@@ -316,17 +251,6 @@ def is_key_release(data: str) -> bool:
     return any(
         marker in data
         for marker in (":3u", ":3~", ":3A", ":3B", ":3C", ":3D", ":3H", ":3F")
-    )
-
-
-def is_key_repeat(data: str) -> bool:
-    """Return whether ``data`` is a Kitty key-repeat event (flag 2)."""
-    if "\x1b[200~" in data:
-        return False
-
-    return any(
-        marker in data
-        for marker in (":2u", ":2~", ":2A", ":2B", ":2C", ":2D", ":2H", ":2F")
     )
 
 
@@ -579,23 +503,6 @@ def _matches_legacy_modifier_sequence(data: str, key: str, modifier: int) -> boo
     return False
 
 
-def _format_key_name_with_modifiers(key_name: str, modifier: int) -> str | None:
-    effective_modifier = modifier & ~_LOCK_MASK
-    supported = _MOD_SHIFT | _MOD_CTRL | _MOD_ALT | _MOD_SUPER
-    if effective_modifier & ~supported:
-        return None
-    modifiers: list[str] = []
-    if effective_modifier & _MOD_SHIFT:
-        modifiers.append("shift")
-    if effective_modifier & _MOD_CTRL:
-        modifiers.append("ctrl")
-    if effective_modifier & _MOD_ALT:
-        modifiers.append("alt")
-    if effective_modifier & _MOD_SUPER:
-        modifiers.append("super")
-    return f"{'+'.join(modifiers)}+{key_name}" if modifiers else key_name
-
-
 # =============================================================================
 # Key matching
 # =============================================================================
@@ -843,175 +750,6 @@ def matches_key(data: str, key_id: KeyId) -> bool:
         return data == key or _matches_kitty_sequence(data, codepoint, 0)
 
     return False
-
-
-def _format_parsed_key(
-    codepoint: int, modifier: int, base_layout_key: int | None = None
-) -> str | None:
-    normalized_codepoint = _kitty_functional_codepoint(codepoint)
-    identity_codepoint = _normalize_shifted_letter_identity_codepoint(
-        normalized_codepoint, modifier
-    )
-
-    # Base layout keys are only used when the codepoint is not a recognized Latin
-    # letter, digit, or symbol; those are authoritative regardless of physical
-    # key position (remapped layouts must not rename them).
-    is_latin_letter = 97 <= identity_codepoint <= 122
-    is_digit = 48 <= identity_codepoint <= 57
-    identity_char = _char_from_codepoint(identity_codepoint)
-    is_known_symbol = identity_char is not None and identity_char in SYMBOL_KEYS
-    effective_codepoint = (
-        identity_codepoint
-        if is_latin_letter or is_digit or is_known_symbol
-        else (base_layout_key if base_layout_key is not None else identity_codepoint)
-    )
-
-    key_name: str | None = None
-    if effective_codepoint == _CODEPOINT_ESCAPE:
-        key_name = "escape"
-    elif effective_codepoint == _CODEPOINT_TAB:
-        key_name = "tab"
-    elif effective_codepoint in (_CODEPOINT_ENTER, _CODEPOINT_KP_ENTER):
-        key_name = "enter"
-    elif effective_codepoint == _CODEPOINT_SPACE:
-        key_name = "space"
-    elif effective_codepoint == _CODEPOINT_BACKSPACE:
-        key_name = "backspace"
-    elif effective_codepoint == _FUNCTIONAL_CODEPOINTS["delete"]:
-        key_name = "delete"
-    elif effective_codepoint == _FUNCTIONAL_CODEPOINTS["insert"]:
-        key_name = "insert"
-    elif effective_codepoint == _FUNCTIONAL_CODEPOINTS["home"]:
-        key_name = "home"
-    elif effective_codepoint == _FUNCTIONAL_CODEPOINTS["end"]:
-        key_name = "end"
-    elif effective_codepoint == _FUNCTIONAL_CODEPOINTS["pageUp"]:
-        key_name = "pageUp"
-    elif effective_codepoint == _FUNCTIONAL_CODEPOINTS["pageDown"]:
-        key_name = "pageDown"
-    elif effective_codepoint == _ARROW_CODEPOINTS["up"]:
-        key_name = "up"
-    elif effective_codepoint == _ARROW_CODEPOINTS["down"]:
-        key_name = "down"
-    elif effective_codepoint == _ARROW_CODEPOINTS["left"]:
-        key_name = "left"
-    elif effective_codepoint == _ARROW_CODEPOINTS["right"]:
-        key_name = "right"
-    else:
-        char = _char_from_codepoint(effective_codepoint)
-        if char is not None and (
-            48 <= effective_codepoint <= 57
-            or 97 <= effective_codepoint <= 122
-            or char in SYMBOL_KEYS
-        ):
-            key_name = char
-
-    if key_name is None:
-        return None
-    return _format_key_name_with_modifiers(key_name, modifier)
-
-
-def parse_key(data: str) -> KeyId | None:
-    """Parse raw terminal input and return its key identifier, if recognized."""
-    kitty = _parse_kitty_sequence(data)
-    if kitty is not None:
-        return _format_parsed_key(
-            kitty.codepoint, kitty.modifier, kitty.base_layout_key
-        )
-
-    modify_other_keys = _parse_modify_other_keys_sequence(data)
-    if modify_other_keys is not None:
-        return _format_parsed_key(
-            modify_other_keys.codepoint, modify_other_keys.modifier
-        )
-
-    # Mode-aware legacy sequences. With Kitty active, ambiguous sequences are
-    # custom terminal mappings: \x1b\r = shift+enter (Kitty), \n = shift+enter
-    # (Ghostty).
-    if _kitty_protocol_active and data in ("\x1b\r", "\n"):
-        return "shift+enter"
-
-    legacy_key_id = _LEGACY_SEQUENCE_KEY_IDS.get(data)
-    if legacy_key_id is not None:
-        return legacy_key_id
-
-    if data == "\x1b":
-        return "escape"
-    if data == "\x1c":
-        return "ctrl+\\"
-    if data == "\x1d":
-        return "ctrl+]"
-    if data == "\x1f":
-        return "ctrl+-"
-    if data == "\x1b\x1b":
-        return "ctrl+alt+["
-    if data == "\x1b\x1c":
-        return "ctrl+alt+\\"
-    if data == "\x1b\x1d":
-        return "ctrl+alt+]"
-    if data == "\x1b\x1f":
-        return "ctrl+alt+-"
-    if data == "\t":
-        return "tab"
-    if (
-        data == "\r"
-        or (not _kitty_protocol_active and data == "\n")
-        or data == "\x1bOM"
-    ):
-        return "enter"
-    if data == "\x00":
-        return "ctrl+space"
-    if data == " ":
-        return "space"
-    if data == "\x7f":
-        return "backspace"
-    if data == "\x08":
-        return "ctrl+backspace" if _is_windows_terminal_session() else "backspace"
-    if data == "\x1b[Z":
-        return "shift+tab"
-    if not _kitty_protocol_active and data == "\x1b\r":
-        return "alt+enter"
-    if not _kitty_protocol_active and data == "\x1b ":
-        return "alt+space"
-    if data == "\x1b\x7f" or data == "\x1b\b":
-        return "alt+backspace"
-    if not _kitty_protocol_active and data == "\x1bB":
-        return "alt+left"
-    if not _kitty_protocol_active and data == "\x1bF":
-        return "alt+right"
-    if not _kitty_protocol_active and len(data) == 2 and data[0] == "\x1b":
-        code = ord(data[1])
-        if 1 <= code <= 26:
-            return f"ctrl+alt+{chr(code + 96)}"
-        if 97 <= code <= 122 or 48 <= code <= 57:
-            return f"alt+{data[1]}"
-    if data == "\x1b[A":
-        return "up"
-    if data == "\x1b[B":
-        return "down"
-    if data == "\x1b[C":
-        return "right"
-    if data == "\x1b[D":
-        return "left"
-    if data == "\x1b[H" or data == "\x1bOH":
-        return "home"
-    if data == "\x1b[F" or data == "\x1bOF":
-        return "end"
-    if data == "\x1b[3~":
-        return "delete"
-    if data == "\x1b[5~":
-        return "pageUp"
-    if data == "\x1b[6~":
-        return "pageDown"
-
-    if len(data) == 1:
-        code = ord(data)
-        if 1 <= code <= 26:
-            return f"ctrl+{chr(code + 96)}"
-        if 32 <= code <= 126:
-            return data
-
-    return None
 
 
 # =============================================================================

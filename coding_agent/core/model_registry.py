@@ -4,6 +4,7 @@ The TypeBox schemas become plain JSON Schema dicts validated with ``jsonschema``
 schema diagnostics therefore use jsonschema's message text instead of TypeBox's.
 """
 
+import builtins
 import json
 import os
 from collections.abc import Callable, Mapping
@@ -44,7 +45,6 @@ from ..utils.json import strip_json_comments
 from ..utils.paths import normalize_path
 from .provider_display_names import BUILT_IN_PROVIDER_DISPLAY_NAMES
 from .resolve_config_value import (
-    clear_config_value_cache,
     get_config_value_env_var_names,
     is_command_config_value,
     is_config_value_configured,
@@ -145,9 +145,9 @@ class ProviderRequestConfig(TypedDict, total=False):
 
 class ResolvedRequestAuth(TypedDict, total=False):
     ok: bool
-    apiKey: str
-    headers: dict[str, str]
-    env: dict[str, str]
+    apiKey: str | None
+    headers: dict[str, str] | None
+    env: dict[str, str] | None
     error: str
 
 
@@ -266,21 +266,18 @@ def apply_model_override(model: Model, override: ModelOverride) -> Model:
     return result
 
 
-clear_api_key_cache = clear_config_value_cache
-
-
 class AuthStorageLike(Protocol):
     """The subset of ``AuthStorage`` the registry calls."""
 
     def get(self, provider: str) -> Any: ...
     def has_auth(self, provider: str) -> bool: ...
     def get_auth_status(self, provider: str) -> AuthStatus: ...
-    def list(self) -> list[str]: ...
+    def list(self) -> builtins.list[str]: ...
     def set(self, provider: str, credential: Any) -> None: ...
     def logout(self, provider: str) -> None: ...
     async def login(self, provider_id: str, callbacks: Any) -> None: ...
     def get_provider_env(self, provider: str) -> dict[str, str] | None: ...
-    def get_o_auth_providers(self) -> list[Any]: ...
+    def get_o_auth_providers(self) -> builtins.list[Any]: ...
     async def get_api_key(
         self, provider_id: str, options: Any = None
     ) -> str | None: ...
@@ -441,7 +438,8 @@ class ModelRegistry:
                         "baseUrl"
                     )
                     model["compat"] = merge_compat(
-                        model.get("compat"), provider_override.get("compat")
+                        cast("dict[str, Any] | None", model.get("compat")),
+                        provider_override.get("compat"),
                     )
 
                 # Apply per-model override
@@ -702,11 +700,14 @@ class ModelRegistry:
         ):
             return
 
-        self.providerRequestConfigs[provider_name] = {
-            "apiKey": config.get("apiKey"),
-            "headers": config.get("headers"),
-            "authHeader": config.get("authHeader"),
-        }
+        request_config: ProviderRequestConfig = {}
+        if (api_key := config.get("apiKey")) is not None:
+            request_config["apiKey"] = cast("str", api_key)
+        if (headers := config.get("headers")) is not None:
+            request_config["headers"] = cast("dict[str, str]", headers)
+        if (auth_header := config.get("authHeader")) is not None:
+            request_config["authHeader"] = cast("bool", auth_header)
+        self.providerRequestConfigs[provider_name] = request_config
 
     def store_model_headers(
         self, provider_name: str, model_id: str, headers: dict[str, str] | None = None
@@ -864,9 +865,7 @@ class ModelRegistry:
         if existing is None:
             self.registeredProviders[provider_name] = config
             return
-        for key, value in config.items():
-            if value is not None:
-                existing[key] = value
+        existing.update(config)
 
     def validate_provider_config(
         self, provider_name: str, config: ProviderConfigInput

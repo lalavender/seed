@@ -36,7 +36,7 @@ GOOGLE_VERTEX_CLASSIFIER_MODELS = flatten_classifier_model_catalog(
 
 
 def vertex_auth() -> ApiKeyAuth:
-    """Vertex accepts an explicit API key or Application Default Credentials."""
+    """Vertex 接受显式 API key 或 Application Default Credentials。"""
 
     async def login(interaction: ProviderAuthInteraction) -> ApiKeyCredential:
         interaction.signal.throw_if_aborted()

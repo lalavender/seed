@@ -10,9 +10,9 @@ SlashCommandSource = Literal["extension", "prompt", "skill"]
 
 class SlashCommandInfo(TypedDict, total=False):
     name: str
-    description: str
+    description: str | None
     source: SlashCommandSource
-    sourceInfo: SourceInfo
+    sourceInfo: SourceInfo | None
 
 
 class BuiltinSlashCommand(TypedDict):

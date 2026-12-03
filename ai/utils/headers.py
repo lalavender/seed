@@ -5,7 +5,7 @@ from typing import Any, cast
 
 
 def headers_to_record(headers: Iterable[tuple[str, str]] | Any) -> dict[str, str]:
-    """Convert a ``Headers``-like object (``.items()``) to a plain record."""
+    """把 ``Headers`` 风格对象（``.items()``）转换为普通 record。"""
     entries = headers.items() if isinstance(headers, Mapping) else headers
     return dict(cast("Iterable[tuple[str, str]]", entries))
 
@@ -13,7 +13,7 @@ def headers_to_record(headers: Iterable[tuple[str, str]] | Any) -> dict[str, str
 def provider_headers_to_record(
     *header_sources: Mapping[str, str | None] | None,
 ) -> dict[str, str] | None:
-    """Merge provider header sources case-insensitively; ``None`` removes a name."""
+    """大小写不敏感地合并 provider 请求头来源；``None`` 移除名称。"""
     merged: dict[str, tuple[str, str]] = {}
     for source in header_sources:
         for name, value in (source or {}).items():
@@ -27,7 +27,7 @@ def provider_headers_to_record(
 
 
 def lookup_header(headers: Mapping[str, str] | None, name: str) -> str | None:
-    """Case-insensitive header read, as ``Headers.get()`` does."""
+    """大小写不敏感的请求头读取，与 ``Headers.get()`` 一致。"""
     if headers is None:
         return None
     lowered = name.lower()

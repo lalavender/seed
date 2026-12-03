@@ -52,9 +52,7 @@ def test_box_caches_by_width():
 
 def test_spacer():
     assert Spacer(3).render(80) == ["", "", ""]
-    spacer = Spacer()
-    spacer.set_lines(0)
-    assert spacer.render(80) == []
+    assert Spacer(0).render(80) == []
 
 
 def test_truncated_text_single_line_and_padding():

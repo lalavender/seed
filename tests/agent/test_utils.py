@@ -1,7 +1,7 @@
 import unittest
+import uuid
 
 import agent.harness.session.uuid as uuid_module
-from agent.harness.frontmatter import parse_frontmatter, strip_frontmatter
 from agent.harness.messages import (
     bash_execution_to_text,
     convert_to_llm,
@@ -103,68 +103,12 @@ class TruncateTest(unittest.TestCase):
 
 
 class UuidTest(unittest.TestCase):
-    class FakeCrypto:
-        def __init__(self, values):
-            self.values = list(values)
-            self.calls = 0
+    def test_uuidv7_is_version_seven_and_monotonic(self) -> None:
+        ids = [uuid_module.uuidv7() for _ in range(50)]
 
-        def get_random_values(self, bytes_):
-            self.calls += 1
-            source = self.values.pop(0) if self.values else bytes(len(bytes_))
-            bytes_[:] = source
-            return bytes_
-
-    def test_rfc9562_layout_and_monotonic_order(self) -> None:
-        crypto = self.FakeCrypto(
-            [
-                bytes(
-                    [
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0xFF,
-                        0xFF,
-                        0xFF,
-                        0xFE,
-                        0x01,
-                        0x11,
-                        0x22,
-                        0x33,
-                        0x44,
-                        0x55,
-                    ]
-                ),
-                bytes(16),
-                bytes(16),
-            ]
-        )
-        original_crypto = uuid_module.crypto
-        original_now = uuid_module.now_ms
-        original_last_timestamp = uuid_module.last_timestamp
-        original_sequence = uuid_module.sequence
-        uuid_module.crypto = crypto
-        uuid_module.now_ms = lambda: 0x0123456789AB
-        # The generator is monotonic across calls, so other tests may already
-        # have advanced the clock; start from a fresh state like a new process.
-        uuid_module.last_timestamp = float("-inf")
-        uuid_module.sequence = 0
-        try:
-            first = uuid_module.uuidv7()
-            second = uuid_module.uuidv7()
-            third = uuid_module.uuidv7()
-        finally:
-            uuid_module.crypto = original_crypto
-            uuid_module.now_ms = original_now
-            uuid_module.last_timestamp = original_last_timestamp
-            uuid_module.sequence = original_sequence
-
-        self.assertEqual(first, "01234567-89ab-7fff-bfff-f91122334455")
-        self.assertEqual(second, "01234567-89ab-7fff-bfff-fc0000000000")
-        self.assertEqual(third, "01234567-89ac-7000-8000-000000000000")
-        self.assertTrue(first < second < third)
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertTrue(all(uuid.UUID(value).version == 7 for value in ids))
+        self.assertLessEqual(ids, sorted(ids))
 
 
 class MessagesTest(unittest.TestCase):
@@ -262,35 +206,6 @@ class MessagesTest(unittest.TestCase):
         )
         self.assertEqual(custom["details"], {"a": 1})
         self.assertEqual(custom["display"], True)
-
-
-class FrontmatterTest(unittest.TestCase):
-    def test_parses_mapping_and_body(self) -> None:
-        parsed = parse_frontmatter("---\nname: x\ndescription: 描述\n---\n正文")
-        self.assertEqual(parsed.frontmatter, {"name": "x", "description": "描述"})
-        self.assertEqual(parsed.body, "正文")
-
-    def test_without_frontmatter_returns_whole_content(self) -> None:
-        parsed = parse_frontmatter("# 标题\n")
-        self.assertEqual(parsed.frontmatter, {})
-        self.assertEqual(parsed.body, "# 标题\n")
-
-    def test_unclosed_frontmatter_returns_whole_content(self) -> None:
-        parsed = parse_frontmatter("---\nname: x\n")
-        self.assertEqual(parsed.frontmatter, {})
-        self.assertEqual(parsed.body, "---\nname: x\n")
-
-    def test_broken_yaml_keeps_body(self) -> None:
-        # 坏 YAML 只降级元数据：正文仍返回，skill 不会因为一行坏 YAML 消失。
-        parsed = parse_frontmatter("---\nname: [unclosed\n---\n正文")
-        self.assertEqual(parsed.frontmatter, {})
-        self.assertEqual(parsed.body, "正文")
-
-    def test_non_mapping_document_degrades_to_empty(self) -> None:
-        self.assertEqual(parse_frontmatter("---\n- a\n- b\n---\n").frontmatter, {})
-
-    def test_strip_frontmatter(self) -> None:
-        self.assertEqual(strip_frontmatter("---\nname: x\n---\n正文"), "正文")
 
 
 if __name__ == "__main__":

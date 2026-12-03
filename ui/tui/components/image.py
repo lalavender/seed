@@ -59,9 +59,6 @@ class Image(Component):
         self._cachedLines: list[str] | None = None
         self._cachedWidth: int | None = None
 
-    def get_image_id(self) -> int | None:
-        return self.image_id
-
     def invalidate(self) -> None:
         self._cachedLines = None
         self._cachedWidth = None

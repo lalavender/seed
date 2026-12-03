@@ -110,6 +110,38 @@ func TestSeedCommandWithoutAnySource(t *testing.T) {
 	}
 }
 
+// TestSeedCommandIgnoresWorkspaceWhenPackaged 验证打包后的客户端不会用工作区里的
+// runtime/、.venv/ 或 pyproject.toml 替换自己的运行时：工作区只是被打开的项目，
+// 里面的代码不能成为客户端本体。
+func TestSeedCommandIgnoresWorkspaceWhenPackaged(t *testing.T) {
+	project := writeProject(t)
+	runtimeDir := filepath.Join(project, "runtime", runtime.GOOS+"-"+runtime.GOARCH, "python")
+	python := filepath.Join(runtimeDir, "bin", "python3")
+	if runtime.GOOS == "windows" {
+		python = filepath.Join(runtimeDir, "python.exe")
+	}
+	if err := os.MkdirAll(filepath.Dir(python), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutable(t, filepath.Dir(python), filepath.Base(python))
+	venvDir := filepath.Join(project, ".venv", "bin")
+	if err := os.MkdirAll(venvDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutable(t, venvDir, "python")
+	bin := t.TempDir()
+	writeExecutable(t, bin, "uv")
+	t.Setenv("MYGO_ENV", "production")
+	t.Setenv("SEED_DESKTOP_SEED_COMMAND", "")
+	t.Setenv("PATH", bin)
+	got := seedCommand(project)
+	for _, source := range []string{python, filepath.Join(venvDir, "python"), "uv"} {
+		if slices.Contains(got, source) {
+			t.Fatalf("打包后不应使用工作区来源 %q：%v", source, got)
+		}
+	}
+}
+
 func TestBundledSeedCommand(t *testing.T) {
 	resources := t.TempDir()
 	dir := filepath.Join(resources, "seed-runtime", "python")
@@ -136,6 +168,9 @@ func TestBundledSeedCommandMissing(t *testing.T) {
 func TestSeedEnv(t *testing.T) {
 	got := seedEnv()
 	for _, want := range []string{
+		"PYTHONSAFEPATH=1",
+		"PYTHONPATH=",
+		"PYTHONHOME=",
 		"PYTHONNOUSERSITE=1",
 		"PYTHONDONTWRITEBYTECODE=1",
 		"PYTHONUTF8=1",
