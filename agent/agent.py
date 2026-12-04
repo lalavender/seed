@@ -1,6 +1,7 @@
 """有状态的 agent：在底层循环之上维护会话记录、事件与消息队列。"""
 
 import asyncio
+from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import Any, TypedDict
 
@@ -37,7 +38,7 @@ def default_convert_to_llm(messages: list[AgentMessage]) -> list[Message]:
     converted: list[Message] = []
     for message in messages:
         match message["role"]:
-            case "user" | "assistant" | "toolResult":
+            case "system" | "user" | "assistant" | "toolResult":
                 converted.append(message)
     return converted
 
@@ -64,20 +65,6 @@ class AgentStateOptions(TypedDict, total=False):
     thinkingLevel: ThinkingLevel
     tools: list[AgentTool]
     messages: list[AgentMessage]
-
-
-def create_mutable_agent_state(
-    initial_state: AgentStateOptions | None = None,
-) -> AgentState:
-    """用可选初始字段创建 :class:`AgentState`。"""
-    initial_state = initial_state or {}
-    return AgentState(
-        system_prompt=initial_state.get("systemPrompt", ""),
-        model=initial_state.get("model") or DEFAULT_MODEL,
-        thinking_level=initial_state.get("thinkingLevel", "off"),
-        tools=list(initial_state.get("tools") or []),
-        messages=list(initial_state.get("messages") or []),
-    )
 
 
 class AgentOptions(TypedDict, total=False):
@@ -107,7 +94,7 @@ class PendingMessageQueue:
 
     def __init__(self, mode: QueueMode) -> None:
         self.mode: QueueMode = mode
-        self.messages: list[AgentMessage] = []
+        self.messages: deque[AgentMessage] = deque()
 
     def enqueue(self, message: AgentMessage) -> None:
         """加入队列。"""
@@ -120,18 +107,17 @@ class PendingMessageQueue:
     def drain(self) -> list[AgentMessage]:
         """按队列模式取出一批消息。"""
         if self.mode == "all":
-            drained = self.messages
-            self.messages = []
+            drained = list(self.messages)
+            self.messages.clear()
             return drained
 
         if not self.messages:
             return []
-        first = self.messages.pop(0)
-        return [first]
+        return [self.messages.popleft()]
 
     def clear(self) -> None:
         """清空队列。"""
-        self.messages = []
+        self.messages.clear()
 
 
 class ActiveRun:
@@ -148,6 +134,17 @@ class ActiveRun:
         self.abort_controller = abort_controller
 
 
+class _AgentStateData(TypedDict):
+    """Agent 内部可变状态；外部只能通过 Agent 的方法提交变更。"""
+
+    system_prompt: str
+    model: Model
+    thinking_level: ThinkingLevel
+    tools: list[AgentTool]
+    messages: list[AgentMessage]
+    is_streaming: bool
+
+
 class Agent:
     """底层 agent 循环的有状态包装器。
 
@@ -158,7 +155,15 @@ class Agent:
     def __init__(self, options: AgentOptions | None = None, **kwargs: Any) -> None:
         opts: dict[str, Any] = {**(options or {}), **kwargs}
 
-        self._state = create_mutable_agent_state(opts.get("initialState"))
+        initial_state = opts.get("initialState") or {}
+        self._state: _AgentStateData = {
+            "system_prompt": initial_state.get("systemPrompt", ""),
+            "model": initial_state.get("model") or DEFAULT_MODEL,
+            "thinking_level": initial_state.get("thinkingLevel", "off"),
+            "tools": list(initial_state.get("tools") or []),
+            "messages": list(initial_state.get("messages") or []),
+            "is_streaming": False,
+        }
         self._listeners: list[Callable[[AgentEvent, Any], Any]] = []
         self._active_run: ActiveRun | None = None
 
@@ -172,12 +177,20 @@ class Agent:
         self.get_api_key: Callable[[str], Any] | None = opts.get("getApiKey")
         self.on_payload: Any = opts.get("onPayload")
         self.on_response: Any = opts.get("onResponse")
-        self.before_tool_call: (
+        self._tool_call_hooks: list[
+            tuple[
+                Callable[..., Awaitable[BeforeToolCallResult | None]] | None,
+                Callable[..., Awaitable[AfterToolCallResult | None]] | None,
+            ]
+        ] = []
+        before_tool_call: (
             Callable[..., Awaitable[BeforeToolCallResult | None]] | None
         ) = opts.get("beforeToolCall")
-        self.after_tool_call: (
-            Callable[..., Awaitable[AfterToolCallResult | None]] | None
-        ) = opts.get("afterToolCall")
+        after_tool_call: Callable[..., Awaitable[AfterToolCallResult | None]] | None = (
+            opts.get("afterToolCall")
+        )
+        if before_tool_call is not None or after_tool_call is not None:
+            self._tool_call_hooks.append((before_tool_call, after_tool_call))
         self.prepare_next_turn: Callable[[Any], Any] | None = opts.get(
             "prepareNextTurn"
         )
@@ -194,6 +207,14 @@ class Agent:
         self.transport: Any = opts.get("transport") or "auto"
         self.max_retry_delay_ms: int | None = opts.get("maxRetryDelayMs")
         self.tool_execution: ToolExecutionMode = opts.get("toolExecution") or "parallel"
+
+    def add_tool_call_hooks(
+        self,
+        before: Callable[..., Awaitable[BeforeToolCallResult | None]] | None,
+        after: Callable[..., Awaitable[AfterToolCallResult | None]] | None,
+    ) -> None:
+        """安装工具调用前后钩子；后安装的替换先前的。"""
+        self._tool_call_hooks.append((before, after))
 
     # ------------------------------------------------------------------
     # 订阅与状态
@@ -220,11 +241,42 @@ class Agent:
 
     @property
     def state(self) -> AgentState:
-        """当前 agent 状态。
+        """当前 agent 状态的快照。
 
-        给 ``state.tools`` 或 ``state.messages`` 赋值时会复制传入的顶层数组。
+        变更通过 :meth:`set_model`、:meth:`set_messages` 等方法提交。
         """
-        return self._state
+        return AgentState(
+            system_prompt=self._state["system_prompt"],
+            model=self._state["model"],
+            thinking_level=self._state["thinking_level"],
+            tools=self._state["tools"],
+            messages=self._state["messages"],
+            is_streaming=self._state["is_streaming"],
+        )
+
+    def set_model(self, model: Model | None) -> None:
+        """替换当前模型。"""
+        self._state.update({"model": model or DEFAULT_MODEL})
+
+    def set_thinking_level(self, level: ThinkingLevel) -> None:
+        """替换当前 thinking 级别。"""
+        self._state.update({"thinking_level": level})
+
+    def set_system_prompt(self, prompt: str) -> None:
+        """替换当前系统提示词。"""
+        self._state.update({"system_prompt": prompt})
+
+    def set_tools(self, tools: list[AgentTool]) -> None:
+        """替换当前工具列表。"""
+        self._state.update({"tools": list(tools)})
+
+    def set_messages(self, messages: list[AgentMessage]) -> None:
+        """替换会话记录。"""
+        self._state.update({"messages": list(messages)})
+
+    def append_message(self, message: AgentMessage) -> None:
+        """向会话记录追加一条消息。"""
+        self._state["messages"].append(message)
 
     @property
     def steering_mode(self) -> QueueMode:
@@ -309,7 +361,7 @@ class Agent:
         if self._active_run:
             raise RuntimeError("Agent 已在处理中：请等待完成后再继续。")
 
-        last_message = self._state.messages[-1] if self._state.messages else None
+        last_message = self._state["messages"][-1] if self._state["messages"] else None
         if not last_message:
             raise RuntimeError("没有可供继续的消息")
 
@@ -387,9 +439,9 @@ class Agent:
     def create_context_snapshot(self) -> AgentContext:
         """把当前状态拷贝成一份可在循环中消费的上下文快照。"""
         return {
-            "systemPrompt": self._state.system_prompt,
-            "messages": list(self._state.messages),
-            "tools": list(self._state.tools),
+            "systemPrompt": self._state["system_prompt"],
+            "messages": list(self._state["messages"]),
+            "tools": list(self._state["tools"]),
         }
 
     def create_loop_config(
@@ -415,7 +467,7 @@ class Agent:
         async def get_follow_up_messages() -> list[AgentMessage]:
             return self._follow_up_queue.drain()
 
-        model = self._state.model or DEFAULT_MODEL
+        model = self._state["model"] or DEFAULT_MODEL
         config: AgentLoopConfig = {
             "model": model,
             "convertToLlm": self.convert_to_llm,
@@ -423,8 +475,8 @@ class Agent:
             "getSteeringMessages": get_steering_messages,
             "getFollowUpMessages": get_follow_up_messages,
         }
-        if self._state.thinking_level != "off":
-            config["reasoning"] = self._state.thinking_level
+        if self._state["thinking_level"] != "off":
+            config["reasoning"] = self._state["thinking_level"]
         if self.session_id is not None:
             config["sessionId"] = self.session_id
         if self.on_payload is not None:
@@ -437,10 +489,13 @@ class Agent:
             config["thinkingBudgets"] = self.thinking_budgets
         if self.max_retry_delay_ms is not None:
             config["maxRetryDelayMs"] = self.max_retry_delay_ms
-        if self.before_tool_call is not None:
-            config["beforeToolCall"] = self.before_tool_call
-        if self.after_tool_call is not None:
-            config["afterToolCall"] = self.after_tool_call
+        before_tool_call, after_tool_call = (
+            self._tool_call_hooks[-1] if self._tool_call_hooks else (None, None)
+        )
+        if before_tool_call is not None:
+            config["beforeToolCall"] = before_tool_call
+        if after_tool_call is not None:
+            config["afterToolCall"] = after_tool_call
         if self.prepare_next_turn is not None:
             config["prepareNextTurn"] = prepare_next_turn_callback
         if self.transform_context is not None:
@@ -466,7 +521,7 @@ class Agent:
 
         self._active_run = ActiveRun(promise, resolve_promise, abort_controller)
 
-        self._state.is_streaming = True
+        self._state.update({"is_streaming": True})
 
         try:
             await executor(abort_controller.signal)
@@ -478,7 +533,7 @@ class Agent:
     async def handle_run_failure(self, error: Any, aborted: bool) -> None:
         """把一次 run 的失败编码为 assistant 错误消息并广播事件。"""
         failure_message = create_failure_message(
-            self._state.model or DEFAULT_MODEL, error, aborted
+            self._state["model"] or DEFAULT_MODEL, error, aborted
         )
         await self.process_events({"type": "message_start", "message": failure_message})
         await self.process_events({"type": "message_end", "message": failure_message})
@@ -489,7 +544,7 @@ class Agent:
 
     def finish_run(self) -> None:
         """结束当前 run：清理运行时状态并 resolve promise。"""
-        self._state.is_streaming = False
+        self._state.update({"is_streaming": False})
         if self._active_run:
             self._active_run.resolve()
         self._active_run = None
@@ -501,7 +556,7 @@ class Agent:
         结算、且 ``finishRun()`` 清理完运行时状态之后，run 才算进入 idle。
         """
         if event["type"] == "message_end":
-            self._state.messages.append(event["message"])
+            self._state["messages"].append(event["message"])
 
         signal = self._active_run.abort_controller.signal if self._active_run else None
         if signal is None:

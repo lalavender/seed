@@ -8,10 +8,9 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Required, TypedDict, cast
 from urllib.parse import urlsplit
 
-from ...providers.github_copilot import GITHUB_COPILOT_MODELS
-from ...utils.abort_signal import AbortSignal
-from ...utils.clock import now_ms
-from ...utils.sleep import sleep
+from ...utils.abort import AbortSignal
+from ...utils.async_utils import now_ms, sleep
+from ...utils.model_support import load_provider_models
 from ..types import (
     AuthDeviceCodeEvent,
     LoginOptions,
@@ -21,8 +20,8 @@ from ..types import (
     ProviderAuthInteraction,
 )
 from .device_code import OAuthDeviceCodePollOptions, poll_o_auth_device_code_flow
-from .oauth_http import HttpResponse, request
-from .trusted_url import trusted_http_url
+from .http.oauth_http import HttpResponse, request
+from .http.trusted_url import trusted_http_url
 
 CLIENT_ID = base64.b64decode("SXYxLmI1MDdhMDhjODdlY2ZlOTg=").decode("ascii")
 
@@ -162,7 +161,7 @@ def parse_git_hub_copilot_model_catalog(
         model["id"]
         for model in account_models
         if model["policyState"] == "unconfigured"
-        and model["id"] in GITHUB_COPILOT_MODELS
+        and model["id"] in load_provider_models("github-copilot").chat
         and (model["pickerEnabled"] or use_policy_fallback)
     ]
     return {
@@ -564,32 +563,3 @@ def _parse_http_date_ms(value: str) -> float:
         return parsedate_to_datetime(value).timestamp() * 1000
     except TypeError, ValueError, IndexError:
         return math.nan
-
-
-__all__ = [
-    "CLIENT_ID",
-    "COPILOT_API_VERSION",
-    "COPILOT_HEADERS",
-    "CopilotCredential",
-    "DeviceCodeResponse",
-    "ModelCatalogResult",
-    "RetryPolicy",
-    "as_record",
-    "copilot_enterprise_domain",
-    "enable_git_hub_copilot_model",
-    "enable_git_hub_copilot_models",
-    "fetch_git_hub_copilot_models",
-    "fetch_json",
-    "fetch_with_rate_limit_retry",
-    "get_base_url_from_token",
-    "get_git_hub_copilot_base_url",
-    "get_urls",
-    "github_copilot_o_auth",
-    "login_git_hub_copilot",
-    "normalize_domain",
-    "parse_git_hub_copilot_model_catalog",
-    "poll_for_git_hub_access_token",
-    "refresh_git_hub_copilot_access_token",
-    "refresh_git_hub_copilot_token",
-    "start_device_flow",
-]

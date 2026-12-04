@@ -5,7 +5,7 @@ from typing import Any
 
 from agent.utils import spawn
 from ai.types import empty_usage
-from ai.utils.event_stream import AssistantMessageEventStream
+from ai.utils.streaming import AssistantMessageEventStream
 
 
 def user_message(text: str) -> dict[str, Any]:

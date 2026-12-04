@@ -78,3 +78,51 @@ def test_container_renders_children_in_order():
     container.add_child(Text("a", 0, 0))
     container.add_child(Spacer(1))
     assert container.render(3) == ["a  ", ""]
+
+
+def test_text_narrow_width_respects_terminal_width():
+    for width in (1, 2, 3, 4):
+        for content in ("hello", "中"):
+            text = Text(content, padding_x=1, padding_y=1)
+            lines = text.render(width)
+            assert all(visible_width(line) <= width for line in lines)
+
+    box = Box(padding_x=1, padding_y=1)
+    box.add_child(Text("hello", padding_x=0, padding_y=0))
+    for width in (1, 2, 3, 4):
+        assert all(visible_width(line) <= width for line in box.render(width))
+
+
+def test_box_set_bg_fn_invalidates_cached_lines():
+    box = Box(padding_x=0, padding_y=0, bg_fn=lambda text: f"<{text}>")
+    box.add_child(Text("x", padding_x=0, padding_y=0))
+    assert box.render(3) == ["<x  >"]
+
+    box.set_bg_fn(lambda text: f"[{text}]")
+    assert box.render(3) == ["[x  ]"]
+
+
+def test_text_append_only_updates_match_fresh_render():
+    red = "\x1b[31m"
+    reset = "\x1b[0m"
+    source = f"{red}alpha{reset} beta\n第二行\ttext\n\nlast"
+    widths = (3, 9, 4, 12, 7)
+    text = Text("", padding_x=1, padding_y=1)
+    for index in range(1, len(source) + 1):
+        prefix = source[:index]
+        width = widths[index % len(widths)]
+        text.set_text(prefix)
+        assert text.render(width) == Text(prefix, padding_x=1, padding_y=1).render(
+            width
+        )
+
+
+def test_text_rewrite_after_append_matches_fresh_render():
+    text = Text("one\ntwo", padding_x=0, padding_y=0)
+    assert text.render(10) == Text("one\ntwo", 0, 0).render(10)
+
+    text.set_text("three")
+    assert text.render(10) == Text("three", 0, 0).render(10)
+
+    text.set_text("three\nfour")
+    assert text.render(5) == Text("three\nfour", 0, 0).render(5)

@@ -2,6 +2,7 @@
 
 import pytest
 
+from ui.tui import image_protocols as capabilities_module
 from ui.tui.images import (
     CellDimensions,
     ImageCellSize,
@@ -16,7 +17,6 @@ from ui.tui.images import (
     render_image,
     set_cell_dimensions,
 )
-from ui.tui.images import capabilities as capabilities_module
 
 
 @pytest.fixture(autouse=True)

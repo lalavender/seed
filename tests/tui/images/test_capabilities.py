@@ -2,13 +2,13 @@
 
 import pytest
 
+from ui.tui import image_protocols as capabilities_module
 from ui.tui.images import (
     TerminalCapabilities,
     detect_capabilities,
     get_capabilities,
     probe_tmux_hyperlinks,
 )
-from ui.tui.images import capabilities as capabilities_module
 
 _ENV_KEYS = (
     "TERM",

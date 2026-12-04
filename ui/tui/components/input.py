@@ -6,12 +6,16 @@ from dataclasses import dataclass
 from ..component import CURSOR_MARKER, Component, Focusable
 from ..input.keybindings import get_keybindings
 from ..input.keys import decode_kitty_printable
-from ..kill_ring import KillRing, PushOptions
 from ..text.graphemes import graphemes
+from ..text.kill_ring import KillRing, PushOptions
 from ..text.slice import slice_by_column
+from ..text.undo_stack import UndoStack
 from ..text.width import visible_width
-from ..undo_stack import UndoStack
-from ..word_navigation import find_word_backward, find_word_forward, is_whitespace_char
+from ..text.word_navigation import (
+    find_word_backward,
+    find_word_forward,
+    is_whitespace_char,
+)
 
 PASTE_START = "\x1b[200~"
 PASTE_END = "\x1b[201~"
@@ -32,9 +36,9 @@ class Input(Component, Focusable):
         """Create an empty input with its associated editing state."""
         self.value = ""
         self.cursor = 0
-        self.on_submit: Callable[[str], None] | None = None
-        self.on_escape: Callable[[], None] | None = None
-        self.focused = False
+        self._submit_listeners: list[Callable[[str], None]] = []
+        self._escape_listeners: list[Callable[[], None]] = []
+        self._focus_state: list[bool] = [False]
 
         self._paste_buffer = ""
         self._is_in_paste = False
@@ -42,6 +46,37 @@ class Input(Component, Focusable):
         self._kill_ring = KillRing()
         self._last_action: str | None = None
         self._undo_stack: UndoStack[InputState] = UndoStack()
+
+    @property
+    def focused(self) -> bool:
+        """Whether the input currently receives focus."""
+        return self._focus_state[0]
+
+    @focused.setter
+    def focused(self, focused: bool) -> None:
+        self._focus_state[0] = focused
+
+    def set_focused(self, focused: bool) -> None:
+        """Update focus state."""
+        self._focus_state[0] = focused
+
+    @property
+    def on_submit(self) -> Callable[[str], None] | None:
+        """Current submit listener, if any."""
+        return self._submit_listeners[0] if self._submit_listeners else None
+
+    def set_on_submit(self, listener: Callable[[str], None] | None) -> None:
+        """Replace the submit listener."""
+        self._submit_listeners = [listener] if listener is not None else []
+
+    @property
+    def on_escape(self) -> Callable[[], None] | None:
+        """Current escape listener, if any."""
+        return self._escape_listeners[0] if self._escape_listeners else None
+
+    def set_on_escape(self, listener: Callable[[], None] | None) -> None:
+        """Replace the escape listener."""
+        self._escape_listeners = [listener] if listener is not None else []
 
     def get_value(self) -> str:
         return self.value
@@ -76,8 +111,8 @@ class Input(Component, Focusable):
         kb = get_keybindings()
 
         if kb.matches(data, "tui.select.cancel"):
-            if self.on_escape is not None:
-                self.on_escape()
+            for listener in self._escape_listeners:
+                listener()
             return
 
         if kb.matches(data, "tui.editor.undo"):
@@ -85,8 +120,8 @@ class Input(Component, Focusable):
             return
 
         if kb.matches(data, "tui.input.submit") or data == "\n":
-            if self.on_submit is not None:
-                self.on_submit(self.value)
+            for listener in self._submit_listeners:
+                listener(self.value)
             return
 
         if kb.matches(data, "tui.editor.deleteCharBackward"):
@@ -311,9 +346,9 @@ class Input(Component, Focusable):
 
     def render(self, width: int) -> list[str]:
         prompt = "> "
+        if width <= len(prompt):
+            return [prompt[: max(0, width)]]
         available_width = width - len(prompt)
-        if available_width <= 0:
-            return [prompt]
 
         visible_text = ""
         cursor_display = self.cursor

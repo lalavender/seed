@@ -23,7 +23,7 @@ def type_text(component: Input, text: str) -> None:
 def test_input_typing_and_submit():
     component = Input()
     submitted: list[str] = []
-    component.on_submit = submitted.append
+    component.set_on_submit(submitted.append)
     type_text(component, "hello")
     component.handle_input("\r")
     assert submitted == ["hello"]
@@ -56,7 +56,7 @@ def test_input_undo_and_kill_yank():
 def test_input_escape_callback():
     component = Input()
     called: list[bool] = []
-    component.on_escape = lambda: called.append(True)
+    component.set_on_escape(lambda: called.append(True))
     component.handle_input("\x1b")
     assert called
 
@@ -77,9 +77,9 @@ def test_input_wide_cursor_and_scrolling():
 def test_input_focused_emits_cursor_marker():
     component = Input()
     type_text(component, "abc")
-    component.focused = True
+    component.set_focused(True)
     assert CURSOR_MARKER in component.render(20)[0]
-    component.focused = False
+    component.set_focused(False)
     assert CURSOR_MARKER not in component.render(20)[0]
 
 
@@ -100,7 +100,7 @@ def test_select_list_confirm_selected_item():
     theme = DemoTheme()
     select = SelectList(items, 2, theme)  # type: ignore[arg-type]
     selected: list[SelectItem] = []
-    select.on_select = selected.append
+    select.set_on_select(selected.append)
 
     assert select.get_selected_item() is items[0]
     select.handle_input("\x1b[B")
@@ -113,7 +113,7 @@ def test_select_list_click_selects_and_confirms():
     items = [SelectItem(f"i{index}", f"item{index}") for index in range(4)]
     select = SelectList(items, 4, DemoTheme())  # type: ignore[arg-type]
     selected: list[SelectItem] = []
-    select.on_select = selected.append
+    select.set_on_select(selected.append)
 
     assert select.handle_double_click(0, 2, 40)
     assert select.get_selected_item() is items[2]
@@ -186,3 +186,48 @@ def test_loader_renders_indicator_and_message():
     )
     assert loader.render(20)[0] == ""
     loader.stop()
+
+
+def test_input_respects_tiny_widths():
+    component = Input()
+    type_text(component, "hello")
+    for width in (0, 1, 2, 3):
+        lines = component.render(width)
+        assert all(visible_width(line) <= width for line in lines)
+
+
+def test_truncated_text_respects_tiny_widths():
+    from ui.tui.components.truncated_text import TruncatedText
+
+    for width in (0, 1, 2, 3):
+        lines = TruncatedText("hello", padding_x=1, padding_y=1).render(width)
+        assert all(visible_width(line) <= width for line in lines)
+
+
+def test_select_list_handles_empty_items_and_tiny_widths():
+    empty = SelectList([], 3, DemoTheme())  # type: ignore[arg-type]
+    empty.handle_input("\x1b[B")
+    empty.handle_input("\x1b[A")
+    assert empty.get_selected_item() is None
+
+    items = [
+        SelectItem("alpha", "alpha", "a long description that needs truncation"),
+        SelectItem("beta", "beta"),
+    ]
+    select = SelectList(items, 2, DemoTheme())  # type: ignore[arg-type]
+    for width in (1, 2, 3, 4):
+        lines = select.render(width)
+        assert all(visible_width(line) <= width for line in lines)
+
+
+def test_settings_list_respects_tiny_widths():
+    settings = SettingsList(
+        [SettingItem("theme", "Theme", "dark", description="long description")],
+        5,
+        SettingsTheme(),  # type: ignore[arg-type]
+        lambda device_id, value: None,
+        lambda: None,
+    )
+    for width in (1, 2, 3, 4):
+        lines = settings.render(width)
+        assert all(visible_width(line) <= width for line in lines)

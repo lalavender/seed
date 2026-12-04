@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from .component import CURSOR_MARKER, Component, is_focusable
+from .component import CURSOR_MARKER, Component, FocusSettable, is_focusable
 from .container import Container
 from .images import (
     CellDimensions,
@@ -21,7 +21,7 @@ from .images import (
     set_cell_dimensions,
 )
 from .input.keys import is_key_release, matches_key
-from .terminal import Terminal
+from .terminal_base import Terminal
 from .terminal_colors import (
     RgbColor,
     TerminalColorScheme,
@@ -39,6 +39,14 @@ _SGR_MOUSE_EVENT_RE = re.compile(r"\x1b\[<(\d+);(\d+);(\d+)([Mm])")
 
 OverlayAnchor = str
 SizeValue = int | str
+
+
+def _set_focused(component: object | None, focused: bool) -> None:
+    """Set focus through the component's setter, or its focus field."""
+    if component is not None and isinstance(component, FocusSettable):
+        component.set_focused(focused)
+    elif is_focusable(component):
+        component.focused = focused
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,14 +220,14 @@ class TUI(Container):
     ) -> None:
         """Create a renderer bound to ``terminal``."""
         super().__init__()
-        self.terminal = terminal
+        self._terminal = terminal
         self.previous_lines: list[str] = []
         self.previous_kitty_image_ids: list[int] = []
         self.previous_width = 0
         self.previous_height = 0
         self.focused_component: Component | None = None
         self.input_listeners: list[InputListener] = []
-        self.on_debug: Callable[[], None] | None = None
+        self._debug_listeners: list[Callable[[], None]] = []
         self.render_requested = False
         self.render_timer: asyncio.TimerHandle | threading.Timer | None = None
         self.last_render_at = 0.0
@@ -228,17 +236,19 @@ class TUI(Container):
         self.show_hardware_cursor = os.environ.get("SEED_HARDWARE_CURSOR") == "1"
         if show_hardware_cursor is not None:
             self.show_hardware_cursor = show_hardware_cursor
-        self.clear_on_shrink = os.environ.get("SEED_CLEAR_ON_SHRINK") == "1"
+        self._clear_on_shrink: list[bool] = [
+            os.environ.get("SEED_CLEAR_ON_SHRINK") == "1"
+        ]
         self.max_lines_rendered = 0
         self.previous_viewport_top = 0
         self.full_redraw_count = 0
         self.stopped = False
         self.pending_osc11_background_replies = 0
         self.pending_osc11_background_queries: list[_PendingOsc11Query] = []
-        self.terminal_color_scheme_listeners: list[
+        self._terminal_color_scheme_listeners: list[
             Callable[[TerminalColorScheme], None]
         ] = []
-        self.terminal_color_scheme_notifications_enabled = False
+        self._terminal_color_scheme_notifications_enabled = False
         self.focus_order_counter = 0
         self.overlay_stack: list[_OverlayStackEntry] = []
         self.overlay_focus_restore = _OverlayFocusRestore()
@@ -257,11 +267,36 @@ class TUI(Container):
             return
         self.show_hardware_cursor = enabled
         if not enabled:
-            self.terminal.hide_cursor()
+            self._terminal.hide_cursor()
         self.request_render()
 
     def set_clear_on_shrink(self, enabled: bool) -> None:
-        self.clear_on_shrink = enabled
+        self._clear_on_shrink[0] = enabled
+
+    @property
+    def on_debug(self) -> Callable[[], None] | None:
+        """Current debug listener, if any."""
+        return self._debug_listeners[0] if self._debug_listeners else None
+
+    def set_on_debug(self, listener: Callable[[], None] | None) -> None:
+        """Replace the debug listener."""
+        self._debug_listeners = [listener] if listener is not None else []
+
+    def terminal_size(self) -> tuple[int, int]:
+        """Current terminal size in columns and rows."""
+        return self._terminal.columns, self._terminal.rows
+
+    def set_title(self, title: str) -> None:
+        """Update the terminal title."""
+        self._terminal.set_title(title)
+
+    def set_progress(self, active: bool) -> None:
+        """Hint progress activity to the terminal."""
+        self._terminal.set_progress(active)
+
+    async def drain_input(self, timeout_ms: int) -> None:
+        """Drain pending terminal input."""
+        await self._terminal.drain_input(timeout_ms)
 
     # ------------------------------------------------------------------
     # Scheduling
@@ -353,13 +388,13 @@ class TUI(Container):
         except RuntimeError:
             self._loop = None
         self.stopped = False
-        self.terminal.start(
+        self._terminal.start(
             lambda data: self._handle_forwarded_input(data),
             lambda: self.request_render(),
         )
-        self.terminal.hide_cursor()
-        if self.terminal_color_scheme_notifications_enabled:
-            self.terminal.write("\x1b[?2031h")
+        self._terminal.hide_cursor()
+        if self._terminal_color_scheme_notifications_enabled:
+            self._terminal.write("\x1b[?2031h")
         self.query_cell_size()
         self.request_render()
 
@@ -373,18 +408,18 @@ class TUI(Container):
     def stop(self) -> None:
         self.stopped = True
         self._cancel_render_timer()
-        if self.terminal_color_scheme_notifications_enabled:
-            self.terminal.write("\x1b[?2031l")
+        if self._terminal_color_scheme_notifications_enabled:
+            self._terminal.write("\x1b[?2031l")
         if self.previous_lines:
             target_row = len(self.previous_lines)
             line_diff = target_row - self.hardware_cursor_row
             if line_diff > 0:
-                self.terminal.write(f"\x1b[{line_diff}B")
+                self._terminal.write(f"\x1b[{line_diff}B")
             elif line_diff < 0:
-                self.terminal.write(f"\x1b[{-line_diff}A")
-            self.terminal.write("\r\n")
-        self.terminal.show_cursor()
-        self.terminal.stop()
+                self._terminal.write(f"\x1b[{-line_diff}A")
+            self._terminal.write("\r\n")
+        self._terminal.show_cursor()
+        self._terminal.stop()
 
     # ------------------------------------------------------------------
     # Input
@@ -405,20 +440,20 @@ class TUI(Container):
     def on_terminal_color_scheme_change(
         self, listener: Callable[[TerminalColorScheme], None]
     ) -> Callable[[], None]:
-        self.terminal_color_scheme_listeners.append(listener)
+        self._terminal_color_scheme_listeners.append(listener)
 
         def remove() -> None:
             with suppress(ValueError):
-                self.terminal_color_scheme_listeners.remove(listener)
+                self._terminal_color_scheme_listeners.remove(listener)
 
         return remove
 
     def set_terminal_color_scheme_notifications(self, enabled: bool) -> None:
-        if self.terminal_color_scheme_notifications_enabled == enabled:
+        if self._terminal_color_scheme_notifications_enabled == enabled:
             return
-        self.terminal_color_scheme_notifications_enabled = enabled
+        self._terminal_color_scheme_notifications_enabled = enabled
         if not self.stopped:
-            self.terminal.write("\x1b[?2031h" if enabled else "\x1b[?2031l")
+            self._terminal.write("\x1b[?2031h" if enabled else "\x1b[?2031l")
 
     def handle_input(self, data: str) -> None:
         if self.consume_osc11_background_response(data):
@@ -443,8 +478,9 @@ class TUI(Container):
         if self.consume_cell_size_response(data):
             return
 
-        if matches_key(data, "shift+ctrl+d") and self.on_debug is not None:
-            self.on_debug()
+        if matches_key(data, "shift+ctrl+d"):
+            for listener in self._debug_listeners:
+                listener()
             return
 
         focused_overlay = next(
@@ -519,7 +555,7 @@ class TUI(Container):
 
     def dispatch_click(self, x: int, y: int) -> bool:
         """Dispatch a terminal click at viewport coordinates to a component."""
-        if x < 0 or y < 0 or y >= self.terminal.rows:
+        if x < 0 or y < 0 or y >= self._terminal.rows:
             return False
         screen_row = self.previous_viewport_top + y
         if self.dispatch_overlay_click(x, y, screen_row):
@@ -533,7 +569,7 @@ class TUI(Container):
             handler = getattr(component, "handle_click", None)
         if not callable(handler):
             return False
-        width = self.previous_width or self.terminal.columns
+        width = self.previous_width or self._terminal.columns
         if not handler(x, screen_row - start, width):
             return False
         self.request_render()
@@ -541,8 +577,8 @@ class TUI(Container):
 
     def dispatch_overlay_click(self, x: int, y: int, screen_row: int) -> bool:
         """Dispatch a click to the topmost visible non-capturing-safe overlay."""
-        width = self.terminal.columns
-        height = self.terminal.rows
+        width = self._terminal.columns
+        height = self._terminal.rows
         visible = [
             entry
             for entry in self.overlay_stack
@@ -586,7 +622,7 @@ class TUI(Container):
 
     def find_click_target(self, row: int) -> tuple[Component, int] | None:
         """Return the clickable component covering absolute rendered line ``row``."""
-        width = self.previous_width or self.terminal.columns
+        width = self.previous_width or self._terminal.columns
         offset = 0
         for child in self.children:
             targets, offset = self.collect_click_targets(child, width, offset)
@@ -646,7 +682,7 @@ class TUI(Container):
         scheme = parse_terminal_color_scheme_report(data)
         if scheme is None:
             return False
-        for listener in list(self.terminal_color_scheme_listeners):
+        for listener in list(self._terminal_color_scheme_listeners):
             listener(scheme)
         return True
 
@@ -666,7 +702,7 @@ class TUI(Container):
     def query_cell_size(self) -> None:
         if get_capabilities().images is None:
             return
-        self.terminal.write("\x1b[16t")
+        self._terminal.write("\x1b[16t")
 
     # ------------------------------------------------------------------
     # Focus management
@@ -740,12 +776,12 @@ class TUI(Container):
                 self.clear_overlay_focus_restore()
 
         if is_focusable(self.focused_component):
-            self.focused_component.focused = False  # type: ignore[union-attr]
+            _set_focused(self.focused_component, False)
 
         self.focused_component = next_focus
 
         if is_focusable(next_focus):
-            next_focus.focused = True  # type: ignore[union-attr]
+            _set_focused(next_focus, True)
 
         focused_overlay = None
         if next_focus is not None:
@@ -846,7 +882,7 @@ class TUI(Container):
         self.overlay_stack.append(entry)
         if not entry.options.non_capturing and self.is_overlay_visible(entry):
             self.set_focus(component)
-        self.terminal.hide_cursor()
+        self._terminal.hide_cursor()
         self.request_render()
         return _OverlayHandleImpl(self, entry)
 
@@ -863,7 +899,7 @@ class TUI(Container):
                 top_visible.component if top_visible is not None else overlay.pre_focus
             )
         if not self.overlay_stack:
-            self.terminal.hide_cursor()
+            self._terminal.hide_cursor()
         self.request_render()
 
     def has_overlay(self) -> bool:
@@ -874,7 +910,7 @@ class TUI(Container):
             return False
         visible = entry.options.visible
         if visible is not None:
-            return visible(self.terminal.columns, self.terminal.rows)
+            return visible(self._terminal.columns, self._terminal.rows)
         return True
 
     def get_topmost_visible_overlay(self) -> _OverlayStackEntry | None:
@@ -1175,8 +1211,8 @@ class TUI(Container):
     def do_render(self) -> None:
         if self.stopped:
             return
-        width = self.terminal.columns
-        height = self.terminal.rows
+        width = self._terminal.columns
+        height = self._terminal.rows
         width_changed = self.previous_width != 0 and self.previous_width != width
         height_changed = self.previous_height != 0 and self.previous_height != height
         previous_buffer_length = (
@@ -1230,7 +1266,7 @@ class TUI(Container):
                 parts.append(line)
                 i += 1
             parts.append("\x1b[?2026l")
-            self.terminal.write("".join(parts))
+            self._terminal.write("".join(parts))
             self.cursor_row = max(0, len(new_lines) - 1)
             self.hardware_cursor_row = self.cursor_row
             if clear:
@@ -1278,7 +1314,7 @@ class TUI(Container):
             return
 
         if (
-            self.clear_on_shrink
+            self._clear_on_shrink[0]
             and len(new_lines) < self.max_lines_rendered
             and not self.overlay_stack
         ):
@@ -1352,7 +1388,7 @@ class TUI(Container):
                 if move_back > 0:
                     parts.append(f"\x1b[{move_back}A")
                 parts.append("\x1b[?2026l")
-                self.terminal.write("".join(parts))
+                self._terminal.write("".join(parts))
                 self.cursor_row = target_row
                 self.hardware_cursor_row = target_row
             self.position_hardware_cursor(cursor_pos, len(new_lines))
@@ -1471,7 +1507,7 @@ class TUI(Container):
             parts.append(f"\x1b[{extra_lines}A")
 
         parts.append("\x1b[?2026l")
-        self.terminal.write("".join(parts))
+        self._terminal.write("".join(parts))
         self.cursor_row = max(0, len(new_lines) - 1)
         self.hardware_cursor_row = final_cursor_row
         self.max_lines_rendered = max(self.max_lines_rendered, len(new_lines))
@@ -1488,7 +1524,7 @@ class TUI(Container):
         self, cursor_pos: tuple[int, int] | None, total_lines: int
     ) -> None:
         if cursor_pos is None or total_lines <= 0:
-            self.terminal.hide_cursor()
+            self._terminal.hide_cursor()
             return
 
         target_row = max(0, min(cursor_pos[0], total_lines - 1))
@@ -1501,12 +1537,12 @@ class TUI(Container):
         elif row_delta < 0:
             parts.append(f"\x1b[{-row_delta}A")
         parts.append(f"\x1b[{target_col + 1}G")
-        self.terminal.write("".join(parts))
+        self._terminal.write("".join(parts))
         self.hardware_cursor_row = target_row
         if self.show_hardware_cursor:
-            self.terminal.show_cursor()
+            self._terminal.show_cursor()
         else:
-            self.terminal.hide_cursor()
+            self._terminal.hide_cursor()
 
     # ------------------------------------------------------------------
     # Queries
@@ -1528,7 +1564,7 @@ class TUI(Container):
             query.future = None
 
         query.timer = loop.call_later(timeout_ms / 1000.0, timeout)
-        self.terminal.write("\x1b]11;?\x07")
+        self._terminal.write("\x1b]11;?\x07")
         future = query.future
         if future is None:
             return None
@@ -1551,7 +1587,7 @@ class TUI(Container):
 
         unsubscribe = self.on_terminal_color_scheme_change(settle)
         timer.append(loop.call_later(timeout_ms / 1000.0, lambda: settle(None)))
-        self.terminal.write("\x1b[?996n")
+        self._terminal.write("\x1b[?996n")
         return await future
 
 
@@ -1575,7 +1611,7 @@ class _OverlayHandleImpl(OverlayHandle):
                     else entry.pre_focus
                 )
             if not tui.overlay_stack:
-                tui.terminal.hide_cursor()
+                tui._terminal.hide_cursor()
             tui.request_render()
 
     def set_hidden(self, hidden: bool) -> None:

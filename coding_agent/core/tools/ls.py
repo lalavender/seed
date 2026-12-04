@@ -5,19 +5,21 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from ui.tui import Text
 
-from .path_utils import resolve_to_cwd
+from .async_abort import await_maybe, check_aborted
 from .render_utils import coerce_str, get_field, get_text_output, render_tool_path
-from .tool_definition_wrapper import wrap_tool_definition
-from .tool_utils import await_maybe, check_aborted
-from .truncate import DEFAULT_MAX_BYTES, TruncationResult, format_size, truncate_head
+from .support.tool_definition_wrapper import wrap_tool_definition
+from .support.tool_paths import resolve_to_cwd
+from .support.truncate import DEFAULT_MAX_BYTES, format_size, truncate_head
+from .tool_types import LsToolDetails
+from .tool_types import LsToolInput as LsToolInput
 
 if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import (
+    from coding_agent.core.tools.tool_types import (
         ToolDefinition,
         ToolRenderContext,
         ToolRenderResultOptions,
     )
-    from coding_agent.modes.interactive.theme.theme import Theme
+    from coding_agent.theme import Theme
 
 LS_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -34,16 +36,6 @@ LS_SCHEMA: dict[str, Any] = {
 }
 
 DEFAULT_LIMIT = 500
-
-
-class LsToolInput(TypedDict, total=False):
-    path: str
-    limit: int
-
-
-class LsToolDetails(TypedDict, total=False):
-    truncation: TruncationResult
-    entryLimitReached: int
 
 
 class LsOperations(TypedDict):
@@ -93,7 +85,7 @@ def format_ls_result(
     theme: Theme,
     show_images: bool,
 ) -> str:
-    from coding_agent.modes.interactive.components.keybinding_hints import expand_hint
+    from coding_agent.keybinding_hints import expand_hint
 
     output = get_text_output(result, show_images).strip()
     text = ""

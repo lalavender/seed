@@ -26,6 +26,15 @@ class Focusable(Protocol):
     focused: bool
 
 
+@runtime_checkable
+class FocusSettable(Protocol):
+    """Focusable component with an explicit focus setter."""
+
+    def set_focused(self, focused: bool) -> None:
+        """Update focus state."""
+        ...
+
+
 def is_focusable(component: object) -> TypeGuard[Focusable]:
     """Return whether ``component`` implements :class:`Focusable`."""
     return component is not None and hasattr(component, "focused")

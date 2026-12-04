@@ -3,11 +3,11 @@
 import base64
 import json
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import urlencode
 
-from ...utils.abort_signal import AbortSignal
-from ...utils.clock import now_ms
-from ...utils.provider_env import get_provider_env_value
+from ...utils.abort import AbortSignal
+from ...utils.async_utils import now_ms
+from ...utils.model_support import get_provider_env_value
 from ..types import (
     LoginOptions,
     ModelAuth,
@@ -15,14 +15,15 @@ from ..types import (
     OAuthCredential,
     ProviderAuthInteraction,
 )
-from .callback_server import (
+from .http.callback_server import (
     OAuthCallbackServer,
     OAuthCallbackServerOptions,
     start_o_auth_callback_server,
     wait_for_callback_or_manual_input,
 )
-from .oauth_http import request
+from .http.oauth_http import request
 from .pkce import generate_pkce
+from .shared import parse_authorization_input
 
 CLIENT_ID = base64.b64decode("OWQxYzI1MGEtZTYxYi00NGQ5LTg4ZWQtNTk0NGQxOTYyZjVl").decode(
     "ascii"
@@ -40,44 +41,6 @@ COPY_CODE_REDIRECT_URI = "https://platform.claude.com/oauth/code/callback"
 ANTHROPIC_BROWSER_LOGIN_METHOD = "browser"
 ANTHROPIC_COPY_CODE_LOGIN_METHOD = "copy_code"
 SCOPES = "org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload"
-
-
-def parse_authorization_input(input: str) -> dict[str, str]:
-    """解析粘贴的重定向 URL、``code#state`` 对、查询字符串或裸 code。"""
-    value = input.strip()
-    if not value:
-        return {}
-
-    try:
-        parts = urlsplit(value)
-    except ValueError:
-        parts = None
-    if parts is not None and (parts.scheme or parts.netloc) and parts.query:
-        query = {key: values[0] for key, values in parse_qs(parts.query).items()}
-        parsed: dict[str, str] = {}
-        if code_value := query.get("code"):
-            parsed["code"] = code_value
-        if state_value := query.get("state"):
-            parsed["state"] = state_value
-        return parsed
-
-    if "#" in value:
-        code, _, state = value.partition("#")
-        parsed = {"code": code}
-        if state:
-            parsed["state"] = state
-        return parsed
-
-    if "code=" in value:
-        query = {key: values[0] for key, values in parse_qs(value.lstrip("?")).items()}
-        parsed = {}
-        if code_value := query.get("code"):
-            parsed["code"] = code_value
-        if state_value := query.get("state"):
-            parsed["state"] = state_value
-        return parsed
-
-    return {"code": value}
 
 
 def format_error_details(error: BaseException) -> str:

@@ -17,13 +17,13 @@ import pytest
 
 from agent.harness.session import SessionManager
 from agent.types import ThinkingLevel
-from ai.providers.model_schema import MODEL_THINKING_LEVELS
+from ai.providers.schema.model import MODEL_THINKING_LEVELS
 from coding_agent.cli.args import parse_args
-from coding_agent.core.auth_storage import AuthStorage
-from coding_agent.core.model_registry import ModelRegistry
-from coding_agent.core.settings_manager import SettingsManager
+from coding_agent.core.model_access import ModelRegistry
+from coding_agent.core.session import AuthStorage
+from coding_agent.core.settings import SettingsManager
 from coding_agent.core.tools import create_all_tools
-from coding_agent.modes.interactive.components.settings_selector import (
+from coding_agent.modes.interactive.components.selectors.settings_selector import (
     THINKING_DESCRIPTIONS,
 )
 from coding_agent.modes.interactive.theme.theme import get_available_themes, init_theme
@@ -84,7 +84,7 @@ def test_agent_session_sdk(tmp_path: Path) -> None:
         registry = ModelRegistry.in_memory(auth)
         settings = SettingsManager.in_memory()
         session_manager = SessionManager.in_memory()
-        from coding_agent.core.sdk import create_agent_session
+        from coding_agent.core.session import create_agent_session
 
         return await create_agent_session(
             {

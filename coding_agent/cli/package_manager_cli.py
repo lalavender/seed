@@ -8,16 +8,22 @@ from typing import Required, TypedDict, cast
 
 from ui.tui import Markdown, MarkdownTheme
 
-from ..config import APP_NAME, CONFIG_DIR_NAME, VERSION, get_agent_dir
+from ..app_config import APP_NAME, CONFIG_DIR_NAME, VERSION, get_agent_dir
 from ..core.extensions.types import ExtensionFactory
 from ..core.package_manager import (
     ConfiguredPackage,
     DefaultPackageManager,
     ProgressEvent,
 )
-from ..core.project_trust import AppMode, resolve_project_trusted
-from ..core.resource_loader import DefaultResourceLoader
-from ..core.self_update import (
+from ..core.resources import DefaultResourceLoader
+from ..core.settings import (
+    AppMode,
+    ProjectTrustStore,
+    SettingsManager,
+    has_trust_requiring_project_resources,
+    resolve_project_trusted,
+)
+from ..self_update import (
     SelfUpdateCommand,
     SelfUpdatePlan,
     detect_install_method,
@@ -26,12 +32,7 @@ from ..core.self_update import (
     get_self_update_unavailable_instruction,
     run_self_update,
 )
-from ..core.settings_manager import SettingsManager
-from ..core.trust_manager import (
-    ProjectTrustStore,
-    has_trust_requiring_project_resources,
-)
-from ..utils.ansi import chalk
+from ..utils.text import chalk
 from .config_selector import select_config
 from .project_trust import create_project_trust_context
 

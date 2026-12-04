@@ -75,6 +75,13 @@ class TruncateTest(unittest.TestCase):
         self.assertEqual(truncate_tail("a\nb\nc", {"maxLines": 2})["content"], "b\nc")
         self.assertEqual(truncate_tail("a\nb\n", {"maxLines": 2})["totalLines"], 2)
 
+    def test_partial_line_takes_priority_over_line_limit(self) -> None:
+        # 单行超字节上限且 maxLines=1 时，截断原因是 bytes，不能因行数刚好为 1 改报 lines。
+        result = truncate_tail("X" * 3000, {"maxBytes": 100, "maxLines": 1})
+        self.assertTrue(result["lastLinePartial"])
+        self.assertEqual(result["truncatedBy"], "bytes")
+        self.assertEqual(result["content"], "X" * 100)
+
     def test_trailing_newline_is_not_an_extra_line(self) -> None:
         # 尾部换行不算多一行；否则 "a\n" 会被误判为超过 1 行限制而误报 truncated。
         result = truncate_head("a\n", {"maxLines": 1})
@@ -182,12 +189,17 @@ class MessagesTest(unittest.TestCase):
                 "compaction", 10, "2024-01-01T00:00:00.000Z"
             ),
             {"role": "notification", "text": "ui only"},
+            {
+                "role": "system",
+                "content": "follow-up instructions",
+                "timestamp": 6,
+            },
             assistant_message("reply"),
         ]
         converted = convert_to_llm(messages)
         self.assertEqual(
             [m["role"] for m in converted],
-            ["user", "user", "user", "user", "user", "assistant"],
+            ["user", "user", "user", "user", "user", "system", "assistant"],
         )
         self.assertIn("Ran `ls`", converted[1]["content"][0]["text"])
         self.assertEqual(converted[2]["content"][0]["text"], "custom text")

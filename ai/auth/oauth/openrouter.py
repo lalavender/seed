@@ -4,8 +4,7 @@ import uuid
 from typing import Any, cast
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from ...utils.abort_signal import AbortController, AbortError, AbortSignal
-from ...utils.provider_env import get_provider_env_value
+from ...utils.abort import AbortController, AbortError, AbortSignal
 from ..types import (
     LoginOptions,
     ModelAuth,
@@ -13,24 +12,21 @@ from ..types import (
     OAuthCredential,
     ProviderAuthInteraction,
 )
-from .callback_server import (
+from .http.callback_server import (
     OAuthCallbackServer,
     OAuthCallbackServerOptions,
     start_o_auth_callback_server,
     wait_for_callback_or_manual_input,
 )
-from .oauth_http import HttpResponse, request
+from .http.oauth_http import HttpResponse, request
 from .pkce import generate_pkce
+from .shared import get_callback_host
 
 AUTHORIZE_URL = "https://openrouter.ai/auth"
 TOKEN_URL = "https://openrouter.ai/api/v1/auth/keys"
 LOGIN_TIMEOUT_MS = 5 * 60 * 1000
 TOKEN_EXCHANGE_TIMEOUT_MS = 30_000
 MAX_SAFE_INTEGER = 2**53 - 1
-
-
-def get_callback_host() -> str:
-    return get_provider_env_value("SEED_OAUTH_CALLBACK_HOST") or "127.0.0.1"
 
 
 def parse_authorization_input(input: str) -> str | None:

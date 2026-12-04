@@ -27,6 +27,7 @@ ESCAPE = "\x1b"
 class FakeTerminal:
     def __init__(self, rows: int = 24) -> None:
         self.rows = rows
+        self.columns = 80
 
 
 class FakeTUI:
@@ -36,6 +37,9 @@ class FakeTUI:
 
     def request_render(self, force: bool = False) -> None:
         self.render_requests += 1
+
+    def terminal_size(self) -> tuple[int, int]:
+        return self.terminal.columns, self.terminal.rows
 
 
 THEME = EditorTheme(border_color=lambda text: text)
@@ -368,7 +372,7 @@ def test_enter_applies_attachment_completion_without_submitting(
     provider = SyncProvider(token_suggestions("@"))
     editor = make_editor()
     submitted: list[str] = []
-    editor.on_submit = submitted.append
+    editor.set_on_submit(submitted.append)
     editor.set_autocomplete_provider(provider)
 
     editor.handle_input("@")
@@ -383,7 +387,7 @@ def test_enter_applies_slash_command_then_submits():
     provider = SyncProvider(slash_suggestions("/alpha"))
     editor = make_editor()
     submitted: list[str] = []
-    editor.on_submit = submitted.append
+    editor.set_on_submit(submitted.append)
     editor.set_autocomplete_provider(provider)
 
     editor.handle_input("/")

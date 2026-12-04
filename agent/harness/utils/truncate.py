@@ -200,36 +200,42 @@ def truncate_tail(
             maxBytes=max_bytes,
         )
 
-    # 从末尾向前处理
-    output_lines_arr: list[str] = []
+    # 从末尾向前收集，最后再反转，避免每行都做一次 O(n) 的头部插入。
+    collected_lines: list[str] = []
     output_bytes_count = 0
     truncated_by: Literal["lines", "bytes"] = "lines"
     last_line_partial = False
 
     i = len(lines) - 1
-    while i >= 0 and len(output_lines_arr) < max_lines:
+    while i >= 0 and len(collected_lines) < max_lines:
         line = lines[i]
         line_bytes = utf8_byte_length(line) + (
-            1 if output_lines_arr else 0
+            1 if collected_lines else 0
         )  # 换行符额外占 1 字节
 
         if output_bytes_count + line_bytes > max_bytes:
             truncated_by = "bytes"
             # 边界情况：如果一行都还没加入，而这一行本身就超出了
             # 字节上限 maxBytes，则取该行的末尾（不完整）
-            if not output_lines_arr:
+            if not collected_lines:
                 truncated_line = truncate_string_to_bytes_from_end(line, max_bytes)
-                output_lines_arr.insert(0, truncated_line)
+                collected_lines.append(truncated_line)
                 output_bytes_count = utf8_byte_length(truncated_line)
                 last_line_partial = True
             break
 
-        output_lines_arr.insert(0, line)
+        collected_lines.append(line)
         output_bytes_count += line_bytes
         i -= 1
 
-    # 如果是因为触及行数限制而结束
-    if len(output_lines_arr) >= max_lines and output_bytes_count <= max_bytes:
+    output_lines_arr = list(reversed(collected_lines))
+
+    # 如果是因为触及行数限制而结束；分片行已按字节截断，不能改报为 lines。
+    if (
+        not last_line_partial
+        and len(output_lines_arr) >= max_lines
+        and output_bytes_count <= max_bytes
+    ):
         truncated_by = "lines"
 
     output_content = "\n".join(output_lines_arr)

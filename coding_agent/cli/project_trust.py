@@ -3,11 +3,10 @@
 import sys
 from typing import TypedDict, cast
 
-from coding_agent.utils.ansi import chalk
+from coding_agent.utils.text import chalk
 
 from ..core.extensions.types import ExtensionMode, ProjectTrustContext
-from ..core.project_trust import AppMode
-from ..core.settings_manager import SettingsManager
+from ..core.settings import AppMode, SettingsManager
 from .startup_ui import show_startup_input, show_startup_selector
 
 

@@ -5,6 +5,7 @@ Every returned line is at most ``width`` visible columns. Active SGR/OSC 8
 state is carried across line breaks and literal newlines.
 """
 
+import re
 from collections.abc import Callable
 
 from .ansi import (
@@ -13,11 +14,16 @@ from .ansi import (
     update_tracker_from_text,
 )
 from .graphemes import graphemes, is_cjk_break
-from .width import visible_width
+from .width import is_printable_ascii, visible_width
+
+_PLAIN_ASCII_TOKENS = re.compile(r" +|[^ ]+")
 
 
 def split_into_tokens_with_ansi(text: str) -> list[str]:
     """Split text into space/word/CJK tokens while keeping ANSI attached."""
+    if is_printable_ascii(text):
+        return _PLAIN_ASCII_TOKENS.findall(text)
+
     tokens: list[str] = []
     current = ""
     pending_ansi = ""
@@ -97,6 +103,12 @@ def wrap_single_line(line: str, width: int) -> list[str]:
     if not line:
         return [""]
 
+    if is_printable_ascii(line):
+        if len(line) <= width:
+            return [line]
+        if width > 0:
+            return _wrap_plain_ascii_line(line, width)
+
     if visible_width(line) <= width:
         return [line]
 
@@ -143,7 +155,8 @@ def wrap_single_line(line: str, width: int) -> list[str]:
             current_line += token
             current_visible_length += token_visible_length
 
-        update_tracker_from_text(token, tracker)
+        if "\x1b" in token:
+            update_tracker_from_text(token, tracker)
 
     if current_line:
         wrapped.append(current_line)
@@ -151,8 +164,47 @@ def wrap_single_line(line: str, width: int) -> list[str]:
     return [line.rstrip() for line in wrapped] if wrapped else [""]
 
 
+def _wrap_plain_ascii_line(line: str, width: int) -> list[str]:
+    """Wrap ASCII without ANSI/grapheme tracking, matching the generic path."""
+    wrapped: list[str] = []
+    current = ""
+    current_width = 0
+
+    for token in _PLAIN_ASCII_TOKENS.findall(line):
+        token_width = len(token)
+        is_whitespace = token[0] == " "
+
+        if token_width > width and not is_whitespace:
+            if current:
+                wrapped.append(current.rstrip())
+            chunks = [token[i : i + width] for i in range(0, token_width, width)]
+            wrapped.extend(chunks[:-1])
+            current = chunks[-1]
+            current_width = len(current)
+            continue
+
+        if current_width + token_width > width and current_width > 0:
+            wrapped.append(current.rstrip())
+            if is_whitespace:
+                current = ""
+                current_width = 0
+            else:
+                current = token
+                current_width = token_width
+        else:
+            current += token
+            current_width += token_width
+
+    if current:
+        wrapped.append(current)
+    return [item.rstrip() for item in wrapped] if wrapped else [""]
+
+
 def break_long_word(word: str, width: int, tracker: AnsiCodeTracker) -> list[str]:
     """Break a word that is wider than ``width`` at grapheme boundaries."""
+    if is_printable_ascii(word) and width > 0:
+        return [word[i : i + width] for i in range(0, len(word), width)]
+
     lines: list[str] = []
     current_line = tracker.get_active_codes()
     current_width = 0

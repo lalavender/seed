@@ -8,7 +8,7 @@ import time
 
 from agent.agent import Agent
 from agent.types import AgentToolDefinition, agent_tool_result
-from ai.model.models import create_models
+from ai.model.registry import create_models
 from ai.providers.faux import faux_assistant_message, faux_provider, faux_tool_call
 
 

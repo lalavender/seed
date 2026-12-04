@@ -2,15 +2,17 @@
 
 import asyncio
 
-from ui.tui.components.image import Image, ImageOptions, ImageTheme
+from ui.tui import image_protocols as capabilities_module
 from ui.tui.images import (
     CellDimensions,
+    Image,
     ImageDimensions,
+    ImageOptions,
+    ImageTheme,
     TerminalCapabilities,
     is_image_line,
     set_cell_dimensions,
 )
-from ui.tui.images import capabilities as capabilities_module
 from ui.tui.terminals.virtual import VirtualTerminal
 from ui.tui.tui import TUI
 

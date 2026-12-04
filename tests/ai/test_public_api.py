@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import ai
+from ai._exports import _EXPORT_MODULES
 
 # Internal helpers of their modules: they must not leak into the package surface.
 INTERNAL_NAMES = {"merge_headers", "with_known_model_types", "has_known_model_type"}
@@ -12,9 +13,12 @@ INTERNAL_NAMES = {"merge_headers", "with_known_model_types", "has_known_model_ty
 def test_all_names_resolve_and_are_unique() -> None:
     assert ai.__all__
     assert len(ai.__all__) == len(set(ai.__all__))
-    # ruff's RUF022 keeps __all__ in isort order (constants, classes, functions).
     missing = [name for name in ai.__all__ if not hasattr(ai, name)]
     assert missing == []
+
+
+def test_lazy_export_map_matches_all() -> None:
+    assert set(_EXPORT_MODULES) == set(ai.__all__)
 
 
 def test_exports_cover_the_index_surface() -> None:
@@ -61,7 +65,7 @@ def test_import_ai_has_no_side_effects() -> None:
     code = (
         "import ai, sys;"
         "assert 'ai.providers.all' not in sys.modules, 'providers loaded';"
-        "assert 'ai.model.models_generated' not in sys.modules, 'catalog loaded';"
+        "assert 'ai.model.registry_generated' not in sys.modules, 'catalog loaded';"
         "assert ai.__all__"
     )
     result = subprocess.run(

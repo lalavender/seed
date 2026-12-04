@@ -117,7 +117,7 @@ async def main() -> None:
         preview.add_child(Markdown(value or "*(empty)*", 1, 0, theme))
         tui.request_render()
 
-    editor.on_submit = on_submit
+    editor.set_on_submit(on_submit)
 
     tui.add_child(editor)
     tui.add_child(Spacer(1))

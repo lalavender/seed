@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, TypedDict, cast
 from ui.tui import Text
 
 from ...utils.tools_manager import ensure_tool
-from .path_utils import resolve_to_cwd
+from .async_abort import await_maybe, check_aborted
 from .render_utils import (
     coerce_str,
     get_field,
@@ -22,24 +22,25 @@ from .render_utils import (
     invalid_arg_text,
     shorten_path,
 )
-from .tool_definition_wrapper import wrap_tool_definition
-from .tool_utils import await_maybe, check_aborted
-from .truncate import (
+from .support.tool_definition_wrapper import wrap_tool_definition
+from .support.tool_paths import resolve_to_cwd
+from .support.truncate import (
     DEFAULT_MAX_BYTES,
     GREP_MAX_LINE_LENGTH,
-    TruncationResult,
     format_size,
     truncate_head,
     truncate_line,
 )
+from .tool_types import GrepToolDetails
+from .tool_types import GrepToolInput as GrepToolInput
 
 if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import (
+    from coding_agent.core.tools.tool_types import (
         ToolDefinition,
         ToolRenderContext,
         ToolRenderResultOptions,
     )
-    from coding_agent.modes.interactive.theme.theme import Theme
+    from coding_agent.theme import Theme
 
 GREP_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -77,22 +78,6 @@ GREP_SCHEMA: dict[str, Any] = {
 }
 
 DEFAULT_LIMIT = 100
-
-
-class GrepToolInput(TypedDict, total=False):
-    pattern: str
-    path: str
-    glob: str
-    ignore_case: bool
-    literal: bool
-    context: int
-    limit: int
-
-
-class GrepToolDetails(TypedDict, total=False):
-    truncation: TruncationResult
-    matchLimitReached: int
-    linesTruncated: bool
 
 
 class GrepOperations(TypedDict, total=False):
@@ -148,7 +133,7 @@ def format_grep_result(
     theme: Theme,
     show_images: bool,
 ) -> str:
-    from coding_agent.modes.interactive.components.keybinding_hints import expand_hint
+    from coding_agent.keybinding_hints import expand_hint
 
     output = get_text_output(result, show_images).strip()
     text = ""

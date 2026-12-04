@@ -9,8 +9,8 @@ from typing import Any
 import httpx
 import pytest
 
-from ai.utils import aws_credentials, aws_eventstream
-from ai.utils.aws_sigv4 import sign_aws_request
+from ai.utils import aws
+from ai.utils.aws import sign_aws_request
 
 DOCS_CREDENTIALS: Any = {
     "accessKeyId": "AKIDEXAMPLE",
@@ -55,7 +55,7 @@ def test_sigv4_signs_the_session_token_and_payload() -> None:
 
 
 def test_env_credentials_are_read_from_the_provider_env() -> None:
-    credentials = aws_credentials.resolve_env_credentials(
+    credentials = aws.resolve_env_credentials(
         {
             "AWS_ACCESS_KEY_ID": "AKIA",
             "AWS_SECRET_ACCESS_KEY": "secret",
@@ -67,9 +67,7 @@ def test_env_credentials_are_read_from_the_provider_env() -> None:
         "secretAccessKey": "secret",
         "sessionToken": "token",
     }
-    assert (
-        aws_credentials.resolve_env_credentials({"AWS_ACCESS_KEY_ID": "AKIA"}) is None
-    )
+    assert aws.resolve_env_credentials({"AWS_ACCESS_KEY_ID": "AKIA"}) is None
 
 
 def test_profile_credentials_come_from_shared_files(tmp_path: Any) -> None:
@@ -86,14 +84,14 @@ def test_profile_credentials_come_from_shared_files(tmp_path: Any) -> None:
         "AWS_CONFIG_FILE": str(configFile),
     }
 
-    assert aws_credentials.resolve_profile_credentials("work", env) == {
+    assert aws.resolve_profile_credentials("work", env) == {
         "accessKeyId": "PROFILEKEY",
         "secretAccessKey": "profilesecret",
         "sessionToken": "profiletoken",
     }
-    assert aws_credentials.resolve_profile_region("other", env) == "eu-west-1"
+    assert aws.resolve_profile_region("other", env) == "eu-west-1"
     with pytest.raises(RuntimeError, match="Unable to load AWS credentials"):
-        aws_credentials.resolve_profile_credentials("missing", env)
+        aws.resolve_profile_credentials("missing", env)
 
 
 def test_profile_wins_over_env_keys(tmp_path: Any) -> None:
@@ -109,11 +107,11 @@ def test_profile_wins_over_env_keys(tmp_path: Any) -> None:
         "AWS_SECRET_ACCESS_KEY": "envsecret",
     }
 
-    credentials = asyncio.run(aws_credentials.resolve_aws_credentials("work", env))
+    credentials = asyncio.run(aws.resolve_aws_credentials("work", env))
     assert credentials["accessKeyId"] == "PROFILEKEY"
 
     async def withoutProfile() -> Any:
-        return await aws_credentials.resolve_aws_credentials(None, env)
+        return await aws.resolve_aws_credentials(None, env)
 
     assert asyncio.run(withoutProfile())["accessKeyId"] == "ENVKEY"
 
@@ -142,15 +140,15 @@ def test_container_credentials_are_fetched_and_cached(
         return originalClient(*args, **kwargs)
 
     monkeypatch.setattr(httpx, "AsyncClient", factory)
-    monkeypatch.setattr(aws_credentials, "_cache", {})
+    monkeypatch.setattr(aws, "_cache", {})
     env = {
         "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "/v2/credentials/abc",
         "AWS_CONTAINER_AUTHORIZATION_TOKEN": "authorization-token",
     }
 
     async def run() -> Any:
-        first = await aws_credentials.resolve_aws_credentials(None, env)
-        second = await aws_credentials.resolve_aws_credentials(None, env)
+        first = await aws.resolve_aws_credentials(None, env)
+        second = await aws.resolve_aws_credentials(None, env)
         return first, second
 
     first, second = asyncio.run(run())
@@ -189,9 +187,7 @@ def test_event_stream_decoder_handles_split_chunks() -> None:
         yield stream[20:]
 
     async def collect() -> list[dict[str, Any]]:
-        return [
-            payload async for payload in aws_eventstream.decode_event_stream(chunks())
-        ]
+        return [payload async for payload in aws.decode_event_stream(chunks())]
 
     assert asyncio.run(collect()) == [
         {"messageStart": {"role": "assistant"}},
@@ -202,7 +198,7 @@ def test_event_stream_decoder_handles_split_chunks() -> None:
 def test_event_stream_decoder_rejects_bad_checksum() -> None:
     message = bytearray(_frame({"messageStart": {"role": "assistant"}}))
     message[5] ^= 0xFF
-    decoder = aws_eventstream.EventStreamDecoder()
+    decoder = aws.EventStreamDecoder()
     with pytest.raises(ValueError, match="Invalid event stream"):
         decoder.feed(bytes(message))
 
@@ -214,7 +210,7 @@ def test_web_identity_credentials_are_parsed(
     token_file.write_text("web-token", encoding="utf-8")
     for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_PROFILE"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(aws_credentials, "_cache", {})
+    monkeypatch.setattr(aws, "_cache", {})
 
     forms: list[dict[str, str]] = []
 
@@ -245,9 +241,7 @@ def test_web_identity_credentials_are_parsed(
         "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI": "",
     }
 
-    credentials = asyncio.run(
-        aws_credentials.resolve_aws_credentials(None, env, "eu-west-1")
-    )
+    credentials = asyncio.run(aws.resolve_aws_credentials(None, env, "eu-west-1"))
 
     assert credentials == {
         "accessKeyId": "WEBKEY",
@@ -273,7 +267,7 @@ def test_instance_metadata_credentials_use_imdsv2(
         "AWS_ROLE_ARN",
     ):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(aws_credentials, "_cache", {})
+    monkeypatch.setattr(aws, "_cache", {})
 
     seen: list[tuple[str, str, str]] = []
 
@@ -306,7 +300,7 @@ def test_instance_metadata_credentials_use_imdsv2(
 
     monkeypatch.setattr(httpx, "AsyncClient", factory)
 
-    credentials = asyncio.run(aws_credentials.resolve_aws_credentials(None, {}))
+    credentials = asyncio.run(aws.resolve_aws_credentials(None, {}))
 
     assert credentials == {
         "accessKeyId": "IMDSKEY",

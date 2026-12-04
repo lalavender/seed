@@ -22,7 +22,7 @@ def create_file_ops() -> FileOperations:
 
 def extract_file_ops_from_message(message: Any, file_ops: FileOperations) -> None:
     """把 assistant 的工具调用中的文件操作加入累加器。"""
-    if message.get("role") != "assistant":
+    if not isinstance(message, dict) or message.get("role") != "assistant":
         return
     if not isinstance(message.get("content"), list):
         return
@@ -32,24 +32,38 @@ def extract_file_ops_from_message(message: Any, file_ops: FileOperations) -> Non
             continue
         if block.get("type") != "toolCall":
             continue
-        if "arguments" not in block or "name" not in block:
+        name = block.get("name")
+        if not isinstance(name, str):
             continue
 
-        args = block["arguments"]
+        args = block.get("arguments")
         if not isinstance(args, dict):
             continue
 
-        path = args["path"] if isinstance(args.get("path"), str) else None
-        if not path:
+        path = args.get("path")
+        if not isinstance(path, str) or not path:
             continue
 
-        name = block["name"]
         if name == "read":
             file_ops["read"].add(path)
         elif name == "write":
             file_ops["written"].add(path)
         elif name == "edit":
             file_ops["edited"].add(path)
+
+
+def extract_file_ops_from_details(details: object, file_ops: FileOperations) -> None:
+    """把摘要条目 details 中记录的读写文件加入累加器。"""
+    if not isinstance(details, dict):
+        return
+    if isinstance(details.get("readFiles"), list):
+        for path in details["readFiles"]:
+            if isinstance(path, str):
+                file_ops["read"].add(path)
+    if isinstance(details.get("modifiedFiles"), list):
+        for path in details["modifiedFiles"]:
+            if isinstance(path, str):
+                file_ops["edited"].add(path)
 
 
 def compute_file_lists(file_ops: FileOperations) -> dict[str, list[str]]:
@@ -74,6 +88,21 @@ def format_file_operations(read_files: list[str], modified_files: list[str]) -> 
     return "\n\n" + "\n\n".join(sections)
 
 
+def text_from_content(content: object) -> str:
+    """从消息 content（字符串或 block 列表）提取纯文本。"""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "".join(
+        block.get("text")
+        for block in content
+        if isinstance(block, dict)
+        and block.get("type") == "text"
+        and isinstance(block.get("text"), str)
+    )
+
+
 def truncate_for_summary(text: str, max_chars: int) -> str:
     """截断过长文本并标注省略的字符数。"""
     if len(text) <= max_chars:
@@ -87,18 +116,12 @@ def serialize_conversation(messages: list[Any]) -> str:
     parts: list[str] = []
 
     for msg in messages:
+        if not isinstance(msg, dict):
+            continue
         role = msg.get("role")
 
         if role == "user":
-            content = msg.get("content")
-            if isinstance(content, str):
-                text = content
-            else:
-                text = "".join(
-                    block["text"]
-                    for block in content or []
-                    if block.get("type") == "text"
-                )
+            text = text_from_content(msg.get("content"))
             if text:
                 parts.append(f"[User]: {text}")
 
@@ -107,19 +130,33 @@ def serialize_conversation(messages: list[Any]) -> str:
             thinking_parts: list[str] = []
             tool_calls: list[str] = []
 
-            for block in msg.get("content") or []:
+            content = msg.get("content")
+            for block in content if isinstance(content, list) else []:
+                if not isinstance(block, dict):
+                    continue
                 block_type = block.get("type")
                 if block_type == "text":
-                    text_parts.append(block["text"])
+                    text = block.get("text")
+                    if isinstance(text, str):
+                        text_parts.append(text)
                 elif block_type == "thinking":
-                    thinking_parts.append(block["thinking"])
+                    thinking = block.get("thinking")
+                    if isinstance(thinking, str):
+                        thinking_parts.append(thinking)
                 elif block_type == "toolCall":
-                    args = block.get("arguments") or {}
-                    args_str = ", ".join(
-                        f"{key}={safe_json_stringify(value)}"
-                        for key, value in args.items()
+                    name = block.get("name")
+                    if not isinstance(name, str):
+                        continue
+                    args = block.get("arguments")
+                    args_str = (
+                        ", ".join(
+                            f"{key}={safe_json_stringify(value)}"
+                            for key, value in args.items()
+                        )
+                        if isinstance(args, dict)
+                        else ""
                     )
-                    tool_calls.append(f"{block['name']}({args_str})")
+                    tool_calls.append(f"{name}({args_str})")
 
             if thinking_parts:
                 parts.append("[Assistant thinking]: " + "\n".join(thinking_parts))
@@ -129,14 +166,10 @@ def serialize_conversation(messages: list[Any]) -> str:
                 parts.append("[Assistant tool calls]: " + "; ".join(tool_calls))
 
         elif role == "toolResult":
-            content = "".join(
-                block["text"]
-                for block in msg.get("content") or []
-                if block.get("type") == "text"
-            )
-            if content:
+            text = text_from_content(msg.get("content"))
+            if text:
                 parts.append(
-                    f"[Tool result]: {truncate_for_summary(content, TOOL_RESULT_MAX_CHARS)}"
+                    f"[Tool result]: {truncate_for_summary(text, TOOL_RESULT_MAX_CHARS)}"
                 )
 
     return "\n\n".join(parts)

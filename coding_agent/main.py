@@ -15,6 +15,7 @@ from agent.harness.session import (
 from ai import models_are_equal
 from ai.types import Model
 
+from .app_config import ENV_SESSION_DIR, VERSION, expand_tilde_path, get_agent_dir
 from .cli import package_manager_cli
 from .cli.args import Args, parse_args, print_help
 from .cli.file_processor import process_file_arguments
@@ -28,37 +29,40 @@ from .cli.startup_ui import (
     show_first_time_setup,
     show_startup_selector,
 )
-from .config import ENV_SESSION_DIR, VERSION, expand_tilde_path, get_agent_dir
-from .core.agent_session_runtime import (
-    CreateAgentSessionRuntimeOptions,
-    CreateAgentSessionRuntimeResult,
-    create_agent_session_runtime,
-)
-from .core.agent_session_services import (
-    AgentSessionRuntimeDiagnostic,
-    create_agent_session_from_services,
-    create_agent_session_services,
-)
-from .core.auth_guidance import format_no_models_available_message
-from .core.auth_storage import AuthStorage
 from .core.export_html import export_from_file
 from .core.extensions.types import ExtensionFactory
-from .core.http_dispatcher import apply_http_proxy_settings
-from .core.model_registry import ModelRegistry
-from .core.model_resolver import ScopedModel, resolve_cli_model, resolve_model_scope
-from .core.output_guard import restore_stdout, take_over_stdout
-from .core.project_trust import AppMode, resolve_project_trusted
-from .core.resource_loader import ResourceLoaderReloadOptions
-from .core.sdk import CreateAgentSessionOptions
-from .core.session_cwd import (
+from .core.model_access import ModelRegistry, format_no_models_available_message
+from .core.resources import ResourceLoaderReloadOptions
+from .core.runtime import restore_stdout, take_over_stdout
+from .core.session import (
+    AgentSessionRuntimeDiagnostic,
+    AuthStorage,
+    CreateAgentSessionOptions,
+    CreateAgentSessionRuntimeOptions,
+    CreateAgentSessionRuntimeResult,
+    create_agent_session_from_services,
+    create_agent_session_runtime,
+    create_agent_session_services,
+)
+from .core.settings import (
+    AppMode,
+    ProjectTrustStore,
+    SettingsManager,
+    apply_http_proxy_settings,
+    has_trust_requiring_project_resources,
+    resolve_project_trusted,
+)
+from .core.workspace import (
     MissingSessionCwdError,
+    ScopedModel,
     SessionCwdIssue,
     format_missing_session_cwd_prompt,
+    get_default_session_dir,
     get_missing_session_cwd_issue,
+    get_sessions_dir,
+    resolve_cli_model,
+    resolve_model_scope,
 )
-from .core.session_paths import get_default_session_dir, get_sessions_dir
-from .core.settings_manager import SettingsManager
-from .core.trust_manager import ProjectTrustStore, has_trust_requiring_project_resources
 from .env import (
     SEED_OFFLINE,
     SEED_SKIP_VERSION_CHECK,
@@ -68,8 +72,8 @@ from .modes.interactive.interactive_mode import InteractiveMode
 from .modes.interactive.theme.theme import init_theme, stop_theme_watcher
 from .modes.print_mode import run_print_mode
 from .modes.rpc.rpc_mode import run_rpc_mode
-from .utils.ansi import chalk
 from .utils.paths import is_local_path, normalize_path, resolve_path
+from .utils.text import chalk
 
 EXTENSION_LOAD_FAILURE_HINT = 'Hint: Start without extensions using "seed -ne".'
 

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Literal, NotRequired, Required, TypedDict
 
 from ..types import ProviderEnv, ProviderHeaders
-from ..utils.abort_signal import AbortSignal
+from ..utils.abort import AbortSignal
 
 
 class ModelAuth(TypedDict, total=False):

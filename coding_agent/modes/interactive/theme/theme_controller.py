@@ -5,7 +5,7 @@ from typing import TypedDict, cast
 
 from ui.tui import TUI
 
-from ....core.settings_manager import SettingsManager
+from ....core.settings import SettingsManager
 from .theme import (
     TerminalTheme,
     Theme,
@@ -37,13 +37,16 @@ class InteractiveThemeController:
         self.settings_manager = settings_manager
         self.show_error = show_error
         self.on_changed = on_changed
-        self.terminal_theme: TerminalTheme = cast(
-            TerminalTheme, detect_terminal_background_from_env().get("theme") or "dark"
-        )
+        self._state: dict[str, TerminalTheme] = {
+            "terminal_theme": cast(
+                TerminalTheme,
+                detect_terminal_background_from_env().get("theme") or "dark",
+            )
+        }
         self.activeThemeName: str | None = None
         self.autoSyncEnabled = False
         self.activeThemeName = resolve_theme_setting(
-            self.settings_manager.get_theme_setting(), self.terminal_theme
+            self.settings_manager.get_theme_setting(), self._state["terminal_theme"]
         )
         init_theme(self.activeThemeName, True)
         self.ui.on_terminal_color_scheme_change(
@@ -54,13 +57,13 @@ class InteractiveThemeController:
         theme_setting = self.settings_manager.get_theme_setting()
         auto_theme = parse_auto_theme_setting(theme_setting)
         if auto_theme is not None:
-            self.terminal_theme = await detect_terminal_theme_for_auto(
+            self._state["terminal_theme"] = await detect_terminal_theme_for_auto(
                 ui=self.ui, timeout_ms=100
             )
             self.set_auto_sync(True)
             self.apply_theme_name(
                 auto_theme["lightTheme"]
-                if self.terminal_theme == "light"
+                if self._state["terminal_theme"] == "light"
                 else auto_theme["darkTheme"],
                 True,
             )
@@ -72,7 +75,9 @@ class InteractiveThemeController:
             return
 
         detection = await detect_terminal_background_theme(ui=self.ui, timeout_ms=100)
-        self.terminal_theme = cast(TerminalTheme, detection.get("theme") or "dark")
+        self._state["terminal_theme"] = cast(
+            TerminalTheme, detection.get("theme") or "dark"
+        )
         if not self.apply_theme_name(
             cast(TerminalTheme, detection.get("theme") or "dark")
         ).get("success"):
@@ -95,7 +100,9 @@ class InteractiveThemeController:
         return {"success": True}
 
     def preview(self, theme_setting_or_name: str) -> None:
-        resolved = resolve_theme_setting(theme_setting_or_name, self.terminal_theme)
+        resolved = resolve_theme_setting(
+            theme_setting_or_name, self._state["terminal_theme"]
+        )
         theme_name = resolved if resolved is not None else self.activeThemeName
         if not theme_name:
             return
@@ -107,7 +114,7 @@ class InteractiveThemeController:
         self.set_auto_sync(False)
 
     def get_terminal_theme(self) -> TerminalTheme:
-        return self.terminal_theme
+        return self._state["terminal_theme"]
 
     def apply_theme_name(
         self, theme_name: str, show_error: bool = False
@@ -134,7 +141,7 @@ class InteractiveThemeController:
     def apply_terminal_theme(self, terminal_theme: TerminalTheme) -> None:
         if not self.autoSyncEnabled:
             return
-        self.terminal_theme = terminal_theme
+        self._state["terminal_theme"] = terminal_theme
         auto_theme = parse_auto_theme_setting(self.settings_manager.get_theme_setting())
         if auto_theme is None:
             self.set_auto_sync(False)

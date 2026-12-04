@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from agent.harness.session import SessionManager
 
-from ...config import APP_NAME, get_export_template_dir
-from ...modes.interactive.theme.theme import (
+from ...app_config import APP_NAME, get_export_template_dir
+from ...theme import (
     get_resolved_theme_colors,
     get_theme_export_colors,
 )

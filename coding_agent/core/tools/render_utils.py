@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING, Any
 
 from ui.tui import get_capabilities, get_image_dimensions, hyperlink, image_fallback
 
-from ...utils.ansi import strip_ansi
 from ...utils.paths import resolve_path
 from ...utils.shell import sanitize_binary_output
+from ...utils.text import strip_ansi
 
 if TYPE_CHECKING:
-    from coding_agent.modes.interactive.theme.theme import Theme
+    from coding_agent.theme import Theme
 
 _TAB_RE = re.compile("\t")
 _CR_RE = re.compile("\r")

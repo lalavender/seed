@@ -10,11 +10,10 @@ from dataclasses import dataclass, field
 from typing import Any, TypedDict, cast
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
-from ...utils.abort_signal import AbortController, AbortSignal
-from ...utils.abort_signals import combine_abort_signals
-from ...utils.clock import now_ms
-from ...utils.oauth_page import oauth_error_html, oauth_success_html
-from ...utils.provider_env import get_provider_env_value
+from ...utils.abort import AbortController, AbortSignal
+from ...utils.async_utils import now_ms
+from ...utils.model_support import get_provider_env_value
+from ...utils.url import oauth_error_html, oauth_success_html
 from ..types import (
     AuthManualCodePrompt,
     LoginOptions,
@@ -23,7 +22,7 @@ from ..types import (
     OAuthCredential,
     ProviderAuthInteraction,
 )
-from .oauth_http import request
+from .http.oauth_http import request
 from .pkce import generate_pkce
 
 # 每次登录都会用此 ID 注册新 client；OpenAI 在回调中返回
@@ -372,8 +371,8 @@ async def login_open_ai_chat_gpt(
     )
 
     manual_abort = AbortController()
-    combined = combine_abort_signals([manual_abort.signal, interaction.signal])
-    manual_signal: AbortSignal = combined.signal or interaction.signal
+    combined = AbortSignal.any([manual_abort.signal, interaction.signal])
+    manual_signal: AbortSignal = combined
 
     async def manual() -> AuthorizationResult:
         manual_prompt: AuthManualCodePrompt = {
@@ -410,8 +409,8 @@ async def login_open_ai_chat_gpt(
             raise RuntimeError("Login cancelled") from None
         raise
     finally:
+        # any() 在组合 signal 中止时自行移除源监听器。
         manual_abort.abort()
-        combined.cleanup()
         if not manual_task.done():
             manual_task.cancel()
         callback.server.close()

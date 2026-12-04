@@ -1,8 +1,10 @@
 import asyncio
 import unittest
 
+from agent.abort import AbortController
 from agent.agent_loop import run_agent_loop, run_agent_loop_continue
 from agent.types import AgentToolDefinition, agent_tool_result
+from ai.types import empty_usage
 
 from .helpers import (
     assistant_message,
@@ -736,6 +738,200 @@ class AgentLoopTest(unittest.IsolatedAsyncioTestCase):
                 config(),
                 emit,
             )
+
+
+class ToolStreamingAndAbortTest(unittest.IsolatedAsyncioTestCase):
+    async def test_tool_updates_stream_before_tool_completes(self) -> None:
+        update_seen = asyncio.Event()
+
+        async def execute(tool_call_id, params, signal=None, on_update=None):
+            if on_update is not None:
+                on_update(
+                    agent_tool_result([{"type": "text", "text": "partial"}], None)
+                )
+            # 旧实现会在工具返回后才补发更新事件，这里会超时。
+            await asyncio.wait_for(update_seen.wait(), timeout=2.0)
+            return agent_tool_result([{"type": "text", "text": "done"}], None)
+
+        tool = AgentToolDefinition(name="stream", execute=execute)
+        context = {"systemPrompt": "", "messages": [], "tools": [tool]}
+        responses = [
+            assistant_message(
+                "",
+                content=[tool_call("call-1", "stream", {})],
+                stop_reason="toolUse",
+            ),
+            assistant_message("done"),
+        ]
+        events = []
+
+        async def emit(event):
+            events.append(event)
+            if event["type"] == "tool_execution_update":
+                update_seen.set()
+
+        messages = await run_agent_loop(
+            [user_message("run")],
+            context,
+            config(),
+            emit,
+            None,
+            lambda _m, _c, _o: stream_from_message(responses.pop(0)),
+        )
+        results = [m for m in messages if m.get("role") == "toolResult"]
+        self.assertEqual(results[0]["content"][0]["text"], "done")
+        self.assertIn("tool_execution_update", [event["type"] for event in events])
+
+    async def test_tool_result_records_duration_usage_and_is_error(self) -> None:
+        usage = empty_usage()
+        usage["input"] = 7
+
+        async def execute(tool_call_id, params, signal=None, on_update=None):
+            result = agent_tool_result(
+                [{"type": "text", "text": "reported failure"}],
+                None,
+            )
+            result["usage"] = usage
+            result["isError"] = True
+            return result
+
+        tool = AgentToolDefinition(name="reporter", execute=execute)
+        context = {"systemPrompt": "", "messages": [], "tools": [tool]}
+        responses = [
+            assistant_message(
+                "",
+                content=[tool_call("call-1", "reporter", {})],
+                stop_reason="toolUse",
+            ),
+            assistant_message("done"),
+        ]
+        events = []
+        messages = await run_agent_loop(
+            [user_message("run")],
+            context,
+            config(),
+            lambda event: events.append(event),
+            None,
+            lambda _m, _c, _o: stream_from_message(responses.pop(0)),
+        )
+        result = next(m for m in messages if m.get("role") == "toolResult")
+        self.assertTrue(result["isError"])
+        self.assertEqual(result["usage"]["input"], 7)
+        self.assertGreaterEqual(result["durationMs"], 0)
+        end_event = next(
+            event for event in events if event["type"] == "tool_execution_end"
+        )
+        self.assertGreaterEqual(end_event["durationMs"], 0)
+
+    async def test_abort_mid_sequential_batch_fills_tool_results(self) -> None:
+        controller = AbortController()
+        executed = []
+
+        async def execute(tool_call_id, params, signal=None, on_update=None):
+            executed.append(tool_call_id)
+            controller.abort()
+            return agent_tool_result(
+                [{"type": "text", "text": "aborted mid-run"}], None
+            )
+
+        tools = [
+            AgentToolDefinition(name="first", execute=execute),
+            AgentToolDefinition(name="second", execute=execute),
+        ]
+        context = {"systemPrompt": "", "messages": [], "tools": tools}
+        response = assistant_message(
+            "",
+            content=[
+                tool_call("call-1", "first", {}),
+                tool_call("call-2", "second", {}),
+            ],
+            stop_reason="toolUse",
+        )
+        messages = await run_agent_loop(
+            [user_message("run")],
+            context,
+            config(toolExecution="sequential"),
+            lambda _event: None,
+            controller.signal,
+            lambda _m, _c, _o: stream_from_message(response),
+        )
+        results = [m for m in messages if m.get("role") == "toolResult"]
+        self.assertEqual([m["toolName"] for m in results], ["first", "second"])
+        self.assertFalse(results[0]["isError"])
+        self.assertTrue(results[1]["isError"])
+        self.assertIn("Operation aborted", results[1]["content"][0]["text"])
+
+    async def test_abort_during_preparation_skips_prepared_parallel_tools(self) -> None:
+        controller = AbortController()
+        executed: list[str] = []
+
+        async def execute(tool_call_id, params, signal=None, on_update=None):
+            executed.append(tool_call_id)
+            return agent_tool_result([{"type": "text", "text": "ran"}], None)
+
+        async def before_tool_call(context, signal=None):
+            if context["toolCall"]["name"] == "second":
+                controller.abort()
+            return
+
+        tools = [
+            AgentToolDefinition(name="first", execute=execute),
+            AgentToolDefinition(name="second", execute=execute),
+        ]
+        context = {"systemPrompt": "", "messages": [], "tools": tools}
+        response = assistant_message(
+            "",
+            content=[
+                tool_call("call-1", "first", {}),
+                tool_call("call-2", "second", {}),
+            ],
+            stop_reason="toolUse",
+        )
+        messages = await run_agent_loop(
+            [user_message("run")],
+            context,
+            config(beforeToolCall=before_tool_call),
+            lambda _event: None,
+            controller.signal,
+            lambda _m, _c, _o: stream_from_message(response),
+        )
+        # first 已通过准备阶段，但真正启动前发现中止，不得执行。
+        self.assertEqual(executed, [])
+        results = [m for m in messages if m.get("role") == "toolResult"]
+        self.assertEqual([m["toolName"] for m in results], ["first", "second"])
+        self.assertTrue(all(m["isError"] for m in results))
+
+    async def test_pre_aborted_parallel_batch_still_reports_all_calls(self) -> None:
+        controller = AbortController()
+        controller.abort()
+
+        async def execute(tool_call_id, params, signal=None, on_update=None):
+            raise AssertionError("tool must not execute after abort")
+
+        tools = [
+            AgentToolDefinition(name="first", execute=execute),
+            AgentToolDefinition(name="second", execute=execute),
+        ]
+        context = {"systemPrompt": "", "messages": [], "tools": tools}
+        response = assistant_message(
+            "",
+            content=[
+                tool_call("call-1", "first", {}),
+                tool_call("call-2", "second", {}),
+            ],
+            stop_reason="toolUse",
+        )
+        messages = await run_agent_loop(
+            [user_message("run")],
+            context,
+            config(),
+            lambda _event: None,
+            controller.signal,
+            lambda _m, _c, _o: stream_from_message(response),
+        )
+        results = [m for m in messages if m.get("role") == "toolResult"]
+        self.assertEqual([m["toolName"] for m in results], ["first", "second"])
+        self.assertTrue(all(m["isError"] for m in results))
 
 
 if __name__ == "__main__":

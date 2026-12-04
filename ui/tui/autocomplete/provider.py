@@ -8,7 +8,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
-from ..fuzzy import fuzzy_filter
+from ..text.fuzzy import fuzzy_filter
 from .files import FileEntry, walk_directory, walk_directory_with_fd
 from .paths import (
     build_completion_value,

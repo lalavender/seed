@@ -7,7 +7,7 @@ from typing import IO, Any, TypedDict
 
 from agent.harness.utils.truncate import utf8_byte_length
 
-from .truncate import (
+from .support.truncate import (
     DEFAULT_MAX_BYTES,
     DEFAULT_MAX_LINES,
     TruncationResult,

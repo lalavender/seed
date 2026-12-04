@@ -1,6 +1,6 @@
 """Minimal checks for coding_agent custom message constructors."""
 
-from coding_agent.core.messages import (
+from coding_agent.core.runtime import (
     create_branch_summary_message,
     create_compaction_summary_message,
     create_custom_message,

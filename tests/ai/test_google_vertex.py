@@ -12,9 +12,9 @@ from typing import Any
 import httpx
 import pytest
 
-from ai.api import google_vertex
+from ai.api.google import vertex as google_vertex
 from ai.utils import google_auth
-from ai.utils.abort_signal import AbortController
+from ai.utils.abort import AbortController
 
 MODEL: Any = {
     "id": "gemini-2.5-flash",

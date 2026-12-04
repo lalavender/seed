@@ -1,25 +1,16 @@
 """带持久化、动态刷新目录的 Radius 网关 provider。"""
 
-import json
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any, cast
 
-from ..api import as_streams, pi_messages
+from ..api import as_streams, pi
 from ..auth.helpers import env_api_key_auth, lazy_o_auth
 from ..auth.oauth.load import load_radius_o_auth
 from ..auth.types import OAuthCredential, ProviderAuth
-from ..model.model_catalog import (
-    ModelGroups,
-    flatten_chat_model_catalog,
-    flatten_classifier_model_catalog,
-    flatten_image_model_catalog,
-)
-from ..model.models import Provider, RefreshModelsContext
-from ..types import (
-    Model,
-)
+from ..model.registry import Provider, RefreshModelsContext
+from ..types import Model
+from ..utils.model_support import load_provider_models
 from .radius_config import (
     DEFAULT_RADIUS_GATEWAY,
     RadiusGatewayConfig,
@@ -28,14 +19,6 @@ from .radius_config import (
     load_radius_gateway_config,
     normalize_radius_gateway_url,
 )
-
-_values: ModelGroups = json.loads(
-    (Path(__file__).parent / "data" / "radius.json").read_text(encoding="utf-8")
-)
-
-RADIUS_MODELS = flatten_chat_model_catalog("radius", _values)
-RADIUS_IMAGE_MODELS = flatten_image_model_catalog("radius", _values)
-RADIUS_CLASSIFIER_MODELS = flatten_classifier_model_catalog("radius", _values)
 
 
 @dataclass
@@ -51,12 +34,15 @@ def radius_provider(options: RadiusProviderOptions | None = None) -> Provider:
     name = options.name or "Radius"
     gateway = normalize_radius_gateway_url(options.gateway or DEFAULT_RADIUS_GATEWAY)
     baseline_models: list[Model[Any]] = (
-        [{**model, "provider": id} for model in RADIUS_MODELS.values()]
+        [
+            {**model, "provider": id}
+            for model in load_provider_models("radius").chat.values()
+        ]
         if gateway == normalize_radius_gateway_url(DEFAULT_RADIUS_GATEWAY)
         else []
     )
     dynamic_models: list[Model[Any]] = get_radius_models(id, None)
-    streams = as_streams(pi_messages)
+    streams = as_streams(pi)
 
     def current_models() -> list[Model[Any]]:
         merged = list(baseline_models)

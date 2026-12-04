@@ -19,17 +19,18 @@ class TruncatedText(Component):
 
     def render(self, width: int) -> list[str]:
         result: list[str] = []
-        empty_line = " " * width
+        padding_x = max(0, min(self.padding_x, (width - 1) // 2))
+        empty_line = " " * max(0, width)
         result.extend(empty_line for _ in range(self.padding_y))
 
-        available_width = max(1, width - self.padding_x * 2)
+        available_width = max(0, width - padding_x * 2)
         single_line_text = self.text
         newline_index = self.text.find("\n")
         if newline_index != -1:
             single_line_text = self.text[:newline_index]
 
         display_text = truncate_to_width(single_line_text, available_width)
-        padding = " " * self.padding_x
+        padding = " " * padding_x
         line_with_padding = padding + display_text + padding
         padding_needed = max(0, width - visible_width(line_with_padding))
         result.append(line_with_padding + " " * padding_needed)

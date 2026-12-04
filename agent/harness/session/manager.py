@@ -18,7 +18,7 @@ from typing import (
     cast,
 )
 
-from ai.utils.clock import iso_now
+from ai.utils.async_utils import iso_now
 
 from ..messages import (
     create_branch_summary_message,
@@ -124,31 +124,16 @@ def _parse_date(value: object) -> datetime:
     if not isinstance(value, str):
         return datetime.fromtimestamp(0, UTC)
     try:
-        return datetime.fromisoformat(value)
-    except ValueError:
+        parsed = datetime.fromisoformat(value)
+    except ValueError, OverflowError:
         return datetime.fromtimestamp(0, UTC)
-
-
-def _try_parse_date(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    return _parse_date(value)
+    # 无时区的时间戳按 UTC 解释，避免与带时区的会话时间相互比较时崩溃。
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
 def _json_entry(entry: Any) -> str:
     """等价于 ``JSON.stringify(entry)``：紧凑分隔符，不做 ASCII 转义。"""
     return json.dumps(entry, separators=(",", ":"), ensure_ascii=False)
-
-
-def _file_timestamp(timestamp: str) -> str:
-    return re.sub(r"[:.]", "-", timestamp)
-
-
-def _stat_mtime(path: str) -> float:
-    try:
-        return os.stat(path).st_mtime
-    except OSError:
-        return 0.0
 
 
 def _is_session_header(entry: object) -> TypeGuard[SessionHeader]:
@@ -157,6 +142,16 @@ def _is_session_header(entry: object) -> TypeGuard[SessionHeader]:
         isinstance(entry, dict)
         and entry.get("type") == "session"
         and isinstance(entry.get("id"), str)
+    )
+
+
+def _is_session_entry(entry: object) -> TypeGuard[SessionEntry]:
+    """判断 JSON 解析结果是否为可挂到树上的条目；同时收窄类型。"""
+    return (
+        isinstance(entry, dict)
+        and isinstance(entry.get("id"), str)
+        and bool(entry["id"])
+        and isinstance(entry.get("type"), str)
     )
 
 
@@ -203,7 +198,9 @@ def _new_session_header(
 
 
 def _session_file_path(session_dir: str, timestamp: str, session_id: str) -> str:
-    return os.path.join(session_dir, f"{_file_timestamp(timestamp)}_{session_id}.jsonl")
+    return os.path.join(
+        session_dir, f"{re.sub(r'[:.]', '-', timestamp)}_{session_id}.jsonl"
+    )
 
 
 def _assert_supported_version(header: SessionHeader, path: str) -> None:
@@ -243,35 +240,43 @@ def build_session_context(
     entries: list[SessionEntry],
     leaf_id: Any = UNDEFINED,
     by_id: Mapping[str, SessionEntry] | None = None,
+    entries_are_path: bool = False,
 ) -> SessionContext:
     """从条目树构建会话上下文。
 
     ``leaf_id`` 默认使用 :data:`UNDEFINED`；显式传 ``None`` 表示 TS 语义的
-    ``null`` 叶子（不返回任何消息）。
+    ``null`` 叶子（不返回任何消息）。调用方已知 ``entries`` 就是根→叶路径时
+    传 ``entries_are_path=True``，可跳过建索引与父链回溯。
     """
-    if by_id is None:
-        by_id = {entry["id"]: entry for entry in entries}
+    if entries_are_path:
+        path = entries
+    else:
+        if by_id is None:
+            by_id = {entry["id"]: entry for entry in entries}
 
-    if leaf_id is None:
-        # 显式为 null：不返回消息（已导航到首个条目前）。
-        return {"messages": [], "thinkingLevel": "off", "model": None}
+        if leaf_id is None:
+            # 显式为 null：不返回消息（已导航到首个条目前）。
+            return {"messages": [], "thinkingLevel": "off", "model": None}
 
-    leaf: SessionEntry | None = None
-    if leaf_id is not UNDEFINED and leaf_id:
-        leaf = by_id.get(leaf_id)
-    if leaf is None:
-        # 回退到最后一条（leaf_id 为 undefined 时）。
-        leaf = entries[-1] if entries else None
+        leaf: SessionEntry | None = None
+        if leaf_id is not UNDEFINED and leaf_id:
+            leaf = by_id.get(leaf_id)
+        if leaf is None:
+            # 回退到最后一条（leaf_id 为 undefined 时）。
+            leaf = entries[-1] if entries else None
 
-    if leaf is None:
-        return {"messages": [], "thinkingLevel": "off", "model": None}
+        if leaf is None:
+            return {"messages": [], "thinkingLevel": "off", "model": None}
 
-    path: list[SessionEntry] = []
-    current: SessionEntry | None = leaf
-    while current is not None:
-        path.append(current)
-        current = by_id.get(current["parentId"]) if current.get("parentId") else None
-    path.reverse()
+        path = []
+        current: SessionEntry | None = leaf
+        visited: set[str] = set()
+        while current is not None and current["id"] not in visited:
+            visited.add(current["id"])
+            path.append(current)
+            parent_id = current.get("parentId")
+            current = by_id.get(parent_id) if isinstance(parent_id, str) else None
+        path.reverse()
 
     thinking_level = "off"
     model: dict[str, str] | None = None
@@ -279,42 +284,70 @@ def build_session_context(
     compaction_index: int | None = None
 
     for index, entry in enumerate(path):
-        if entry["type"] == "thinking_level_change":
-            thinking_level = entry["thinkingLevel"]
-        elif entry["type"] == "model_change":
-            model = {"provider": entry["provider"], "modelId": entry["modelId"]}
-        elif entry["type"] == "message":
-            message = entry["message"]
+        entry_type = entry.get("type")
+        if entry_type == "thinking_level_change":
+            value = entry.get("thinkingLevel")
+            if isinstance(value, str):
+                thinking_level = value
+        elif entry_type == "model_change":
+            provider = entry.get("provider")
+            model_id = entry.get("modelId")
+            if isinstance(provider, str) and isinstance(model_id, str):
+                model = {"provider": provider, "modelId": model_id}
+        elif entry_type == "message":
+            message = entry.get("message")
             if isinstance(message, dict) and message.get("role") == "assistant":
                 provider = message.get("provider")
                 model_id = message.get("model")
                 if isinstance(provider, str) and isinstance(model_id, str):
                     model = {"provider": provider, "modelId": model_id}
-        elif entry["type"] == "compaction":
-            compaction = cast("CompactionEntry", entry)
-            compaction_index = index
+        elif entry_type == "compaction":
+            summary = entry.get("summary")
+            first_kept = entry.get("firstKeptEntryId")
+            tokens_before = entry.get("tokensBefore")
+            if (
+                isinstance(summary, str)
+                and isinstance(first_kept, str)
+                and isinstance(tokens_before, int)
+            ):
+                compaction = cast("CompactionEntry", entry)
+                compaction_index = index
 
     messages: list[Any] = []
 
     def append_message(entry: SessionEntry) -> None:
-        if entry["type"] == "message":
-            messages.append(entry["message"])
-        elif entry["type"] == "custom_message":
-            messages.append(
-                create_custom_message(
-                    entry["customType"],
-                    entry["content"],
-                    entry["display"],
-                    entry.get("details"),
-                    entry["timestamp"],
+        entry_type = entry.get("type")
+        if entry_type == "message":
+            message = entry.get("message")
+            if isinstance(message, dict):
+                messages.append(message)
+        elif entry_type == "custom_message":
+            custom_type = entry.get("customType")
+            content = entry.get("content")
+            display = entry.get("display")
+            if (
+                isinstance(custom_type, str)
+                and isinstance(content, (str, list))
+                and isinstance(display, bool)
+            ):
+                messages.append(
+                    create_custom_message(
+                        custom_type,
+                        content,
+                        display,
+                        entry.get("details"),
+                        entry.get("timestamp") or "",
+                    )
                 )
-            )
-        elif entry["type"] == "branch_summary" and entry.get("summary"):
-            messages.append(
-                create_branch_summary_message(
-                    entry["summary"], entry["fromId"], entry["timestamp"]
+        elif entry_type == "branch_summary":
+            summary = entry.get("summary")
+            from_id = entry.get("fromId")
+            if isinstance(summary, str) and summary and isinstance(from_id, str):
+                messages.append(
+                    create_branch_summary_message(
+                        summary, from_id, entry.get("timestamp") or ""
+                    )
                 )
-            )
 
     if compaction is not None:
         messages.append(
@@ -370,13 +403,15 @@ def load_entries_from_file(file_path: str) -> list[FileEntry]:
     with open(resolved_file_path, encoding="utf-8") as file:
         for line in file:
             entry = parse_session_entry_line(line)
-            if entry is not None:
+            if entry is None:
+                continue
+            if not entries:
+                # 首条必须是带 id 的会话头，否则这不是一个可打开的会话文件。
+                if not _is_session_header(entry):
+                    return []
+                entries.append(cast("FileEntry", entry))
+            elif _is_session_entry(entry):
                 entries.append(entry)
-
-    if not entries:
-        return entries
-    if not _is_session_header(entries[0]):
-        return []
 
     return entries
 
@@ -417,7 +452,11 @@ def find_most_recent_session(session_dir: str, cwd: str | None = None) -> str | 
         if not name.endswith(".jsonl"):
             continue
         path = os.path.join(resolved_session_dir, name)
-        files.append((path, _stat_mtime(path)))
+        try:
+            mtime = os.stat(path).st_mtime
+        except OSError:
+            mtime = 0.0
+        files.append((path, mtime))
 
     # 先按修改时间排序，再逐个校验 header；cwd 为空时遇到第一个合法文件即可返回。
     files.sort(key=lambda item: item[1], reverse=True)
@@ -555,7 +594,10 @@ async def build_session_info(file_path: str) -> SessionInfo | None:
         cwd_value = header.get("cwd")
         cwd = cwd_value if isinstance(cwd_value, str) else ""
         parent_session_path = header.get("parentSession")
-        header_time = _try_parse_date(header.get("timestamp"))
+        header_timestamp = header.get("timestamp")
+        header_time = (
+            _parse_date(header_timestamp) if isinstance(header_timestamp, str) else None
+        )
         created = (
             header_time
             if header_time is not None
@@ -629,40 +671,48 @@ async def build_session_infos_with_concurrency(
     return results
 
 
+async def _load_session_infos(
+    files: list[str],
+    on_progress: SessionListProgress | None = None,
+    progress_offset: int = 0,
+    progress_total: int | None = None,
+) -> list[SessionInfo]:
+    """并发读取文件并按进度回调产出成功的会话信息。"""
+    total = progress_total if progress_total is not None else len(files)
+    loaded = 0
+
+    def on_loaded() -> None:
+        nonlocal loaded
+        loaded += 1
+        if on_progress is not None:
+            on_progress(progress_offset + loaded, total)
+
+    results = await build_session_infos_with_concurrency(files, on_loaded)
+    return [info for info in results if info is not None]
+
+
+def _jsonl_files(directory: str) -> list[str]:
+    """列出目录中的 `.jsonl` 文件；不可读目录返回空列表。"""
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return []
+    return [os.path.join(directory, name) for name in names if name.endswith(".jsonl")]
+
+
 async def list_sessions_from_dir(
     dir: str,
     on_progress: SessionListProgress | None = None,
     progress_offset: int = 0,
     progress_total: int | None = None,
 ) -> list[SessionInfo]:
-    sessions: list[SessionInfo] = []
     if not os.path.exists(dir):
-        return sessions
+        return []
 
-    try:
-        # dir 为 str，运行时必然是 str 列表；stub 只给出 str|bytes 联合。
-        dir_entries = cast("list[str]", await asyncio.to_thread(os.listdir, dir))
-        files = [
-            os.path.join(dir, name) for name in dir_entries if name.endswith(".jsonl")
-        ]
-        total = progress_total if progress_total is not None else len(files)
-
-        loaded = 0
-
-        def on_loaded() -> None:
-            nonlocal loaded
-            loaded += 1
-            if on_progress is not None:
-                on_progress(progress_offset + loaded, total)
-
-        results = await build_session_infos_with_concurrency(files, on_loaded)
-        for info in results:
-            if info is not None:
-                sessions.append(info)
-    except OSError:
-        pass
-
-    return sessions
+    files = await asyncio.to_thread(_jsonl_files, dir)
+    return await _load_session_infos(
+        files, on_progress, progress_offset, progress_total
+    )
 
 
 async def list_sessions_for_cwd(
@@ -732,8 +782,18 @@ class SessionManager:
             self.file_entries = load_entries_from_file(self.session_file)
 
             # 空文件或损坏文件（无有效 header）：重新开始，避免在没有会话头时
-            # 追加消息。
+            # 追加消息。非空但没有合法 header 的文件不能被静默覆盖，否则会
+            # 直接丢失用户的会话记录。
             if not self.file_entries:
+                try:
+                    file_size = os.path.getsize(self.session_file)
+                except OSError:
+                    file_size = 0
+                if file_size > 0:
+                    raise RuntimeError(
+                        f"Invalid session file {self.session_file}: "
+                        "missing a valid session header"
+                    )
                 explicit_path = self.session_file
                 self.new_session()
                 self.session_file = explicit_path
@@ -789,12 +849,16 @@ class SessionManager:
             if entry["type"] == "session_info":
                 self.session_name = _clean_session_name(entry.get("name"))
             if entry["type"] == "label":
-                if entry.get("label"):
-                    self.labels_by_id[entry["targetId"]] = entry["label"]
-                    self.label_timestamps_by_id[entry["targetId"]] = entry["timestamp"]
-                else:
-                    self.labels_by_id.pop(entry["targetId"], None)
-                    self.label_timestamps_by_id.pop(entry["targetId"], None)
+                target_id = entry.get("targetId")
+                if isinstance(target_id, str):
+                    if entry.get("label"):
+                        self.labels_by_id[target_id] = entry["label"]
+                        self.label_timestamps_by_id[target_id] = (
+                            entry.get("timestamp") or ""
+                        )
+                    else:
+                        self.labels_by_id.pop(target_id, None)
+                        self.label_timestamps_by_id.pop(target_id, None)
 
     def _rewrite_file(self) -> None:
         if not self.persist or not self.session_file:
@@ -847,40 +911,31 @@ class SessionManager:
             self.has_assistant = True
         self._persist(entry)
 
+    def _append_new_entry(self, entry_type: str, /, **fields: Any) -> SessionEntry:
+        """构造并追加一个新条目，返回条目本身。"""
+        entry: SessionEntry = {
+            "type": entry_type,
+            "id": generate_id(self.by_id),
+            "parentId": self.leaf_id,
+            "timestamp": iso_now(),
+            **fields,
+        }
+        self._append_entry(entry)
+        return entry
+
     def append_message(self, message: Any) -> str:
         """把消息追加为当前叶子的子节点，然后推进叶子。"""
-        entry: SessionEntry = {
-            "type": "message",
-            "id": generate_id(self.by_id),
-            "parentId": self.leaf_id,
-            "timestamp": iso_now(),
-            "message": message,
-        }
-        self._append_entry(entry)
-        return entry["id"]
+        return self._append_new_entry("message", message=message)["id"]
 
     def append_thinking_level_change(self, thinking_level: str) -> str:
-        entry: SessionEntry = {
-            "type": "thinking_level_change",
-            "id": generate_id(self.by_id),
-            "parentId": self.leaf_id,
-            "timestamp": iso_now(),
-            "thinkingLevel": thinking_level,
-        }
-        self._append_entry(entry)
-        return entry["id"]
+        return self._append_new_entry(
+            "thinking_level_change", thinkingLevel=thinking_level
+        )["id"]
 
     def append_model_change(self, provider: str, model_id: str) -> str:
-        entry: SessionEntry = {
-            "type": "model_change",
-            "id": generate_id(self.by_id),
-            "parentId": self.leaf_id,
-            "timestamp": iso_now(),
-            "provider": provider,
-            "modelId": model_id,
-        }
-        self._append_entry(entry)
-        return entry["id"]
+        return self._append_new_entry(
+            "model_change", provider=provider, modelId=model_id
+        )["id"]
 
     def append_compaction(
         self,
@@ -890,45 +945,26 @@ class SessionManager:
         details: Any = None,
         from_hook: bool | None = None,
     ) -> str:
-        entry: SessionEntry = {
-            "type": "compaction",
-            "id": generate_id(self.by_id),
-            "parentId": self.leaf_id,
-            "timestamp": iso_now(),
+        fields: dict[str, Any] = {
             "summary": summary,
             "firstKeptEntryId": first_kept_entry_id,
             "tokensBefore": tokens_before,
         }
         if details is not None:
-            entry["details"] = details
+            fields["details"] = details
         if from_hook is not None:
-            entry["fromHook"] = from_hook
-        self._append_entry(entry)
-        return entry["id"]
+            fields["fromHook"] = from_hook
+        return self._append_new_entry("compaction", **fields)["id"]
 
     def append_custom_entry(self, custom_type: str, data: Any = None) -> str:
-        entry: SessionEntry = {
-            "type": "custom",
-            "customType": custom_type,
-            "id": generate_id(self.by_id),
-            "parentId": self.leaf_id,
-            "timestamp": iso_now(),
-        }
+        fields: dict[str, Any] = {"customType": custom_type}
         if data is not None:
-            entry["data"] = data
-        self._append_entry(entry)
-        return entry["id"]
+            fields["data"] = data
+        return self._append_new_entry("custom", **fields)["id"]
 
     def append_session_info(self, name: str) -> str:
         sanitized_name = _clean_session_name(name) or ""
-        entry: SessionEntry = {
-            "type": "session_info",
-            "id": generate_id(self.by_id),
-            "parentId": self.leaf_id,
-            "timestamp": iso_now(),
-            "name": sanitized_name,
-        }
-        self._append_entry(entry)
+        entry = self._append_new_entry("session_info", name=sanitized_name)
         self.session_name = sanitized_name or None
         return entry["id"]
 
@@ -943,19 +979,14 @@ class SessionManager:
         display: bool,
         details: Any = None,
     ) -> str:
-        entry: SessionEntry = {
-            "type": "custom_message",
+        fields: dict[str, Any] = {
             "customType": custom_type,
             "content": content,
             "display": display,
-            "id": generate_id(self.by_id),
-            "parentId": self.leaf_id,
-            "timestamp": iso_now(),
         }
         if details is not None:
-            entry["details"] = details
-        self._append_entry(entry)
-        return entry["id"]
+            fields["details"] = details
+        return self._append_new_entry("custom_message", **fields)["id"]
 
     # -- 树遍历 --------------------------------------------------------------
 
@@ -972,15 +1003,7 @@ class SessionManager:
         """设置或清除条目的标签。"""
         if target_id not in self.by_id:
             raise RuntimeError(f"Entry {target_id} not found")
-        entry: SessionEntry = {
-            "type": "label",
-            "id": generate_id(self.by_id),
-            "parentId": self.leaf_id,
-            "timestamp": iso_now(),
-            "targetId": target_id,
-            "label": label,
-        }
-        self._append_entry(entry)
+        entry = self._append_new_entry("label", targetId=target_id, label=label)
         if label:
             self.labels_by_id[target_id] = label
             self.label_timestamps_by_id[target_id] = entry["timestamp"]
@@ -994,11 +1017,12 @@ class SessionManager:
         path: list[SessionEntry] = []
         start_id = from_id if from_id is not None else self.leaf_id
         current = self.by_id.get(start_id) if start_id else None
-        while current is not None:
+        visited: set[str] = set()
+        while current is not None and current["id"] not in visited:
+            visited.add(current["id"])
             path.append(current)
-            current = (
-                self.by_id.get(current["parentId"]) if current.get("parentId") else None
-            )
+            parent_id = current.get("parentId")
+            current = self.by_id.get(parent_id) if isinstance(parent_id, str) else None
         path.reverse()
         return path
 
@@ -1251,57 +1275,28 @@ class SessionManager:
     ) -> list[SessionInfo]:
         """列出 ``sessions_dir`` 下所有项目目录的会话。"""
         sessions_dir = _normalize_path(sessions_dir)
+        if not os.path.exists(sessions_dir):
+            return []
 
         try:
-            if not os.path.exists(sessions_dir):
-                return []
             entries = cast(
                 "list[str]", await asyncio.to_thread(os.listdir, sessions_dir)
             )
-            dirs = [
-                os.path.join(sessions_dir, name)
-                for name in entries
-                if os.path.isdir(os.path.join(sessions_dir, name))
-            ]
-
-            total_files = 0
-            dir_files: list[list[str]] = []
-            for dir in dirs:
-                try:
-                    files = [
-                        name
-                        for name in cast(
-                            "list[str]", await asyncio.to_thread(os.listdir, dir)
-                        )
-                        if name.endswith(".jsonl")
-                    ]
-                    dir_files.append([os.path.join(dir, name) for name in files])
-                    total_files += len(files)
-                except OSError:
-                    dir_files.append([])
-
-            loaded = 0
-
-            def on_loaded() -> None:
-                nonlocal loaded
-                loaded += 1
-                if on_progress is not None:
-                    on_progress(loaded, total_files)
-
-            sessions: list[SessionInfo] = []
-            all_files = [file for files in dir_files for file in files]
-            results = await build_session_infos_with_concurrency(all_files, on_loaded)
-
-            for info in results:
-                if info is not None:
-                    sessions.append(info)
-
-            sessions.sort(
-                key=lambda session: session["modified"].timestamp(), reverse=True
-            )
-            return sessions
         except OSError:
             return []
+        dirs = [
+            os.path.join(sessions_dir, name)
+            for name in entries
+            if os.path.isdir(os.path.join(sessions_dir, name))
+        ]
+        dir_files = await asyncio.gather(
+            *(asyncio.to_thread(_jsonl_files, directory) for directory in dirs)
+        )
+        sessions = await _load_session_infos(
+            [file for files in dir_files for file in files], on_progress
+        )
+        sessions.sort(key=lambda session: session["modified"].timestamp(), reverse=True)
+        return sessions
 
 
 class ReadonlySessionManager(Protocol):

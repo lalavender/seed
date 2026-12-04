@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from coding_agent.core import output_guard
+from coding_agent.core import runtime as output_guard
 
 
 @pytest.fixture(autouse=True)

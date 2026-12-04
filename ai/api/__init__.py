@@ -1,4 +1,4 @@
-"""供应商与协议适配器（Anthropic、OpenAI、Google、Bedrock 等）；通用核心见 :mod:`ai.api.core`。"""
+"""供应商与协议适配器（Anthropic、OpenAI、Google、Bedrock 等）；共享协议辅助见 :mod:`ai.api` 根模块。"""
 
 from types import ModuleType
 from typing import cast

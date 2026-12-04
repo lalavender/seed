@@ -38,9 +38,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from agent.harness.session import SessionManager
-from coding_agent.core.resource_loader import DefaultResourceLoader
-from coding_agent.core.sdk import create_agent_session
-from coding_agent.core.settings_manager import SettingsManager
+from coding_agent.core.resources import DefaultResourceLoader
+from coding_agent.core.session import create_agent_session
+from coding_agent.core.settings import SettingsManager
 
 if TYPE_CHECKING:
     from coding_agent.core.extensions.types import (

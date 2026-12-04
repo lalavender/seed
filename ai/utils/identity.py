@@ -1,46 +1,11 @@
-"""客户端身份信息。"""
+"""客户端身份、User-Agent 与版本。"""
 
 import platform
 import sys
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import Any, TypedDict
 from urllib.parse import urlsplit
 
-from .version import SEED_AI_VERSION
-
-
-class CustomUserAgent(TypedDict):
-    custom: str
-
-
-# "detailed" 模式：`seed/<version> (<platform>; <runtime>/<runtime version>; <arch>)`；
-# "short"：`seed`；`{custom}`：给定值。
-type UserAgentMode = Literal["short", "detailed"] | CustomUserAgent
-
-
-class ClientAttribution(TypedDict):
-    """请求署名给谁。``getAttributionHeaders()`` 把字段映射到各 provider 的请求头。"""
-
-    # 应用名：OpenRouter 应用标题、NVIDIA invoke origin（首字母大写）、OpenCode 客户端。
-    name: str
-    # 应用 URL：OpenRouter `HTTP-Referer`，应用在 OpenRouter 排名中的身份，按 origin 分组。
-    url: str
-    # 应用类别，例如 ``["cli-agent"]``：OpenRouter `X-OpenRouter-Categories`，逗号分隔。
-    categories: NotRequired[list[str]]
-
-
-class ClientIdentity(TypedDict, total=False):
-    """pi-ai 如何向 provider 标识调用方应用。
-
-    每个字段都是可选的；缺失字段使用 pi-ai 默认值：带 pi-ai 版本的详细 ``User-Agent``，且不带署名请求头。纯 JSON，因此可以持久化。
-    """
-
-    # 默认值："detailed"。
-    userAgent: UserAgentMode
-    # Provider 署名请求头。缺失或 None：不添加；None 也会关闭
-    # 合并身份设置的署名。
-    attribution: ClientAttribution | None
-    # detailed `User-Agent` 中的版本。默认：pi-ai 版本。
-    version: str
+from ..types import ClientIdentity
 
 
 class ClientIdentityTarget(TypedDict):
@@ -151,3 +116,13 @@ def _platform() -> str:
 
 def _machine() -> str:
     return platform.machine() or "unknown"
+
+
+def get_seed_user_agent() -> str:
+    """生成 ``seed (<platform> <release>; <arch>)`` 形式的 User-Agent。"""
+    return (
+        f"seed ({platform.system().lower()} {platform.release()}; {platform.machine()})"
+    )
+
+
+SEED_AI_VERSION = "1.5.2"

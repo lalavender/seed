@@ -68,12 +68,12 @@ async def main() -> None:
         )
 
         def close(text: str) -> None:
-            result.text = text
+            result.set_text(text)
             tui.hide_overlay()
             tui.request_render()
 
-        list_view.on_select = lambda item: close(f"结果：{item.label}")
-        list_view.on_cancel = lambda: close("结果：已取消")
+        list_view.set_on_select(lambda item: close(f"结果：{item.label}"))
+        list_view.set_on_cancel(lambda: close("结果：已取消"))
         body.add_child(list_view)
 
         # anchor=center：浮层在视口中间；width 给固定宽度，内容自行换行

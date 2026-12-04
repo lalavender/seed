@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from coding_agent.core.plugin_resources import (
+from coding_agent.core.resources import (
+    DefaultResourceLoader,
     add_skill_resource,
     delete_plugin_resource,
     list_plugin_resources,
     set_plugin_resource_enabled,
 )
-from coding_agent.core.resource_loader import DefaultResourceLoader
-from coding_agent.core.settings_manager import SettingsManager
+from coding_agent.core.settings import SettingsManager
 
 
 def make_loader(

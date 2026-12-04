@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from ..component import Component
-from ..fuzzy import fuzzy_filter
 from ..input.keybindings import get_keybindings
+from ..text.fuzzy import fuzzy_filter
 from ..text.slice import truncate_to_width
 from ..text.width import visible_width
 from ..text.wrap import wrap_text_with_ansi
@@ -107,6 +107,10 @@ class SettingsList(Component):
             self.add_hint_line(lines, width)
             return lines
 
+        if self.max_visible <= 0:
+            self.add_hint_line(lines, width)
+            return lines
+
         start_index = max(
             0,
             min(
@@ -150,8 +154,13 @@ class SettingsList(Component):
         if selected_item is not None and selected_item.description:
             lines.append("")
             lines.extend(
-                self.theme.description(f"  {line}")
-                for line in wrap_text_with_ansi(selected_item.description, width - 4)
+                truncate_to_width(
+                    self.theme.description(f"  {line}"),
+                    width,
+                )
+                for line in wrap_text_with_ansi(
+                    selected_item.description, max(1, width - 4)
+                )
             )
 
         self.add_hint_line(lines, width)

@@ -9,12 +9,15 @@ from typing import TYPE_CHECKING, Any, TypedDict
 from agent.harness.utils.truncate import utf8_byte_length
 from ui.tui import Text
 
-from ...config import get_readme_path
-from ...utils.ansi import BOLD_OFF, BOLD_ON
-from ...utils.image_resize import format_dimension_note, resize_image
-from ...utils.mime import detect_supported_image_mime_type_from_file
+from ...app_config import get_readme_path
+from ...utils.image import (
+    detect_supported_image_mime_type_from_file,
+    format_dimension_note,
+    resize_image,
+)
 from ...utils.paths import format_path_relative_to_cwd_or_absolute, to_posix_path
-from .path_utils import resolve_read_path_async, resolve_to_cwd
+from ...utils.text import BOLD_OFF, BOLD_ON
+from .async_abort import check_aborted
 from .render_utils import (
     coerce_str,
     get_field,
@@ -22,23 +25,24 @@ from .render_utils import (
     render_tool_path,
     replace_tabs,
 )
-from .tool_definition_wrapper import wrap_tool_definition
-from .tool_utils import check_aborted
-from .truncate import (
+from .support.tool_definition_wrapper import wrap_tool_definition
+from .support.tool_paths import resolve_read_path_async, resolve_to_cwd
+from .support.truncate import (
     DEFAULT_MAX_BYTES,
     DEFAULT_MAX_LINES,
-    TruncationResult,
     format_size,
     truncate_head,
 )
+from .tool_types import ReadToolDetails
+from .tool_types import ReadToolInput as ReadToolInput
 
 if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import (
+    from coding_agent.core.tools.tool_types import (
         ToolDefinition,
         ToolRenderContext,
         ToolRenderResultOptions,
     )
-    from coding_agent.modes.interactive.theme.theme import Theme
+    from coding_agent.theme import Theme
 
 READ_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -55,16 +59,6 @@ READ_SCHEMA: dict[str, Any] = {
     },
     "required": ["path"],
 }
-
-
-class ReadToolInput(TypedDict, total=False):
-    path: str
-    offset: int
-    limit: int
-
-
-class ReadToolDetails(TypedDict, total=False):
-    truncation: TruncationResult
 
 
 class CompactReadClassification(TypedDict):
@@ -190,7 +184,7 @@ def get_compact_read_classification(
 def format_compact_read_call(
     classification: CompactReadClassification, args: Any, theme: Theme
 ) -> str:
-    from coding_agent.modes.interactive.components.keybinding_hints import (
+    from coding_agent.keybinding_hints import (
         expand_hint as format_expand_hint,
     )
 
@@ -224,8 +218,8 @@ def format_read_result(
     if not get_field(options, "expanded") and not is_error:
         return ""
 
-    from coding_agent.modes.interactive.components.keybinding_hints import expand_hint
-    from coding_agent.modes.interactive.theme.theme import (
+    from coding_agent.keybinding_hints import expand_hint
+    from coding_agent.theme import (
         get_language_from_path,
         highlight_code,
     )

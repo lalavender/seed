@@ -6,11 +6,10 @@ import json
 import math
 import secrets
 from typing import Any, TypedDict, cast
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import urlencode
 
-from ...utils.abort_signal import AbortSignal
-from ...utils.clock import now_ms
-from ...utils.provider_env import get_provider_env_value
+from ...utils.abort import AbortSignal
+from ...utils.async_utils import now_ms
 from ..types import (
     AuthDeviceCodeEvent,
     LoginOptions,
@@ -19,15 +18,16 @@ from ..types import (
     OAuthCredential,
     ProviderAuthInteraction,
 )
-from .callback_server import (
+from .device_code import OAuthDeviceCodePollOptions, poll_o_auth_device_code_flow
+from .http.callback_server import (
     OAuthCallbackServer,
     OAuthCallbackServerOptions,
     start_o_auth_callback_server,
     wait_for_callback_or_manual_input,
 )
-from .device_code import OAuthDeviceCodePollOptions, poll_o_auth_device_code_flow
-from .oauth_http import request
+from .http.oauth_http import request
 from .pkce import generate_pkce
+from .shared import get_callback_host, parse_authorization_input
 
 CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
 AUTH_BASE_URL = "https://auth.openai.com"
@@ -66,49 +66,8 @@ class CodexCredential(OAuthCredential):
     accountId: str
 
 
-def get_callback_host() -> str:
-    return get_provider_env_value("SEED_OAUTH_CALLBACK_HOST") or "127.0.0.1"
-
-
 def create_state() -> str:
     return secrets.token_bytes(16).hex()
-
-
-def parse_authorization_input(input: str) -> dict[str, str]:
-    value = input.strip()
-    if not value:
-        return {}
-
-    try:
-        parts = urlsplit(value)
-    except ValueError:
-        parts = None
-    if parts is not None and (parts.scheme or parts.netloc) and parts.query:
-        query = {key: values[0] for key, values in parse_qs(parts.query).items()}
-        parsed: dict[str, str] = {}
-        if code_value := query.get("code"):
-            parsed["code"] = code_value
-        if state_value := query.get("state"):
-            parsed["state"] = state_value
-        return parsed
-
-    if "#" in value:
-        code, _, state = value.partition("#")
-        parsed = {"code": code}
-        if state:
-            parsed["state"] = state
-        return parsed
-
-    if "code=" in value:
-        query = {key: values[0] for key, values in parse_qs(value.lstrip("?")).items()}
-        parsed = {}
-        if code_value := query.get("code"):
-            parsed["code"] = code_value
-        if state_value := query.get("state"):
-            parsed["state"] = state_value
-        return parsed
-
-    return {"code": value}
 
 
 def decode_jwt(token: str) -> dict[str, Any] | None:

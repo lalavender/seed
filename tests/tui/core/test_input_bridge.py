@@ -19,6 +19,9 @@ class DemoComponent:
     def invalidate(self) -> None:
         pass
 
+    def set_focused(self, focused: bool) -> None:
+        self.focused = focused
+
     def handle_input(self, data: str) -> None:
         self.received.append(data)
 
@@ -35,6 +38,9 @@ class ClickableComponent:
 
     def invalidate(self) -> None:
         pass
+
+    def set_focused(self, focused: bool) -> None:
+        self.focused = focused
 
     def handle_input(self, data: str) -> None:
         self.received.append(data)
@@ -128,7 +134,7 @@ def test_sgr_mouse_non_left_button_is_consumed_without_dispatch():
 def test_debug_key_calls_callback():
     tui, _ = make_tui()
     called: list[bool] = []
-    tui.on_debug = lambda: called.append(True)
+    tui.set_on_debug(lambda: called.append(True))
     tui.handle_input("\x1b[100;6u")  # shift+ctrl+d in Kitty CSI-u
     assert called
 

@@ -1,9 +1,9 @@
 """UI component exports."""
 
+from ..images import Image, ImageOptions, ImageTheme
 from .box import Box
 from .cancellable_loader import CancellableLoader
 from .editor import Editor, EditorOptions, EditorTheme
-from .image import Image, ImageOptions, ImageTheme
 from .input import Input
 from .loader import Loader, LoaderIndicatorOptions
 from .markdown import DefaultTextStyle, Markdown, MarkdownOptions, MarkdownTheme

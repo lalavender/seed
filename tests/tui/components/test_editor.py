@@ -35,6 +35,7 @@ PASTE_END = "\x1b[201~"
 class FakeTerminal:
     def __init__(self, rows: int = 24) -> None:
         self.rows = rows
+        self.columns = 80
 
 
 class FakeTUI:
@@ -44,6 +45,9 @@ class FakeTUI:
 
     def request_render(self, force: bool = False) -> None:
         self.render_requests += 1
+
+    def terminal_size(self) -> tuple[int, int]:
+        return self.terminal.columns, self.terminal.rows
 
 
 THEME = EditorTheme(border_color=lambda text: text)
@@ -405,7 +409,7 @@ def test_render_cursor_marker_only_when_focused():
     editor.set_text("ab")
     assert CURSOR_MARKER not in editor.render(10)[1]
 
-    editor.focused = True
+    editor.set_focused(True)
     assert CURSOR_MARKER in editor.render(10)[1]
 
 
@@ -851,7 +855,7 @@ def test_submit_callback_expands_markers_and_resets():
     editor = make_editor()
     submitted: list[str] = []
     changes: list[str] = []
-    editor.on_submit = submitted.append
+    editor.set_on_submit(submitted.append)
     editor.on_change = changes.append
 
     paste_marker(editor)
@@ -868,7 +872,7 @@ def test_submit_callback_expands_markers_and_resets():
 def test_submit_trims_surrounding_whitespace():
     editor = make_editor()
     submitted: list[str] = []
-    editor.on_submit = submitted.append
+    editor.set_on_submit(submitted.append)
     type_text(editor, "  hi  ")
     editor.handle_input("\r")
     assert submitted == ["hi"]
@@ -877,7 +881,7 @@ def test_submit_trims_surrounding_whitespace():
 def test_disable_submit_blocks_enter():
     editor = make_editor()
     submitted: list[str] = []
-    editor.on_submit = submitted.append
+    editor.set_on_submit(submitted.append)
     editor.disable_submit = True
     type_text(editor, "hi")
     editor.handle_input("\r")
@@ -986,7 +990,7 @@ def test_sticky_column_snaps_to_paste_marker_start():
 def test_submit_large_paste_literally():
     editor = make_editor()
     submitted: list[str] = []
-    editor.on_submit = submitted.append
+    editor.set_on_submit(submitted.append)
     pasted = "\n".join(
         [*(f"line {i}" for i in range(1, 11)), "tokens $1 $2 $& $$ $` $' end"]
     )

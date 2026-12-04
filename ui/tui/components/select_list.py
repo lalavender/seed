@@ -87,9 +87,42 @@ class SelectList(Component):
         self.max_visible = max_visible
         self.theme = theme
         self.layout = layout or SelectListLayoutOptions()
-        self.on_select: Callable[[SelectItem], None] | None = None
-        self.on_cancel: Callable[[], None] | None = None
-        self.on_selection_change: Callable[[SelectItem], None] | None = None
+        self._select_listeners: list[Callable[[SelectItem], None]] = []
+        self._cancel_listeners: list[Callable[[], None]] = []
+        self._selection_change_listeners: list[Callable[[SelectItem], None]] = []
+
+    @property
+    def on_select(self) -> Callable[[SelectItem], None] | None:
+        """Current select listener, if any."""
+        return self._select_listeners[0] if self._select_listeners else None
+
+    def set_on_select(self, listener: Callable[[SelectItem], None] | None) -> None:
+        """Replace the select listener."""
+        self._select_listeners = [listener] if listener is not None else []
+
+    @property
+    def on_cancel(self) -> Callable[[], None] | None:
+        """Current cancel listener, if any."""
+        return self._cancel_listeners[0] if self._cancel_listeners else None
+
+    def set_on_cancel(self, listener: Callable[[], None] | None) -> None:
+        """Replace the cancel listener."""
+        self._cancel_listeners = [listener] if listener is not None else []
+
+    @property
+    def on_selection_change(self) -> Callable[[SelectItem], None] | None:
+        """Current selection-change listener, if any."""
+        return (
+            self._selection_change_listeners[0]
+            if self._selection_change_listeners
+            else None
+        )
+
+    def set_on_selection_change(
+        self, listener: Callable[[SelectItem], None] | None
+    ) -> None:
+        """Replace the selection-change listener."""
+        self._selection_change_listeners = [listener] if listener is not None else []
 
     def set_selected_index(self, index: int) -> None:
         self.selected_index = max(0, min(index, len(self.filtered_items) - 1))
@@ -100,7 +133,9 @@ class SelectList(Component):
     def render(self, width: int) -> list[str]:
         lines: list[str] = []
         if not self.filtered_items:
-            lines.append(self.theme.no_match("  No matching commands"))
+            lines.append(
+                truncate_to_width(self.theme.no_match("  No matching commands"), width)
+            )
             return lines
 
         primary_width = self.get_primary_column_width()
@@ -125,7 +160,7 @@ class SelectList(Component):
 
     def get_visible_range(self) -> tuple[int, int]:
         """Return the inclusive-exclusive range of currently rendered items."""
-        if not self.filtered_items:
+        if not self.filtered_items or self.max_visible <= 0:
             return 0, 0
         start = max(
             0,
@@ -146,13 +181,16 @@ class SelectList(Component):
             self.selected_index = index
             self.notify_selection_change()
         item = self.get_selected_item()
-        if item is not None and self.on_select is not None:
-            self.on_select(item)
+        if item is not None:
+            for listener in self._select_listeners:
+                listener(item)
         return True
 
     def handle_input(self, key_data: str) -> None:
         kb = get_keybindings()
         if kb.matches(key_data, "tui.select.up"):
+            if not self.filtered_items:
+                return
             self.selected_index = (
                 len(self.filtered_items) - 1
                 if self.selected_index == 0
@@ -160,19 +198,22 @@ class SelectList(Component):
             )
             self.notify_selection_change()
         elif kb.matches(key_data, "tui.select.down"):
+            if not self.filtered_items:
+                return
             self.selected_index = (
                 0
-                if self.selected_index == len(self.filtered_items) - 1
+                if self.selected_index >= len(self.filtered_items) - 1
                 else self.selected_index + 1
             )
             self.notify_selection_change()
         elif kb.matches(key_data, "tui.select.confirm"):
             item = self.get_selected_item()
-            if item is not None and self.on_select is not None:
-                self.on_select(item)
-        elif kb.matches(key_data, "tui.select.cancel"):  # noqa: SIM102
-            if self.on_cancel is not None:
-                self.on_cancel()
+            if item is not None:
+                for listener in self._select_listeners:
+                    listener(item)
+        elif kb.matches(key_data, "tui.select.cancel"):
+            for listener in self._cancel_listeners:
+                listener()
 
     def render_item(
         self,
@@ -203,20 +244,26 @@ class SelectList(Component):
                     description_single_line, remaining_width, ""
                 )
                 if is_selected:
-                    return self.theme.selected_text(
-                        f"{prefix}{truncated_value}{spacing}{truncated_desc}"
+                    return truncate_to_width(
+                        self.theme.selected_text(
+                            f"{prefix}{truncated_value}{spacing}{truncated_desc}"
+                        ),
+                        width,
                     )
-                return (
+                return truncate_to_width(
                     prefix
                     + truncated_value
-                    + self.theme.description(spacing + truncated_desc)
+                    + self.theme.description(spacing + truncated_desc),
+                    width,
                 )
 
-        max_width = width - prefix_width - 2
+        max_width = max(0, width - prefix_width - 2)
         truncated_value = self.truncate_primary(item, is_selected, max_width, max_width)
         if is_selected:
-            return self.theme.selected_text(f"{prefix}{truncated_value}")
-        return prefix + truncated_value
+            return truncate_to_width(
+                self.theme.selected_text(f"{prefix}{truncated_value}"), width
+            )
+        return truncate_to_width(prefix + truncated_value, width)
 
     def get_primary_column_width(self) -> int:
         minimum, maximum = self.get_primary_column_bounds()
@@ -273,8 +320,9 @@ class SelectList(Component):
 
     def notify_selection_change(self) -> None:
         item = self.get_selected_item()
-        if item is not None and self.on_selection_change is not None:
-            self.on_selection_change(item)
+        if item is not None:
+            for listener in self._selection_change_listeners:
+                listener(item)
 
     def get_selected_item(self) -> SelectItem | None:
         if 0 <= self.selected_index < len(self.filtered_items):

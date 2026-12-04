@@ -235,3 +235,10 @@ def test_theme_functions_receive_markdown_elements() -> None:
     assert "listBullet" in calls
     assert "codeBlockBorder" in calls
     assert "codeBlock" in calls
+
+
+def test_narrow_width_respects_terminal_width() -> None:
+    for width in (1, 2, 3, 4):
+        for text in ("hello world", "中", "```py\nx=1\n```"):
+            lines = make(text, padding_x=1).render(width)
+            assert all(visible_width(line) <= width for line in lines)

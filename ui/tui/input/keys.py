@@ -476,10 +476,19 @@ def _is_digit_key(key: str) -> bool:
 
 
 def _parse_key_id(key_id: str) -> _ParsedKeyId | None:
-    parts = key_id.lower().split("+")
-    key = parts[-1]
-    if not key:
-        return None
+    normalized = key_id.lower()
+    if normalized == "+":
+        parts: list[str] = []
+        key = "+"
+    elif normalized.endswith("++"):
+        prefix = normalized[:-2]
+        parts = prefix.split("+") if prefix else []
+        key = "+"
+    else:
+        parts = normalized.split("+")
+        key = parts[-1]
+        if not key:
+            return None
     return _ParsedKeyId(
         key=key,
         ctrl="ctrl" in parts,

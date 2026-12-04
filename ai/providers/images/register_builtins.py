@@ -36,7 +36,7 @@ def _load_open_router_images_provider_module() -> asyncio.Future[Any]:
     global _module_promise
     if _module_promise is None:
         _module_promise = asyncio.ensure_future(
-            asyncio.to_thread(import_module, "ai.api.openrouter_images")
+            asyncio.to_thread(import_module, "ai.api.image")
         )
     return _module_promise
 
@@ -72,9 +72,3 @@ class _Provider:
 
 
 register_built_in_images_api_providers()
-
-
-__all__ = [
-    "generate_images_open_router",
-    "register_built_in_images_api_providers",
-]

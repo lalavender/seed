@@ -3,6 +3,7 @@
 import copy
 import json
 import re
+from collections import OrderedDict
 from collections.abc import Iterator, Sequence
 from typing import Any, cast
 
@@ -12,10 +13,11 @@ from jsonschema.protocols import Validator
 
 from ..types import Tool, ToolCall
 
-# 每个 schema 对象一个编译后的校验器：工具 schema 生命周期很长。上游的
-# WeakMap 通过以 schema 的 ``id`` 为键并持有引用来模拟，
-# 因此条目生命周期与 schema 完全相同。
-_validator_cache: dict[int, tuple[dict[str, Any], Validator]] = {}
+# 每个 schema 对象一个编译后的校验器：工具 schema 生命周期很长。字典
+# 不可弱引用，因此以 ``id`` 为键并缓存 schema 本身；上限防止动态 schema
+# 无限增长。
+_MAX_VALIDATOR_CACHE_ENTRIES = 256
+_validator_cache: OrderedDict[int, tuple[dict[str, Any], Validator]] = OrderedDict()
 _OMIT = object()
 
 
@@ -30,6 +32,8 @@ def get_validator(schema: dict[str, Any]) -> Validator:
         raise ValueError(str(error)) from error
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     _validator_cache[id(schema)] = (schema, validator)
+    if len(_validator_cache) > _MAX_VALIDATOR_CACHE_ENTRIES:
+        _validator_cache.popitem(last=False)
     return validator
 
 

@@ -147,6 +147,18 @@ class JsonlSessionTest(unittest.TestCase):
         self.assertEqual(reopened.get_session_name(), "name")
         self.assertNotEqual(reopened.get_leaf_id(), assistant1)
 
+    def test_refuses_to_overwrite_corrupt_session_file(self) -> None:
+        path = os.path.join(self.temp_dir, "corrupt.jsonl")
+        content = "not a session\n"
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(content)
+
+        with self.assertRaises(RuntimeError):
+            SessionManager.open(path, self.temp_dir)
+
+        with open(path, encoding="utf-8") as file:
+            self.assertEqual(file.read(), content)
+
     def test_rejects_unsupported_session_version(self) -> None:
         path = os.path.join(self.temp_dir, "old.jsonl")
         with open(path, "w", encoding="utf-8") as file:
@@ -206,3 +218,91 @@ class JsonlSessionTest(unittest.TestCase):
         for entry in entries:
             self.assertIsInstance(entry["id"], str)
             self.assertIn("parentId", entry)
+
+    def _write_raw_session(self, entries: list[dict]) -> str:
+        path = os.path.join(self.temp_dir, "raw.jsonl")
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(
+                json.dumps(
+                    {
+                        "type": "session",
+                        "version": 3,
+                        "id": "raw",
+                        "timestamp": "2026-01-01T00:00:00.000Z",
+                        "cwd": self.temp_dir,
+                    }
+                )
+                + "\n"
+            )
+            for entry in entries:
+                file.write(json.dumps(entry) + "\n")
+        return path
+
+    def test_skips_unusable_entries_and_malformed_messages(self) -> None:
+        path = self._write_raw_session(
+            [
+                {
+                    "type": "message",
+                    "id": "good",
+                    "parentId": None,
+                    "timestamp": "2026-01-01T00:00:01.000Z",
+                    "message": user_message("ok"),
+                },
+                # 缺少 type，必须被丢弃。
+                {"id": "missing-type", "parentId": "good"},
+                # 目标字段类型错误，标签必须被忽略而不是抛异常。
+                {
+                    "type": "label",
+                    "id": "label",
+                    "parentId": "good",
+                    "targetId": 5,
+                    "label": "x",
+                },
+                # message 形状错误，结构上保留，但构建上下文时跳过。
+                {
+                    "type": "message",
+                    "id": "bad-message",
+                    "parentId": "good",
+                    "timestamp": "2026-01-01T00:00:02.000Z",
+                    "message": "not-a-dict",
+                },
+            ]
+        )
+        session = SessionManager.open(path, self.temp_dir)
+        self.assertEqual(
+            [
+                message["role"]
+                for message in session.build_session_context()["messages"]
+            ],
+            ["user"],
+        )
+        self.assertIsNone(session.get_label("good"))
+
+    def test_cyclic_parent_links_do_not_loop_forever(self) -> None:
+        path = self._write_raw_session(
+            [
+                {
+                    "type": "message",
+                    "id": "a",
+                    "parentId": "b",
+                    "timestamp": "2026-01-01T00:00:01.000Z",
+                    "message": user_message("a"),
+                },
+                {
+                    "type": "message",
+                    "id": "b",
+                    "parentId": "a",
+                    "timestamp": "2026-01-01T00:00:02.000Z",
+                    "message": assistant_message("b"),
+                },
+            ]
+        )
+        session = SessionManager.open(path, self.temp_dir)
+        # 环在损坏文件里是可能的；构建上下文必须收敛，不能无限回溯。
+        self.assertEqual(
+            [
+                message["role"]
+                for message in session.build_session_context()["messages"]
+            ],
+            ["user", "assistant"],
+        )

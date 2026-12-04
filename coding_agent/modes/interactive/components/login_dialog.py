@@ -5,14 +5,14 @@ import sys
 from collections.abc import Callable
 
 from ai.oauth import OAuthDeviceCodeInfo, get_o_auth_providers
-from ai.utils.abort_signal import AbortController, AbortSignal
+from ai.utils.abort import AbortController, AbortSignal
 from ui.tui import TUI, Container, Focusable, Input, Spacer, Text, get_keybindings
 
-from ....utils.ansi import BEL, OSC8_CLOSE, OSC8_OPEN
 from ....utils.open_browser import open_browser
+from ....utils.text import BEL, OSC8_CLOSE, OSC8_OPEN
 from ..theme.theme import theme
-from .dynamic_border import DynamicBorder
-from .keybinding_hints import key_hint
+from .layout.dynamic_border import DynamicBorder
+from .tool_ui.keybinding_hints import key_hint
 
 
 class LoginDialogComponent(Container, Focusable):
@@ -60,8 +60,8 @@ class LoginDialogComponent(Container, Focusable):
 
         # Input (always present, used when needed)
         self.input = Input()
-        self.input.on_submit = self._on_input_submit  # type: ignore[reportAttributeAccessIssue]
-        self.input.on_escape = self.cancel
+        self.input.set_on_submit(self._on_input_submit)
+        self.input.set_on_escape(self.cancel)
 
         # Bottom border
         self.add_child(DynamicBorder())

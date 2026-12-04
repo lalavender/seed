@@ -1,14 +1,15 @@
 """命令行参数解析与帮助文本。"""
 
-from typing import TYPE_CHECKING, Required, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, Required, TypedDict
 
-from ai.providers.model_schema import MODEL_THINKING_LEVELS, ModelThinkingLevel
-from coding_agent.utils.ansi import chalk
+from ai.providers.schema.model import MODEL_THINKING_LEVELS
+from coding_agent.utils.text import chalk
 
-from ..config import (
+from ..app_config import (
     APP_NAME,
     CONFIG_DIR_NAME,
 )
+from ..core.workspace import is_valid_thinking_level
 
 if TYPE_CHECKING:
     from coding_agent.core.extensions.types import ExtensionFlag
@@ -72,11 +73,6 @@ Args = TypedDict(
     },
     total=False,
 )
-
-
-def is_valid_thinking_level(level: str) -> TypeGuard[ModelThinkingLevel]:
-    """判断 ``level`` 是否为受支持的 thinking level。"""
-    return level in MODEL_THINKING_LEVELS
 
 
 def parse_args(args: list[str]) -> Args:

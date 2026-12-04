@@ -16,6 +16,9 @@ class FocusableOverlay:
     def invalidate(self) -> None:
         pass
 
+    def set_focused(self, focused: bool) -> None:
+        self.focused = focused
+
     def handle_input(self, data: str) -> None:
         self.inputs.append(data)
 

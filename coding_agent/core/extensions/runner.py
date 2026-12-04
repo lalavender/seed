@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from agent.harness.session import SessionManager
 
-from ...modes.interactive.theme.theme import Theme, theme
-from ..diagnostics import ResourceDiagnostic
-from ..keybindings import KeybindingsConfig
-from ..system_prompt import BuildSystemPromptOptions
+from ...theme import Theme, theme
+from ..prompting import BuildSystemPromptOptions
+from ..runtime import ResourceDiagnostic
+from ..workspace import KeybindingsConfig
 from .types import (
     DEFAULT_STALE_CTX_MESSAGE,
     CompactOptions,
@@ -61,7 +61,7 @@ if TYPE_CHECKING:
     from ai.types import ImageContent
 
     # 尚未移植；由 runner 在源码使用处惰性导入。
-    from coding_agent.core.model_registry import ModelRegistry, ProviderConfigInput
+    from coding_agent.core.model_access import ModelRegistry, ProviderConfigInput
 
 # 扩展快捷键与 keybindings.json 中的规范键绑定 id 竞争。
 # 此处仅保留编辑器全局快捷键。选择器特定的绑定不保留。
@@ -503,20 +503,20 @@ class ExtensionRunner:
         provider_actions: dict[str, Any] | None = None,
     ) -> None:
         # 将动作复制到共享运行时（所有扩展 API 都引用它）
-        self.runtime.sendMessage = actions["sendMessage"]
-        self.runtime.sendUserMessage = actions["sendUserMessage"]
-        self.runtime.appendEntry = actions["appendEntry"]
-        self.runtime.setSessionName = actions["setSessionName"]
-        self.runtime.getSessionName = actions["getSessionName"]
-        self.runtime.setLabel = actions["setLabel"]
-        self.runtime.getActiveTools = actions["getActiveTools"]
-        self.runtime.getAllTools = actions["getAllTools"]
-        self.runtime.setActiveTools = actions["setActiveTools"]
-        self.runtime.refreshTools = actions["refreshTools"]
-        self.runtime.getCommands = actions["getCommands"]
-        self.runtime.setModel = actions["setModel"]
-        self.runtime.getThinkingLevel = actions["getThinkingLevel"]
-        self.runtime.setThinkingLevel = actions["setThinkingLevel"]
+        self.runtime.set_action("sendMessage", actions["sendMessage"])
+        self.runtime.set_action("sendUserMessage", actions["sendUserMessage"])
+        self.runtime.set_action("appendEntry", actions["appendEntry"])
+        self.runtime.set_action("setSessionName", actions["setSessionName"])
+        self.runtime.set_action("getSessionName", actions["getSessionName"])
+        self.runtime.set_action("setLabel", actions["setLabel"])
+        self.runtime.set_action("getActiveTools", actions["getActiveTools"])
+        self.runtime.set_action("getAllTools", actions["getAllTools"])
+        self.runtime.set_action("setActiveTools", actions["setActiveTools"])
+        self.runtime.set_action("refreshTools", actions["refreshTools"])
+        self.runtime.set_action("getCommands", actions["getCommands"])
+        self.runtime.set_action("setModel", actions["setModel"])
+        self.runtime.set_action("getThinkingLevel", actions["getThinkingLevel"])
+        self.runtime.set_action("setThinkingLevel", actions["setThinkingLevel"])
 
         # 上下文动作（必需）
         self.get_model = context_actions["getModel"]
@@ -537,7 +537,7 @@ class ExtensionRunner:
         register_provider_action = (
             provider_actions.get("registerProvider") if provider_actions else None
         )
-        for registration in self.runtime.pendingProviderRegistrations:
+        for registration in self.runtime.get_pending_provider_registrations():
             try:
                 if register_provider_action is not None:
                     register_provider_action(
@@ -558,7 +558,7 @@ class ExtensionRunner:
                         "stack": stack,
                     }
                 )
-        self.runtime.pendingProviderRegistrations = []
+        self.runtime.clear_pending_provider_registrations()
 
         # 从此时起，provider 的注册/注销立即生效，无需 /reload。
         unregister_provider_action = (
@@ -651,10 +651,10 @@ class ExtensionRunner:
         return all_flags
 
     def set_flag_value(self, name: str, value: bool | str) -> None:
-        self.runtime.flagValues[name] = value
+        self.runtime.set_flag_value(name, value)
 
     def get_flag_values(self) -> dict[str, bool | str]:
-        return dict(self.runtime.flagValues)
+        return dict(self.runtime.get_flag_values())
 
     def get_shortcuts(
         self, resolved_keybindings: KeybindingsConfig

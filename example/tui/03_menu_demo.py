@@ -105,13 +105,13 @@ async def main() -> None:
             if item.value == "quit":
                 done.set()
             elif item.value == "credits":
-                status.text = "Credits: pi-tui (Python port)"
+                status.set_text("Credits: pi-tui (Python port)")
                 tui.request_render()
             else:
                 show_settings()
 
-        menu.on_select = on_select
-        menu.on_cancel = lambda: done.set()
+        menu.set_on_select(on_select)
+        menu.set_on_cancel(lambda: done.set())
         body.add_child(menu)
         tui.set_focus(menu)
 
@@ -119,7 +119,7 @@ async def main() -> None:
         body.clear()
 
         def on_change(item_id: str, value: str) -> None:
-            status.text = f"{item_id} → {value}"
+            status.set_text(f"{item_id} → {value}")
             tui.request_render()
 
         def on_cancel() -> None:

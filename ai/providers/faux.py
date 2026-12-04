@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Required, TypedDict, cast
 
 from ..auth.types import ApiKeyAuth, ProviderAuth
-from ..model.models import CreateProviderOptions, Provider, create_provider
+from ..model.registry import CreateProviderOptions, Provider, create_provider
 from ..types import (
     AssistantMessage,
     AssistantMessageEvent,
@@ -29,7 +29,8 @@ from ..types import (
     TranscriptContext,
     Usage,
 )
-from ..utils.event_stream import (
+from ..utils.async_utils import maybe_await
+from ..utils.streaming import (
     AssistantMessageEventStream,
     create_assistant_message_event_stream,
 )
@@ -618,7 +619,9 @@ class FauxCore:
             try:
                 on_response = (stream_options or {}).get("onResponse")
                 if on_response is not None:
-                    on_response({"status": 200, "headers": {}}, request_model)
+                    await maybe_await(
+                        on_response({"status": 200, "headers": {}}, request_model)
+                    )
                 if step is None:
                     message = create_error_message(
                         RuntimeError("No more faux responses queued"),
@@ -710,7 +713,9 @@ class FauxCore:
             try:
                 on_response = (fetch_options or {}).get("onResponse")
                 if on_response is not None:
-                    on_response({"status": 200, "headers": {}}, request_model)
+                    await maybe_await(
+                        on_response({"status": 200, "headers": {}}, request_model)
+                    )
                 entry = self._deferred_responses.get(handle["id"])
                 if (
                     entry is None
@@ -785,7 +790,9 @@ class FauxCore:
             entry["cancelled"] = True
         on_response = (cancel_options or {}).get("onResponse")
         if on_response is not None:
-            on_response({"status": 200, "headers": {}}, request_model)
+            await maybe_await(
+                on_response({"status": 200, "headers": {}}, request_model)
+            )
 
     def get_model(self, requested_model_id: str | None = None) -> Model[str] | None:
         if not requested_model_id:
@@ -803,12 +810,6 @@ class FauxCore:
 
     def get_pending_response_count(self) -> int:
         return len(self._pending_responses)
-
-
-async def maybe_await(value: Any) -> Any:
-    if hasattr(value, "__await__"):
-        return await value
-    return value
 
 
 @dataclass

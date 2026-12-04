@@ -1,6 +1,6 @@
-"""coding_agent.utils.frontmatter 的测试。"""
+"""coding_agent.utils.serialization 的测试。"""
 
-from coding_agent.utils.frontmatter import parse_frontmatter, strip_frontmatter
+from coding_agent.utils.serialization import parse_frontmatter, strip_frontmatter
 
 
 class TestFrontmatter:

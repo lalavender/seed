@@ -3,26 +3,6 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Literal, NotRequired, Protocol, Required, TypedDict
 
-from .providers.compat_schema import (
-    AnthropicMessagesCompat,
-    BedrockCompat,
-    MistralConversationsCompat,
-    OpenAICompletionsCompat,
-    OpenAIResponsesCompat,
-    SystemOneCompat,
-)
-from .providers.model_schema import (
-    CacheRetention,
-    ModelCost,
-    ModelInputLimits,
-    ModelInputModality,
-    ModelPromptCache,
-    ModelThinkingLevel,
-    ThinkingLevel,
-    ThinkingLevelMap,
-)
-from .utils.identity import ClientIdentity
-
 type TelemetrySpan = Any
 
 
@@ -52,6 +32,13 @@ class AssistantMessageDiagnostic(TypedDict, total=False):
     details: JsonObject
 
 
+type AnthropicMessagesCompat = dict[str, Any]
+type BedrockCompat = dict[str, Any]
+type MistralConversationsCompat = dict[str, Any]
+type OpenAICompletionsCompat = dict[str, Any]
+type OpenAIResponsesCompat = dict[str, Any]
+type SystemOneCompat = dict[str, Any]
+
 type ModelCompat = (
     AnthropicMessagesCompat
     | BedrockCompat
@@ -59,6 +46,7 @@ type ModelCompat = (
     | OpenAICompletionsCompat
     | OpenAIResponsesCompat
 )
+
 
 # ---------------------------------------------------------------------------
 # API 与 provider 标识符
@@ -163,6 +151,75 @@ class ThinkingBudgets(TypedDict, total=False):
 # ---------------------------------------------------------------------------
 
 
+type ThinkingLevel = Literal["minimal", "low", "medium", "high", "xhigh", "max"]
+type ModelThinkingLevel = Literal[
+    "off", "minimal", "low", "medium", "high", "xhigh", "max"
+]
+type ModelInputModality = Literal["text", "image"]
+type CacheRetention = Literal["none", "short", "long"]
+type ModelPromptCacheRetention = Literal["short", "long"]
+
+
+class ThinkingLevelMap(TypedDict, total=False):
+    """每个 thinking 级别发送给 provider 的值。``None`` 标记该级别不受支持。"""
+
+    off: str | None
+    minimal: str | None
+    low: str | None
+    medium: str | None
+    high: str | None
+    xhigh: str | None
+    max: str | None
+
+
+class ModelPromptCache(TypedDict, total=False):
+    """short 和 long 保留层级的最佳努力 prompt 缓存生命周期（秒）。"""
+
+    short: float
+    long: float
+
+
+class ModelCostRates(TypedDict):
+    """每百万 token 的美元成本。"""
+
+    input: float
+    output: float
+    cacheRead: float
+    cacheWrite: float
+
+
+class ModelCostTier(ModelCostRates):
+    """请求级定价层级，在请求总输入超过阈值时应用。"""
+
+    inputTokensAbove: float
+
+
+class ModelCost(ModelCostRates):
+    tiers: NotRequired[list[ModelCostTier]]
+
+
+class ModelImageResizeOptions(TypedDict, total=False):
+    """新图片进入对话历史前应用的缓存安全缩放配置。"""
+
+    maxWidth: int
+    maxHeight: int
+    maxBytes: int  # base64 编码载荷的最大字节数。
+    jpegQuality: int  # 1-100
+
+
+class ModelImageInputLimits(TypedDict, total=False):
+    resize: ModelImageResizeOptions
+    maxPerMessage: int
+    maxPerRequest: int
+
+
+class ModelInputLimits(TypedDict, total=False):
+    """provider 输入限制和缓存安全预处理元数据。"""
+
+    maxRequestBytes: int  # 序列化 provider 请求的最大字节数。
+    images: ModelImageInputLimits
+
+
 class BaseModel[TApi: str](TypedDict):
     """所有目录条目共有的字段，与条目用途无关。"""
 
@@ -238,6 +295,40 @@ type ProviderEnv = dict[str, str]
 
 # 值为 None 表示屏蔽同名的 provider/API 默认请求头。
 type ProviderHeaders = dict[str, str | None]
+
+
+class CustomUserAgent(TypedDict):
+    custom: str
+
+
+type UserAgentMode = Literal["short", "detailed"] | CustomUserAgent
+
+
+class ClientAttribution(TypedDict):
+    """请求署名给谁。``getAttributionHeaders()`` 把字段映射到各 provider 的请求头。"""
+
+    # 应用名：OpenRouter 应用标题、NVIDIA invoke origin（首字母大写）、OpenCode 客户端。
+    name: str
+    # 应用 URL：OpenRouter `HTTP-Referer`，应用在 OpenRouter 排名中的身份，按 origin 分组。
+    url: str
+    # 应用类别，例如 ``["cli-agent"]``：OpenRouter `X-OpenRouter-Categories`，逗号分隔。
+    categories: NotRequired[list[str]]
+
+
+class ClientIdentity(TypedDict, total=False):
+    """pi-ai 如何向 provider 标识调用方应用。
+
+    每个字段都是可选的；缺失字段使用 pi-ai 默认值：带 pi-ai 版本的详细 ``User-Agent``，且不带署名请求头。纯 JSON，因此可以持久化。
+    """
+
+    # 默认值："detailed"。
+    userAgent: UserAgentMode
+    # Provider 署名请求头。缺失或 None：不添加；None 也会关闭
+    # 合并身份设置的署名。
+    attribution: ClientAttribution | None
+    # detailed `User-Agent` 中的版本。默认：pi-ai 版本。
+    version: str
+
 
 type FetchFunction = Callable[..., Any]
 
@@ -329,19 +420,19 @@ type DeferredCancelOptions = ProviderRequestOptions[Model[Api]]
 
 # 每个 API 的选项类型定义在各 API 实现模块里，尚未移植，
 # 因此此处保持不透明。将来替换为从 ai/api/* 导入。
-type AnthropicOptions = dict[str, Any]  # 实现见 api/anthropic_messages.py
+type AnthropicOptions = dict[str, Any]  # 实现见 api/anthropic/
 type AzureOpenAIResponsesOptions = dict[
     str, Any
-]  # 实现见 api/azure_openai_responses.py
-type BedrockOptions = dict[str, Any]  # 实现见 api/bedrock_converse_stream.py
-type GoogleOptions = dict[str, Any]  # 实现见 api/google_generative_ai.py
-type GoogleVertexOptions = dict[str, Any]  # 实现见 api/google_vertex.py
-type MistralOptions = dict[str, Any]  # 实现见 api/mistral_conversations.py
+]  # 实现见 api/openai/azure_responses.py
+type BedrockOptions = dict[str, Any]  # 实现见 api/bedrock/converse_stream.py
+type GoogleOptions = dict[str, Any]  # 实现见 api/google/generative_ai.py
+type GoogleVertexOptions = dict[str, Any]  # 实现见 api/google/vertex.py
+type MistralOptions = dict[str, Any]  # 实现见 api/mistral/conversations.py
 type OpenAICodexResponsesOptions = dict[
     str, Any
-]  # 实现见 api/openai_codex_responses.py
-type OpenAICompletionsOptions = dict[str, Any]  # 实现见 api/openai_completions.py
-type OpenAIResponsesOptions = dict[str, Any]  # 实现见 api/openai_responses.py
+]  # 实现见 api/openai/codex_responses.py
+type OpenAICompletionsOptions = dict[str, Any]  # 实现见 api/openai/completions.py
+type OpenAIResponsesOptions = dict[str, Any]  # 实现见 api/openai/responses.py
 type PiMessagesOptions = dict[str, Any]  # 实现见 api/messages.py
 
 

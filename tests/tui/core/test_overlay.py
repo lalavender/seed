@@ -17,6 +17,9 @@ class DemoComponent:
     def invalidate(self) -> None:
         pass
 
+    def set_focused(self, focused: bool) -> None:
+        self.focused = focused
+
     def handle_input(self, data: str) -> None:
         pass
 
@@ -152,8 +155,8 @@ def test_overlay_visible_callback_controls_rendering():
     )
     assert not handle.is_hidden()
     assert not tui.has_overlay()
-    terminal = tui.terminal
-    assert terminal.columns == 10
+    columns, _ = tui.terminal_size()
+    assert columns == 10
 
 
 def test_cjk_boundary_overlay_truncates_without_split():

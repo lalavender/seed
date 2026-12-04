@@ -3,7 +3,7 @@
 from collections.abc import Awaitable
 from typing import NotRequired, Protocol, TypedDict
 
-from ..utils.abort_signal import AbortSignal
+from ..utils.abort import AbortSignal
 
 
 class OAuthPrompt(TypedDict, total=False):

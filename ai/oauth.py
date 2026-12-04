@@ -27,7 +27,7 @@ from .auth.types import (
     ProviderAuthInteraction,
 )
 from .types import Api, Model
-from .utils.abort_signal import AbortSignal
+from .utils.abort import AbortSignal
 
 # ============================================================================
 # 类型

@@ -7,9 +7,9 @@ from datetime import UTC, datetime
 from unittest import mock
 
 from agent.harness.session import SessionInfo
-from coding_agent.config import VERSION
-from coding_agent.core.auth_storage import AuthStatus
-from coding_agent.core.trust_manager import ProjectTrustStore
+from coding_agent.app_config import VERSION
+from coding_agent.core.model_access import AuthStatus
+from coding_agent.core.settings import ProjectTrustStore
 from coding_agent.modes.rpc.desktop_rpc import (
     RPC_COMMANDS,
     auth_status_data,

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypedDict
 from .ansi_to_html import ansi_lines_to_html
 
 if TYPE_CHECKING:
-    from ...modes.interactive.theme.theme import Theme
+    from ...theme import Theme
     from ..extensions.types import ToolDefinition, ToolRenderContext
 
 

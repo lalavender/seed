@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 from .types import KnownProvider, ProviderEnv
-from .utils.provider_env import get_provider_env_value
+from .utils.model_support import get_provider_env_value
 
 #: 环境已认证但无可用 key 时的哨兵值（如 AWS/Vertex 的默认凭据链）。
 AMBIENT_AUTH_MARKER = "<authenticated>"

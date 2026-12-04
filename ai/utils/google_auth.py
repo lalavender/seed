@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from ..types import ProviderEnv
-from .abort_signal import AbortSignal
+from .abort import AbortSignal
 from .http import HttpResponse
 from .http import request as http_request
-from .provider_env import get_provider_env_value
+from .model_support import get_provider_env_value
 
 GOOGLE_CLOUD_PLATFORM_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
 DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token"

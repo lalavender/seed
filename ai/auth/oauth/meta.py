@@ -3,8 +3,8 @@
 import math
 from typing import Any, Required, TypedDict
 
-from ...utils.abort_signal import AbortSignal
-from ...utils.clock import now_ms
+from ...utils.abort import AbortSignal
+from ...utils.async_utils import now_ms
 from ..types import (
     AuthDeviceCodeEvent,
     LoginOptions,
@@ -14,8 +14,8 @@ from ..types import (
     ProviderAuthInteraction,
 )
 from .device_code import OAuthDeviceCodePollOptions, poll_o_auth_device_code_flow
-from .oauth_http import HttpResponse, request
-from .trusted_url import trusted_http_url
+from .http.oauth_http import HttpResponse, request
+from .http.trusted_url import trusted_http_url
 
 # Muse Code CLI 客户端 ID。
 CLIENT_ID = "1031625952748946"

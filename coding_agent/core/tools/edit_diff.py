@@ -9,7 +9,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal, TypedDict
 
-from .path_utils import resolve_to_cwd
+from ...diff import _myers_diff
+from .support.tool_paths import resolve_to_cwd
+from .tool_types import Edit as Edit
 
 LineEnding = Literal["\r\n", "\n"]
 
@@ -206,11 +208,6 @@ class FuzzyMatchResult(TypedDict):
     contentForReplacement: str
 
 
-class Edit(TypedDict):
-    oldText: str
-    newText: str
-
-
 class AppliedEditsResult(TypedDict):
     baseContent: str
     newContent: str
@@ -383,78 +380,6 @@ def apply_edits_to_normalized_content(
 # ---------------------------------------------------------------------------
 # Myers diff (line tokens) - stands in for the ``diff`` npm package
 # ---------------------------------------------------------------------------
-
-DiffOpTag = Literal["equal", "delete", "insert"]
-
-
-def _myers_diff(a: list[str], b: list[str]) -> list[tuple[DiffOpTag, list[str]]]:
-    """Compute a shortest edit script between ``a`` and ``b`` (Myers, greedy)."""
-    n = len(a)
-    m = len(b)
-    max_d = n + m
-    v: dict[int, int] = {1: 0}
-    trace: list[dict[int, int]] = []
-
-    for d in range(max_d + 1):
-        trace.append(dict(v))
-        for k in range(-d, d + 1, 2):
-            if k == -d or (k != d and v.get(k - 1, -1) < v.get(k + 1, -1)):
-                x = v.get(k + 1, 0)
-            else:
-                x = v.get(k - 1, 0) + 1
-            y = x - k
-            while x < n and y < m and a[x] == b[y]:
-                x += 1
-                y += 1
-            v[k] = x
-            if x >= n and y >= m:
-                return _backtrack(trace, a, b, d)
-
-    return [("equal", list(a))]
-
-
-def _backtrack(
-    trace: list[dict[int, int]], a: list[str], b: list[str], d: int
-) -> list[tuple[DiffOpTag, list[str]]]:
-    x = len(a)
-    y = len(b)
-    ops: list[tuple[DiffOpTag, list[str]]] = []  # collected backwards, one token each
-    for dd in range(d, 0, -1):
-        prev = trace[dd]
-        k = x - y
-        if k == -dd or (k != dd and prev.get(k - 1, -1) < prev.get(k + 1, -1)):
-            prev_k = k + 1
-        else:
-            prev_k = k - 1
-        prev_x = prev.get(prev_k, 0)
-        prev_y = prev_x - prev_k
-        while x > prev_x and y > prev_y:
-            x -= 1
-            y -= 1
-            ops.append(("equal", [a[x]]))
-        if dd > 0:
-            if x == prev_x:
-                y -= 1
-                ops.append(("insert", [b[y]]))
-            else:
-                x -= 1
-                ops.append(("delete", [a[x]]))
-        x = prev_x
-        y = prev_y
-    while x > 0 and y > 0:
-        x -= 1
-        y -= 1
-        ops.append(("equal", [a[x]]))
-    ops.reverse()
-
-    # Merge adjacent ops of the same tag.
-    merged: list[tuple[DiffOpTag, list[str]]] = []
-    for tag, tokens in ops:
-        if merged and merged[-1][0] == tag:
-            merged[-1][1].extend(tokens)
-        else:
-            merged.append((tag, list(tokens)))
-    return merged
 
 
 def _diff_lines(old_content: str, new_content: str) -> list[dict[str, object]]:

@@ -1,6 +1,6 @@
-"""coding_agent.utils.ignore 的测试。"""
+"""coding_agent.utils.git 的测试。"""
 
-from coding_agent.utils.ignore import IgnoreMatcher
+from coding_agent.utils.git import IgnoreMatcher
 
 
 class TestIgnoreMatcher:

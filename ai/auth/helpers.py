@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, NotRequired, TypedDict
 
-from ..utils.abort_signal import AbortSignal
+from ..utils.abort import AbortSignal
 from .types import (
     ApiKeyAuth,
     ApiKeyAuthInput,

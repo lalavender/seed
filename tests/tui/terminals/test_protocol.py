@@ -1,4 +1,4 @@
-from ui.tui.terminal import Terminal
+from ui.tui.terminal_base import Terminal
 
 
 class FakeTerminal:

@@ -4,14 +4,20 @@ import json
 import os
 import tempfile
 
-from coding_agent.utils.ansi import strip_ansi
-from coding_agent.utils.changelog import compare_versions, parse_changelog
-from coding_agent.utils.html import decode_html_entity_at
-from coding_agent.utils.json import strip_json_comments
-from coding_agent.utils.mime import detect_supported_image_mime_type
+from coding_agent.utils.image import detect_supported_image_mime_type
 from coding_agent.utils.paths import get_cwd_relative_path, normalize_path, resolve_path
-from coding_agent.utils.syntax_highlight import highlight, render_highlighted_html
-from coding_agent.utils.version_check import compare_package_versions
+from coding_agent.utils.serialization import strip_json_comments
+from coding_agent.utils.text import (
+    decode_html_entity_at,
+    highlight,
+    render_highlighted_html,
+    strip_ansi,
+)
+from coding_agent.utils.version import (
+    compare_package_versions,
+    compare_versions,
+    parse_changelog,
+)
 
 
 def test_strip_ansi() -> None:

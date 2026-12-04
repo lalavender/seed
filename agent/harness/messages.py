@@ -149,6 +149,6 @@ def convert_to_llm(messages: list[AgentMessage]) -> list[Message]:
                     message.get("timestamp"),
                 )
             )
-        elif role in ("user", "assistant", "toolResult"):
+        elif role in ("system", "user", "assistant", "toolResult"):
             converted.append(cast(Message, message))
     return converted

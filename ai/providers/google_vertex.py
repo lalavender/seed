@@ -1,38 +1,15 @@
-"""Google Vertex provider 定义。"""
+"""Google Vertex AI 鉴权：API key 或 Application Default Credentials。"""
 
-import json
-from pathlib import Path
-
-from ..api import as_streams, google_vertex
 from ..auth.types import (
     ApiKeyAuth,
     ApiKeyAuthInput,
     ApiKeyCredential,
     AuthResult,
-    ProviderAuth,
     ProviderAuthInteraction,
 )
-from ..model.model_catalog import (
-    ModelGroups,
-    flatten_chat_model_catalog,
-    flatten_classifier_model_catalog,
-    flatten_image_model_catalog,
-)
-from ..model.models import CreateProviderOptions, Provider, create_provider
 from ..types import ProviderEnv
 
 VERTEX_ADC_PATH = "~/.config/gcloud/application_default_credentials.json"
-
-
-_values: ModelGroups = json.loads(
-    (Path(__file__).parent / "data" / "google-vertex.json").read_text(encoding="utf-8")
-)
-
-GOOGLE_VERTEX_MODELS = flatten_chat_model_catalog("google-vertex", _values)
-GOOGLE_VERTEX_IMAGE_MODELS = flatten_image_model_catalog("google-vertex", _values)
-GOOGLE_VERTEX_CLASSIFIER_MODELS = flatten_classifier_model_catalog(
-    "google-vertex", _values
-)
 
 
 def vertex_auth() -> ApiKeyAuth:
@@ -156,15 +133,3 @@ def vertex_auth() -> ApiKeyAuth:
         return None
 
     return ApiKeyAuth(name="Google Cloud credentials", login=login, resolve=resolve)
-
-
-def google_vertex_provider() -> Provider:
-    return create_provider(
-        CreateProviderOptions(
-            id="google-vertex",
-            name="Google Vertex AI",
-            auth=ProviderAuth(api_key=vertex_auth()),
-            models=list(GOOGLE_VERTEX_MODELS.values()),
-            api=as_streams(google_vertex),
-        )
-    )

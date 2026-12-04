@@ -16,11 +16,10 @@ from ai.providers.faux import (
 )
 from ai.types import Model
 from coding_agent.core.agent_session import AgentSession
-from coding_agent.core.auth_storage import AuthStorage
-from coding_agent.core.model_registry import ModelRegistry
-from coding_agent.core.resource_loader import DefaultResourceLoader
-from coding_agent.core.sdk import create_agent_session
-from coding_agent.core.settings_manager import SettingsManager
+from coding_agent.core.model_access import ModelRegistry
+from coding_agent.core.resources import DefaultResourceLoader
+from coding_agent.core.session import AuthStorage, create_agent_session
+from coding_agent.core.settings import SettingsManager
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PLAN_EXTENSION = REPO_ROOT / "example" / "extensions" / "plan.py"

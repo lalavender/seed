@@ -38,7 +38,7 @@ async def main() -> None:
     def render_hint() -> None:
         keys = " ".join(bindings.get_keys("demo.palette"))
         quit_keys = " ".join(bindings.get_keys("demo.quit"))
-        hint.text = f"palette={keys} | quit={quit_keys}"
+        hint.set_text(f"palette={keys} | quit={quit_keys}")
         tui.request_render()
 
     panel = Text("面板：关闭", 1, 0)
@@ -50,11 +50,11 @@ async def main() -> None:
     submitted = Text("", 1, 0)
 
     def on_submit(value: str) -> None:
-        submitted.text = f"提交：{value}"
+        submitted.set_text(f"提交：{value}")
         field.set_value("")
         tui.request_render()
 
-    field.on_submit = on_submit
+    field.set_on_submit(on_submit)
 
     tui.add_child(field)
     tui.add_child(submitted)
@@ -72,7 +72,7 @@ async def main() -> None:
         if kb.matches(data, "demo.palette"):
             nonlocal showing
             showing = not showing
-            panel.text = "面板：打开" if showing else "面板：关闭"
+            panel.set_text("面板：打开" if showing else "面板：关闭")
             tui.request_render()
             return {"consume": True}
         return None

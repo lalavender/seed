@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from agent.types import AgentToolDefinition
 
-from ..tools.tool_definition_wrapper import wrap_tool_definitions
+from ..tools.support.tool_definition_wrapper import wrap_tool_definitions
 
 if TYPE_CHECKING:
     from .runner import ExtensionRunner

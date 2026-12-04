@@ -14,7 +14,6 @@ from .component import CURSOR_MARKER, Component, Focusable, is_focusable
 from .components.box import Box
 from .components.cancellable_loader import CancellableLoader
 from .components.editor import Editor, EditorOptions, EditorTheme
-from .components.image import Image, ImageOptions, ImageTheme
 from .components.input import Input
 from .components.loader import Loader, LoaderIndicatorOptions
 from .components.markdown import (
@@ -41,15 +40,15 @@ from .components.truncated_text import TruncatedText
 from .container import Container
 from .editor_component import EditorComponent
 
-# Fuzzy matching
-from .fuzzy import fuzzy_filter, fuzzy_match
-
 # Terminal image support
 from .images import (
     CellDimensions,
+    Image,
     ImageDimensions,
+    ImageOptions,
     ImageProtocol,
     ImageRenderOptions,
+    ImageTheme,
     allocate_image_id,
     delete_kitty_image,
     get_capabilities,
@@ -86,7 +85,7 @@ from .input.keys import (
 )
 
 # Terminal interface and implementations
-from .terminal import Terminal
+from .terminal_base import Terminal
 
 # Terminal colors
 from .terminal_colors import (
@@ -97,6 +96,9 @@ from .terminal_colors import (
     parse_terminal_color_scheme_report,
 )
 from .terminals import ProcessTerminal
+
+# Fuzzy matching
+from .text.fuzzy import fuzzy_filter, fuzzy_match
 
 # Utilities
 from .text.slice import slice_by_column, truncate_to_width

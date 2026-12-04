@@ -9,15 +9,9 @@ from ..markdown.renderer import (
     MarkdownRenderer,
     MarkdownTheme,
 )
+from ..text.slice import truncate_to_width
 from ..text.width import visible_width
 from ..text.wrap import apply_background_to_line, wrap_text_with_ansi
-
-__all__ = [
-    "DefaultTextStyle",
-    "Markdown",
-    "MarkdownOptions",
-    "MarkdownTheme",
-]
 
 
 class Markdown(Component):
@@ -61,7 +55,8 @@ class Markdown(Component):
         ):
             return self._cachedLines
 
-        content_width = max(1, width - self.padding_x * 2)
+        padding_x = max(0, min(self.padding_x, (width - 1) // 2))
+        content_width = max(1, width - padding_x * 2)
 
         if not self.text or self.text.strip() == "":
             self._cachedText = self.text
@@ -83,8 +78,8 @@ class Markdown(Component):
             else:
                 wrapped_lines.extend(wrap_text_with_ansi(line, content_width))
 
-        left_margin = " " * self.padding_x
-        right_margin = " " * self.padding_x
+        left_margin = " " * padding_x
+        right_margin = " " * padding_x
         bg_fn = self.default_text_style.bg_color if self.default_text_style else None
         content_lines: list[str] = []
 
@@ -94,6 +89,8 @@ class Markdown(Component):
                 continue
 
             line_with_margins = left_margin + line + right_margin
+            if visible_width(line_with_margins) > width:
+                line_with_margins = truncate_to_width(line_with_margins, width)
             if bg_fn is not None:
                 content_lines.append(
                     apply_background_to_line(line_with_margins, width, bg_fn)

@@ -4,8 +4,8 @@ import math
 from typing import Any, Required, TypedDict
 from urllib.parse import urlsplit
 
-from ...utils.abort_signal import AbortSignal
-from ...utils.clock import now_ms
+from ...utils.abort import AbortSignal
+from ...utils.async_utils import now_ms
 from ..types import (
     AuthDeviceCodeEvent,
     LoginOptions,
@@ -15,7 +15,7 @@ from ..types import (
     ProviderAuthInteraction,
 )
 from .device_code import OAuthDeviceCodePollOptions, poll_o_auth_device_code_flow
-from .oauth_http import HttpResponse, request
+from .http.oauth_http import HttpResponse, request
 
 XAI_CLIENT_ID = "b1a00492-073a-47ea-816f-4c329264a828"
 XAI_SCOPE = "openid profile email offline_access grok-cli:access api:access"

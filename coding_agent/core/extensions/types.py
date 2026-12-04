@@ -32,15 +32,19 @@ from agent.harness.session import (
     SessionEntry,
     SessionManager,
 )
-from agent.types import AgentToolResult, AgentToolUpdateCallback, ToolExecutionMode
+from agent.types import AgentToolResult as AgentToolResult
+from agent.types import AgentToolUpdateCallback as AgentToolUpdateCallback
+from agent.types import ToolExecutionMode as ToolExecutionMode
 
-from ..event_bus import EventBus
-from ..exec import ExecOptions, ExecResult
-from ..keybindings import AppKeybinding, KeybindingsManager
-from ..messages import CustomMessage
-from ..slash_commands import SlashCommandInfo
-from ..source_info import SourceInfo
-from ..system_prompt import BuildSystemPromptOptions
+from ..prompting import BuildSystemPromptOptions
+from ..runtime import CustomMessage, EventBus
+from ..runtime import ExecOptions as ExecOptions
+from ..runtime import ExecResult as ExecResult
+from ..tools.tool_types import ToolDefinition as ToolDefinition
+from ..tools.tool_types import ToolRenderContext as ToolRenderContext
+from ..tools.tool_types import ToolRenderResultOptions as ToolRenderResultOptions
+from ..workspace import AppKeybinding as AppKeybinding
+from ..workspace import KeybindingsManager, SlashCommandInfo, SourceInfo
 
 if TYPE_CHECKING:
     from agent.types import AgentMessage, ThinkingLevel
@@ -53,8 +57,8 @@ if TYPE_CHECKING:
         TextContent,
         ToolResultMessage,
     )
-    from coding_agent.core.bash_executor import BashResult
-    from coding_agent.core.model_registry import ModelRegistry
+    from coding_agent.core.model_access import ModelRegistry
+    from coding_agent.core.runtime import BashResult
     from coding_agent.core.tools.bash import (
         BashOperations,
         BashToolDetails,
@@ -66,7 +70,7 @@ if TYPE_CHECKING:
     from coding_agent.core.tools.ls import LsToolDetails, LsToolInput
     from coding_agent.core.tools.read import ReadToolDetails, ReadToolInput
     from coding_agent.core.tools.write import WriteToolInput
-    from coding_agent.modes.interactive.theme.theme import Theme
+    from coding_agent.theme import Theme
     from ui.tui import (
         TUI,
         AutocompleteProvider,
@@ -74,139 +78,6 @@ if TYPE_CHECKING:
         EditorComponent,
         EditorTheme,
     )
-
-__all__ = [
-    "AfterProviderResponseEvent",
-    "AgentEndEvent",
-    "AgentStartEvent",
-    "AgentToolResult",
-    "AgentToolUpdateCallback",
-    "AppKeybinding",
-    "AppendEntryHandler",
-    "AutocompleteProviderFactory",
-    "BashToolCallEvent",
-    "BashToolResultEvent",
-    "BeforeAgentStartEvent",
-    "BeforeAgentStartEventResult",
-    "BeforeProviderRequestEvent",
-    "BeforeProviderRequestEventResult",
-    "BuildSystemPromptOptions",
-    "CompactOptions",
-    "ContextEvent",
-    "ContextEventResult",
-    "ContextUsage",
-    "CustomToolCallEvent",
-    "CustomToolResultEvent",
-    "EditToolCallEvent",
-    "EditToolResultEvent",
-    "EditorFactory",
-    "ExecOptions",
-    "ExecResult",
-    "Extension",
-    "ExtensionAPI",
-    "ExtensionActions",
-    "ExtensionCommandContext",
-    "ExtensionCommandContextActions",
-    "ExtensionContext",
-    "ExtensionContextActions",
-    "ExtensionError",
-    "ExtensionEvent",
-    "ExtensionFactory",
-    "ExtensionFlag",
-    "ExtensionHandler",
-    "ExtensionMode",
-    "ExtensionRuntime",
-    "ExtensionShortcut",
-    "ExtensionUIContext",
-    "ExtensionUIDialogOptions",
-    "ExtensionWidgetOptions",
-    "FindToolCallEvent",
-    "FindToolResultEvent",
-    "GetActiveToolsHandler",
-    "GetAllToolsHandler",
-    "GetCommandsHandler",
-    "GetThinkingLevelHandler",
-    "GrepToolCallEvent",
-    "GrepToolResultEvent",
-    "InputEvent",
-    "InputEventResult",
-    "InputSource",
-    "KeybindingsManager",
-    "LoadExtensionsResult",
-    "LsToolCallEvent",
-    "LsToolResultEvent",
-    "MessageEndEvent",
-    "MessageRenderOptions",
-    "MessageRenderer",
-    "MessageStartEvent",
-    "MessageUpdateEvent",
-    "ModelSelectEvent",
-    "ModelSelectSource",
-    "ProjectTrustContext",
-    "ProjectTrustEvent",
-    "ProjectTrustEventDecision",
-    "ProjectTrustEventResult",
-    "ProjectTrustHandler",
-    "ProviderConfig",
-    "ProviderModelConfig",
-    "ReadToolCallEvent",
-    "ReadToolResultEvent",
-    "RegisteredCommand",
-    "RegisteredTool",
-    "ReplacedSessionContext",
-    "ResolvedCommand",
-    "ResourcesDiscoverEvent",
-    "ResourcesDiscoverResult",
-    "SendMessageHandler",
-    "SendUserMessageHandler",
-    "SessionBeforeCompactEvent",
-    "SessionBeforeCompactResult",
-    "SessionBeforeForkEvent",
-    "SessionBeforeForkResult",
-    "SessionBeforeSwitchEvent",
-    "SessionBeforeSwitchResult",
-    "SessionBeforeTreeEvent",
-    "SessionBeforeTreeResult",
-    "SessionCompactEvent",
-    "SessionEvent",
-    "SessionShutdownEvent",
-    "SessionStartEvent",
-    "SessionTreeEvent",
-    "SetActiveToolsHandler",
-    "SetLabelHandler",
-    "SetModelHandler",
-    "SetThinkingLevelHandler",
-    "TerminalInputHandler",
-    "ToolCallEvent",
-    "ToolCallEventResult",
-    "ToolDefinition",
-    "ToolExecutionEndEvent",
-    "ToolExecutionMode",
-    "ToolExecutionStartEvent",
-    "ToolExecutionUpdateEvent",
-    "ToolInfo",
-    "ToolRenderResultOptions",
-    "ToolResultEvent",
-    "ToolResultEventResult",
-    "TreePreparation",
-    "TurnEndEvent",
-    "TurnStartEvent",
-    "UserBashEvent",
-    "UserBashEventResult",
-    "WidgetPlacement",
-    "WorkingIndicatorOptions",
-    "WriteToolCallEvent",
-    "WriteToolResultEvent",
-    "defineTool",
-    "isBashToolResult",
-    "isEditToolResult",
-    "isFindToolResult",
-    "isGrepToolResult",
-    "isLsToolResult",
-    "isReadToolResult",
-    "isToolCallEventType",
-    "isWriteToolResult",
-]
 
 # ============================================================================
 # UI 上下文
@@ -577,99 +448,6 @@ class SendUserMessageOptions(TypedDict, total=False):
 # ============================================================================
 # 工具类型
 # ============================================================================
-
-
-class ToolRenderResultOptions(TypedDict):
-    """工具结果的渲染选项。"""
-
-    expanded: bool
-    """结果视图是否展开。"""
-
-    isPartial: bool
-    """是否为部分/流式结果。"""
-
-
-class ToolRenderContext(TypedDict, total=False):
-    """传递给工具渲染器的上下文。"""
-
-    args: Any
-    """当前工具调用参数。同一工具调用的调用/结果渲染共享。"""
-
-    toolCallId: str
-    """本次工具执行的唯一 id。同一工具调用的调用/结果渲染保持稳定。"""
-
-    invalidate: Callable[[], None]
-    """使该工具执行组件失效以重绘。"""
-
-    lastComponent: Any
-    """该渲染槽位之前返回的组件（如果有）。"""
-
-    state: Any
-    """该工具行的共享渲染器状态。由 tool_execution.py 初始化。"""
-
-    cwd: str
-    """本次工具执行的工作目录。"""
-
-    executionStarted: bool
-    """工具执行是否已开始。"""
-
-    argsComplete: bool
-    """工具调用参数是否完整。"""
-
-    isPartial: bool
-    """工具结果是否为部分/流式。"""
-
-    expanded: bool
-    """结果视图是否展开。"""
-
-    showImages: bool
-    """TUI 中当前是否显示内联图片。"""
-
-    isError: bool
-    """当前结果是否为错误。"""
-
-
-class ToolDefinition(TypedDict, total=False):
-    """``registerTool()`` 使用的工具定义（运行时是普通 dict）。
-
-    ``parameters`` 是 JSON Schema 字典（上游为 TypeBox ``TSchema``）。
-    """
-
-    name: str
-    """工具名称（用于 LLM 工具调用）。"""
-
-    label: str
-    """UI 中的人类可读标签。"""
-
-    description: str
-    """给 LLM 的描述。"""
-
-    promptSnippet: str | None
-    """可选的一行摘要，用于默认系统提示的 Available tools 部分。"""
-
-    promptGuidelines: list[str] | None
-    """可选的指南要点，追加到默认系统提示的 Guidelines 部分。"""
-
-    parameters: Any
-    """参数模式（JSON Schema）。"""
-
-    renderShell: str | None
-    """``"default" | "self"`` - ToolExecutionComponent 是否渲染标准彩色外壳。"""
-
-    prepareArguments: Callable[[Any], Any] | None
-    """兼容层，在 schema 验证前准备原始工具调用参数。"""
-
-    executionMode: ToolExecutionMode | None
-    """每工具执行模式覆盖（``"sequential"`` / ``"parallel"``）。"""
-
-    execute: Callable[..., Awaitable[Any]]
-    """执行工具：``execute(toolCallId, params, signal, onUpdate, ctx)``。"""
-
-    renderCall: Callable[..., Any] | None
-    """工具调用显示的自定义渲染：``renderCall(args, theme, context)``。"""
-
-    renderResult: Callable[..., Any] | None
-    """工具结果显示的自定义渲染：``renderResult(result, options, theme, context)``。"""
 
 
 def defineTool(tool: ToolDefinition | dict[str, Any]) -> ToolDefinition:  # noqa: N802 - 扩展 API/协议名
@@ -1797,54 +1575,121 @@ class ExtensionRuntime:
     ``ExtensionActions`` 处理器匹配。
     """
 
-    sendMessage: SendMessageHandler
-    sendUserMessage: SendUserMessageHandler
-    appendEntry: AppendEntryHandler
-    setSessionName: SetSessionNameHandler
-    getSessionName: GetSessionNameHandler
-    setLabel: SetLabelHandler
-    getActiveTools: GetActiveToolsHandler
-    getAllTools: GetAllToolsHandler
-    setActiveTools: SetActiveToolsHandler
-    refreshTools: RefreshToolsHandler
-    getCommands: GetCommandsHandler
-    setModel: SetModelHandler
-    getThinkingLevel: GetThinkingLevelHandler
-    setThinkingLevel: SetThinkingLevelHandler
-
-    flagValues: dict[str, bool | str]  # noqa: N815 - 扩展 API/协议名
-    pendingProviderRegistrations: list[PendingProviderRegistration]  # noqa: N815 - 扩展 API/协议名
-    staleMessage: str | None  # noqa: N815 - 扩展 API/协议名
-
     def __init__(self) -> None:
-        self.flagValues = {}
-        self.pendingProviderRegistrations = []
-        self.staleMessage = None
-        self.sendMessage = _notInitialized
-        self.sendUserMessage = _notInitialized
-        self.appendEntry = _notInitialized
-        self.setSessionName = _notInitialized
-        self.getSessionName = _notInitialized
-        self.setLabel = _notInitialized
-        self.getActiveTools = _notInitialized
-        self.getAllTools = _notInitialized
-        self.setActiveTools = _notInitialized
-        # registerTool() 在扩展加载期间有效；refresh 仅在绑定后需要。
-        self.refreshTools = _noop
-        self.getCommands = _notInitialized
-        self.setModel = _notInitializedReject
-        self.getThinkingLevel = _notInitialized
-        self.setThinkingLevel = _notInitialized
+        self._state: dict[str, Any] = {
+            "flag_values": {},
+            "pending_provider_registrations": [],
+            "stale_message": None,
+        }
+        self._actions: dict[str, Callable[..., Any]] = {
+            "sendMessage": _notInitialized,
+            "sendUserMessage": _notInitialized,
+            "appendEntry": _notInitialized,
+            "setSessionName": _notInitialized,
+            "getSessionName": _notInitialized,
+            "setLabel": _notInitialized,
+            "getActiveTools": _notInitialized,
+            "getAllTools": _notInitialized,
+            "setActiveTools": _notInitialized,
+            "refreshTools": _noop,
+            "getCommands": _notInitialized,
+            "setModel": _notInitializedReject,
+            "getThinkingLevel": _notInitialized,
+            "setThinkingLevel": _notInitialized,
+        }
+
+    def set_action(self, name: str, handler: Callable[..., Any]) -> None:
+        """替换一个运行时动作处理器。"""
+        self._actions[name] = handler
+
+    def get_flag_values(self) -> dict[str, bool | str]:
+        return cast("dict[str, bool | str]", self._state["flag_values"])
+
+    def set_flag_value(self, name: str, value: bool | str) -> None:
+        self._state["flag_values"][name] = value
+
+    def get_flag_value(self, name: str) -> bool | str | None:
+        return cast("dict[str, bool | str]", self._state["flag_values"]).get(name)
+
+    def get_pending_provider_registrations(self) -> list[PendingProviderRegistration]:
+        return cast(
+            "list[PendingProviderRegistration]",
+            self._state["pending_provider_registrations"],
+        )
+
+    def add_pending_provider_registration(
+        self, registration: PendingProviderRegistration
+    ) -> None:
+        self._state["pending_provider_registrations"].append(registration)
+
+    def clear_pending_provider_registrations(self) -> None:
+        self._state["pending_provider_registrations"] = []
+
+    @property
+    def sendMessage(self) -> Callable[..., Any]:
+        return self._actions["sendMessage"]
+
+    @property
+    def sendUserMessage(self) -> Callable[..., Any]:
+        return self._actions["sendUserMessage"]
+
+    @property
+    def appendEntry(self) -> Callable[..., Any]:
+        return self._actions["appendEntry"]
+
+    @property
+    def setSessionName(self) -> Callable[..., Any]:
+        return self._actions["setSessionName"]
+
+    @property
+    def getSessionName(self) -> Callable[..., Any]:
+        return self._actions["getSessionName"]
+
+    @property
+    def setLabel(self) -> Callable[..., Any]:
+        return self._actions["setLabel"]
+
+    @property
+    def getActiveTools(self) -> Callable[..., Any]:
+        return self._actions["getActiveTools"]
+
+    @property
+    def getAllTools(self) -> Callable[..., Any]:
+        return self._actions["getAllTools"]
+
+    @property
+    def setActiveTools(self) -> Callable[..., Any]:
+        return self._actions["setActiveTools"]
+
+    @property
+    def refreshTools(self) -> Callable[..., Any]:
+        return self._actions["refreshTools"]
+
+    @property
+    def getCommands(self) -> Callable[..., Any]:
+        return self._actions["getCommands"]
+
+    @property
+    def setModel(self) -> Callable[..., Any]:
+        return self._actions["setModel"]
+
+    @property
+    def getThinkingLevel(self) -> Callable[..., Any]:
+        return self._actions["getThinkingLevel"]
+
+    @property
+    def setThinkingLevel(self) -> Callable[..., Any]:
+        return self._actions["setThinkingLevel"]
 
     def assertActive(self) -> None:  # noqa: N802 - 扩展 API/协议名
         """此扩展实例在运行时替换后过期时抛出。"""
-        if self.staleMessage:
-            raise RuntimeError(self.staleMessage)
+        if self._state["stale_message"]:
+            raise RuntimeError(self._state["stale_message"])
 
     def invalidate(self, message: str | None = None) -> None:
         """运行时替换或重新加载后将此扩展实例标记为过期。"""
-        if self.staleMessage is None:
-            self.staleMessage = message or DEFAULT_STALE_CTX_MESSAGE
+        if self._state["stale_message"] is None:
+            self._state["stale_message"] = message or DEFAULT_STALE_CTX_MESSAGE
 
     def registerProvider(  # noqa: N802 - 扩展 API/协议名
         self,
@@ -1857,15 +1702,15 @@ class ExtensionRuntime:
         ``bind_core()`` 之前：排队注册。``bind_core()`` 之后：直接调用
         ModelRegistry 以立即生效。
         """
-        self.pendingProviderRegistrations.append(
+        self.add_pending_provider_registration(
             {"name": name, "config": config, "extensionPath": extensionPath}
         )
 
     def unregisterProvider(self, name: str, extensionPath: str | None = None) -> None:  # noqa: N802, N803 - 扩展 API/协议名
         """注销提供者。绑定前仅从待处理队列移除。"""
-        self.pendingProviderRegistrations = [
+        self._state["pending_provider_registrations"] = [
             registration
-            for registration in self.pendingProviderRegistrations
+            for registration in self.get_pending_provider_registrations()
             if registration["name"] != name
         ]
 

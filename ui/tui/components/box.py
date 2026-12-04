@@ -49,13 +49,12 @@ class Box(Component):
 
     def set_bg_fn(self, bg_fn: Callable[[str], str] | None) -> None:
         self.bg_fn = bg_fn
+        self._cache = None
 
     def invalidate(self) -> None:
         self._cache = None
         for child in self.children:
-            invalidate = getattr(child, "invalidate", None)
-            if callable(invalidate):
-                invalidate()
+            child.invalidate()
 
     def _match_cache(
         self, width: int, child_lines: list[str], bg_sample: str | None
@@ -65,19 +64,16 @@ class Box(Component):
             cache is not None
             and cache.width == width
             and cache.bg_sample == bg_sample
-            and len(cache.child_lines) == len(child_lines)
-            and all(
-                old == new
-                for old, new in zip(cache.child_lines, child_lines, strict=True)
-            )
+            and cache.child_lines == child_lines
         )
 
     def render(self, width: int) -> list[str]:
         if not self.children:
             return []
 
-        content_width = max(1, width - self.padding_x * 2)
-        left_pad = " " * self.padding_x
+        padding_x = max(0, min(self.padding_x, (width - 1) // 2))
+        content_width = max(1, width - padding_x * 2)
+        left_pad = " " * padding_x
 
         child_lines = [
             left_pad + line

@@ -6,7 +6,7 @@ from agent.harness.compaction.branch_summarization import (
     generate_branch_summary,
     prepare_branch_entries,
 )
-from agent.harness.compaction.compaction import (
+from agent.harness.compaction.compactor import (
     calculate_context_tokens,
     compact,
     estimate_context_tokens,
@@ -210,6 +210,28 @@ class CompactionTest(unittest.IsolatedAsyncioTestCase):
             2,
         )
 
+    async def test_estimates_tokens_tolerates_malformed_content(self) -> None:
+        # 会话 JSONL 可被手工编辑，content 的形状不受类型系统保证。
+        messages = [
+            {"role": "user", "content": None, "timestamp": 1},
+            {"role": "assistant", "content": "plain text", "timestamp": 1},
+            {"role": "assistant", "content": [{"type": "text"}], "timestamp": 1},
+            {
+                "role": "assistant",
+                "content": [None, "x", {"type": "text", "text": 5}],
+                "timestamp": 1,
+            },
+            {
+                "role": "toolResult",
+                "content": [{"type": "image"}, {"type": "text", "text": None}],
+                "timestamp": 1,
+            },
+            {"role": "bashExecution", "command": 5, "output": None, "timestamp": 1},
+        ]
+        for message in messages:
+            self.assertGreaterEqual(estimate_tokens(message), 0)
+        self.assertGreaterEqual(estimate_tokens("not-a-message"), 0)
+
     async def test_estimates_tokens_for_all_roles(self) -> None:
         assistant = assistant_message("assistant", usage=usage(10, 5, 3, 2))
         assistant_with_thinking_and_tool = {**assistant}
@@ -318,6 +340,22 @@ class CompactionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(loaded["model"], {"provider": "faux", "modelId": "faux-1"})
         self.assertEqual(loaded["thinkingLevel"], "high")
 
+    async def test_serializes_conversation_tolerates_malformed_blocks(self) -> None:
+        result = serialize_conversation(
+            [
+                {"role": "user", "content": [{"type": "text"}]},
+                {
+                    "role": "assistant",
+                    "content": [None, {"type": "toolCall", "arguments": {}}],
+                },
+                {
+                    "role": "toolResult",
+                    "content": [{"type": "text", "text": 5}],
+                },
+            ]
+        )
+        self.assertIsInstance(result, str)
+
     async def test_prepares_compaction_with_previous_summary(self) -> None:
         u1 = self.entries.message_entry(user_message("user msg 1"))
         a1 = self.entries.message_entry(assistant_message("assistant msg 1"), u1["id"])
@@ -342,6 +380,25 @@ class CompactionTest(unittest.IsolatedAsyncioTestCase):
             estimate_context_tokens(build_session_context(path_entries)["messages"])[
                 "tokens"
             ],
+        )
+
+    async def test_prepare_compaction_ignores_non_dict_details(self) -> None:
+        u1 = self.entries.message_entry(user_message("user msg 1"))
+        a1 = self.entries.message_entry(assistant_message("assistant msg 1"), u1["id"])
+        compaction = self.entries.compaction_entry(
+            "First summary", u1["id"], a1["id"], details="not-a-dict"
+        )
+        u2 = self.entries.message_entry(user_message("user msg 2"), compaction["id"])
+        a2 = self.entries.message_entry(assistant_message("assistant msg 2"), u2["id"])
+        preparation = get_or_throw(
+            prepare_compaction(
+                [u1, a1, compaction, u2, a2],
+                {"enabled": True, "reserveTokens": 100, "keepRecentTokens": 1},
+            )
+        )
+        self.assertEqual(preparation["previousSummary"], "First summary")
+        self.assertEqual(
+            preparation["fileOps"], {"read": set(), "written": set(), "edited": set()}
         )
 
     async def test_prepares_split_turn_with_file_operations(self) -> None:
@@ -671,6 +728,17 @@ class BranchSummaryTest(unittest.IsolatedAsyncioTestCase):
         session = SessionManager.in_memory()
         collected = await collect_entries_for_branch_summary(session, None, "x")
         self.assertEqual(collected, {"entries": [], "commonAncestorId": None})
+
+    async def test_prepare_branch_entries_keeps_chronological_order(self) -> None:
+        session = SessionManager.in_memory()
+        session.append_message(user_message("first"))
+        session.append_message(assistant_message("second"))
+        session.append_message(user_message("third"))
+        prepared = prepare_branch_entries(session.get_branch())
+        self.assertEqual(
+            [message["content"][0]["text"] for message in prepared["messages"]],
+            ["first", "second", "third"],
+        )
 
     async def test_prepare_branch_entries_respects_budget(self) -> None:
         session = SessionManager.in_memory()

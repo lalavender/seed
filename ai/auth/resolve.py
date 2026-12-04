@@ -1,14 +1,17 @@
 """从存储、环境和覆盖项解析 provider 凭据。"""
 
-import asyncio
 from collections.abc import Callable
 from typing import Protocol, TypedDict, cast
 
 from ..types import ProviderEnv
-from ..utils.abort import operation_signal, race_with_abort_signal
-from ..utils.abort_signal import AbortController, AbortSignal
-from ..utils.clock import now_ms
-from ..utils.models_error import ModelsError
+from ..utils.abort import (
+    AbortController,
+    AbortSignal,
+    operation_signal,
+    race_with_abort_signal,
+)
+from ..utils.async_utils import now_ms
+from ..utils.model_support import ModelsError
 from .types import (
     ApiKeyAuth,
     ApiKeyCredential,
@@ -42,11 +45,7 @@ DEFAULT_OAUTH_REFRESH_TIMEOUT_MS = 15_000
 
 def abort_signal_timeout(ms: int) -> AbortSignal:
     """``AbortSignal.timeout(ms)``：在 ``ms`` 后中止一次的信号。"""
-    controller = AbortController()
-    loop = asyncio.get_running_loop()
-    handle = loop.call_later(ms / 1000, controller.abort)
-    controller.signal.add_event_listener("abort", lambda: handle.cancel(), once=True)
-    return controller.signal
+    return AbortSignal.timeout(ms)
 
 
 async def resolve_provider_auth(

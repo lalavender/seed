@@ -4,10 +4,10 @@ import json
 from typing import Any, TypedDict, cast
 
 from ..auth.types import OAuthCredential
-from ..providers.model_schema import ThinkingLevelMap
-from ..types import Model, ProviderId
-from ..utils.abort_signal import AbortSignal
+from ..types import Model, ProviderId, ThinkingLevelMap
+from ..utils.abort import AbortSignal
 from ..utils.http import request as http_request
+from ..utils.url import normalize_http_url
 
 DEFAULT_RADIUS_GATEWAY = "https://radius.pi.dev"
 MAX_ERROR_BODY_CHARS = 512
@@ -66,10 +66,8 @@ def sanitize_radius_gateway_config(config: Any) -> RadiusGatewayConfig | None:
 
 
 def normalize_radius_gateway_url(value: str) -> str:
-    with_scheme = (
-        value if value.startswith(("http://", "https://")) else f"https://{value}"
-    )
-    return with_scheme.rstrip("/")
+    """补全缺失的 https scheme 并去掉末尾斜杠。"""
+    return normalize_http_url(value)
 
 
 def get_radius_credential_config(

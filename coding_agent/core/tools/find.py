@@ -14,7 +14,7 @@ from ui.tui import Text
 
 from ...utils.paths import to_posix_path
 from ...utils.tools_manager import ensure_tool
-from .path_utils import resolve_to_cwd
+from .async_abort import await_maybe, check_aborted
 from .render_utils import (
     coerce_str,
     get_field,
@@ -22,17 +22,19 @@ from .render_utils import (
     invalid_arg_text,
     shorten_path,
 )
-from .tool_definition_wrapper import wrap_tool_definition
-from .tool_utils import await_maybe, check_aborted
-from .truncate import DEFAULT_MAX_BYTES, TruncationResult, format_size, truncate_head
+from .support.tool_definition_wrapper import wrap_tool_definition
+from .support.tool_paths import resolve_to_cwd
+from .support.truncate import DEFAULT_MAX_BYTES, format_size, truncate_head
+from .tool_types import FindToolDetails
+from .tool_types import FindToolInput as FindToolInput
 
 if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import (
+    from coding_agent.core.tools.tool_types import (
         ToolDefinition,
         ToolRenderContext,
         ToolRenderResultOptions,
     )
-    from coding_agent.modes.interactive.theme.theme import Theme
+    from coding_agent.theme import Theme
 
 FIND_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -54,17 +56,6 @@ FIND_SCHEMA: dict[str, Any] = {
 }
 
 DEFAULT_LIMIT = 1000
-
-
-class FindToolInput(TypedDict, total=False):
-    pattern: str
-    path: str
-    limit: int
-
-
-class FindToolDetails(TypedDict, total=False):
-    truncation: TruncationResult
-    resultLimitReached: int
 
 
 class FindOperations(TypedDict, total=False):
@@ -108,7 +99,7 @@ def format_find_result(
     theme: Theme,
     show_images: bool,
 ) -> str:
-    from coding_agent.modes.interactive.components.keybinding_hints import expand_hint
+    from coding_agent.keybinding_hints import expand_hint
 
     output = get_text_output(result, show_images).strip()
     text = ""

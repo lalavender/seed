@@ -3,10 +3,9 @@
 import math
 from typing import Any, TypedDict
 
-from ...utils.abort_signal import AbortSignal
-from ...utils.clock import now_ms
-from ...utils.provider_env import get_provider_env_value
-from ...utils.sleep import sleep
+from ...utils.abort import AbortSignal
+from ...utils.async_utils import now_ms, sleep
+from ...utils.model_support import get_provider_env_value
 from ..types import (
     LoginOptions,
     ModelAuth,
@@ -15,8 +14,8 @@ from ..types import (
     ProviderAuthInteraction,
 )
 from .device_code import OAuthDeviceCodePollResult, poll_o_auth_device_code_flow
-from .oauth_http import HttpResponse, request
-from .trusted_url import trusted_http_url
+from .http.oauth_http import HttpResponse, request
+from .http.trusted_url import trusted_http_url
 
 CLIENT_ID = "17e5f671-d194-4dfb-9706-5516cb48c098"
 DEFAULT_OAUTH_HOST = "https://auth.kimi.com"

@@ -5,8 +5,8 @@ import math
 from collections.abc import Awaitable, Callable
 from typing import Any, Literal, NotRequired, TypedDict
 
-from ...utils.abort_signal import AbortSignal
-from ...utils.clock import now_ms
+from ...utils.abort import AbortSignal
+from ...utils.async_utils import now_ms
 
 CANCEL_MESSAGE = "Login cancelled"
 TIMEOUT_MESSAGE = "Device flow timed out"

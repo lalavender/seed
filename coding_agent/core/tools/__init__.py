@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Literal, TypedDict
 
 from agent.types import AgentTool
-from coding_agent.core.extensions.types import ToolDefinition
+from coding_agent.core.tools.tool_types import ToolDefinition
 
 from .bash import (
     BashOperations,
@@ -61,7 +61,7 @@ from .read import (
     create_read_tool,
     create_read_tool_definition,
 )
-from .truncate import (
+from .support.truncate import (
     DEFAULT_MAX_BYTES,
     DEFAULT_MAX_LINES,
     TruncationOptions,

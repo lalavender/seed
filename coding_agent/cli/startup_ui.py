@@ -11,7 +11,7 @@ from typing import TypedDict
 
 from ui.tui import TUI, ProcessTerminal, set_keybindings
 
-from ..config import (
+from ..app_config import (
     APP_NAME,
     CONFIG_DIR_NAME,
     ENV_AGENT_DIR,
@@ -19,13 +19,17 @@ from ..config import (
     get_agent_dir,
     get_settings_path,
 )
-from ..core.keybindings import KeybindingsManager
 from ..core.package_manager import DefaultPackageManager, ResolvedResource
-from ..core.settings_manager import SettingsManager
+from ..core.settings import SettingsManager
+from ..core.workspace import KeybindingsManager
 from ..env import experimental_features_enabled
-from ..modes.interactive.components.extension_input import ExtensionInputComponent
-from ..modes.interactive.components.extension_selector import ExtensionSelectorComponent
-from ..modes.interactive.components.first_time_setup import (
+from ..modes.interactive.components.editors.extension_input import (
+    ExtensionInputComponent,
+)
+from ..modes.interactive.components.selectors.extension_selector import (
+    ExtensionSelectorComponent,
+)
+from ..modes.interactive.components.selectors.first_time_setup import (
     FirstTimeSetupComponent,
     FirstTimeSetupResult,
 )

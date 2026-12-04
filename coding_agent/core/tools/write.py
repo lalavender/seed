@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from ui.tui import Container, Text
 
+from .async_abort import check_aborted
 from .file_mutation_queue import with_file_mutation_queue
-from .path_utils import resolve_to_cwd
 from .render_utils import (
     coerce_str,
     get_field,
@@ -21,16 +21,17 @@ from .render_utils import (
     render_tool_path,
     replace_tabs,
 )
-from .tool_definition_wrapper import wrap_tool_definition
-from .tool_utils import check_aborted
+from .support.tool_definition_wrapper import wrap_tool_definition
+from .support.tool_paths import resolve_to_cwd
+from .tool_types import WriteToolInput as WriteToolInput
 
 if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import (
+    from coding_agent.core.tools.tool_types import (
         ToolDefinition,
         ToolRenderContext,
         ToolRenderResultOptions,
     )
-    from coding_agent.modes.interactive.theme.theme import Theme
+    from coding_agent.theme import Theme
 
 WRITE_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -43,11 +44,6 @@ WRITE_SCHEMA: dict[str, Any] = {
     },
     "required": ["path", "content"],
 }
-
-
-class WriteToolInput(TypedDict, total=False):
-    path: str
-    content: str
 
 
 class WriteOperations(TypedDict, total=False):
@@ -97,13 +93,13 @@ WRITE_PARTIAL_FULL_HIGHLIGHT_LINES = 50
 
 
 def _highlight_code() -> Any:
-    from coding_agent.modes.interactive.theme.theme import highlight_code
+    from coding_agent.theme import highlight_code
 
     return highlight_code
 
 
 def _get_language_from_path() -> Any:
-    from coding_agent.modes.interactive.theme.theme import get_language_from_path
+    from coding_agent.theme import get_language_from_path
 
     return get_language_from_path
 
@@ -205,7 +201,7 @@ def format_write_call(
     cache: WriteHighlightCache | None,
     cwd: str,
 ) -> str:
-    from coding_agent.modes.interactive.components.keybinding_hints import expand_hint
+    from coding_agent.keybinding_hints import expand_hint
 
     raw_path = get_field(args, "file_path")
     if raw_path is None:

@@ -30,20 +30,14 @@ from typing import Any, cast
 
 from agent.harness.session import list_sessions_from_dir
 
-from ...core.agent_session_runtime import AgentSessionRuntime
 from ...core.extensions import (
     ExtensionUIContext,
     ExtensionUIDialogOptions,
     ExtensionWidgetOptions,
     WorkingIndicatorOptions,
 )
-from ...core.output_guard import (
-    flush_raw_stdout,
-    take_over_stdout,
-    wait_for_raw_stdout_backpressure,
-    write_raw_stdout,
-)
-from ...core.plugin_resources import (
+from ...core.resources import (
+    DefaultResourceLoader,
     PluginList,
     ResourceKind,
     ResourceScope,
@@ -52,8 +46,14 @@ from ...core.plugin_resources import (
     list_plugin_resources,
     set_plugin_resource_enabled,
 )
-from ...core.resource_loader import DefaultResourceLoader
-from ...core.trust_manager import ProjectTrustStore
+from ...core.runtime import (
+    flush_raw_stdout,
+    take_over_stdout,
+    wait_for_raw_stdout_backpressure,
+    write_raw_stdout,
+)
+from ...core.session import AgentSessionRuntime
+from ...core.settings import ProjectTrustStore
 from ...utils.shell import kill_tracked_detached_children
 from ..interactive.theme.theme import Theme, theme
 from .desktop_rpc import (

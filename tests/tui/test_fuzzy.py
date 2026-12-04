@@ -1,6 +1,6 @@
 """."""
 
-from ui.tui.fuzzy import fuzzy_filter, fuzzy_match
+from ui.tui.text.fuzzy import fuzzy_filter, fuzzy_match
 
 
 def test_empty_query_matches_everything_with_score_zero():

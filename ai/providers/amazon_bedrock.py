@@ -1,33 +1,11 @@
-"""Amazon Bedrock provider 定义。"""
+"""Amazon Bedrock 鉴权：bearer token 或 AWS 默认凭据链。"""
 
-import json
-from pathlib import Path
-
-from ..api import as_streams, bedrock_converse_stream
 from ..auth.types import (
     ApiKeyAuth,
     ApiKeyAuthInput,
     ApiKeyCredential,
     AuthResult,
-    ProviderAuth,
     ProviderAuthInteraction,
-)
-from ..model.model_catalog import (
-    ModelGroups,
-    flatten_chat_model_catalog,
-    flatten_classifier_model_catalog,
-    flatten_image_model_catalog,
-)
-from ..model.models import CreateProviderOptions, Provider, create_provider
-
-_values: ModelGroups = json.loads(
-    (Path(__file__).parent / "data" / "amazon-bedrock.json").read_text(encoding="utf-8")
-)
-
-AMAZON_BEDROCK_MODELS = flatten_chat_model_catalog("amazon-bedrock", _values)
-AMAZON_BEDROCK_IMAGE_MODELS = flatten_image_model_catalog("amazon-bedrock", _values)
-AMAZON_BEDROCK_CLASSIFIER_MODELS = flatten_classifier_model_catalog(
-    "amazon-bedrock", _values
 )
 
 
@@ -140,18 +118,3 @@ def bedrock_auth() -> ApiKeyAuth:
     return ApiKeyAuth(
         name="AWS credentials or bearer token", login=login, resolve=resolve
     )
-
-
-def amazon_bedrock_provider() -> Provider:
-    return create_provider(
-        CreateProviderOptions(
-            id="amazon-bedrock",
-            name="Amazon Bedrock",
-            auth=ProviderAuth(api_key=bedrock_auth()),
-            models=list(AMAZON_BEDROCK_MODELS.values()),
-            api=as_streams(bedrock_converse_stream),
-        )
-    )
-
-
-__all__ = ["amazon_bedrock_provider", "bedrock_auth"]

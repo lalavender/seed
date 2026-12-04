@@ -54,7 +54,9 @@ async def main() -> None:
 
     async def tick() -> None:
         while not done.is_set():
-            clock.text = f"    时间 {time.strftime('%H:%M:%S')} · 终端 {tui.terminal.columns}x{tui.terminal.rows}"
+            clock.set_text(
+                f"    时间 {time.strftime('%H:%M:%S')} · 终端 {tui.terminal.columns}x{tui.terminal.rows}"
+            )
             tui.request_render()
             await asyncio.sleep(1)
 

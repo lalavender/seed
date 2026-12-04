@@ -19,7 +19,7 @@ from typing import Any
 
 from ..input.buffer import StdinBuffer, StdinBufferOptions
 from ..input.keys import set_kitty_protocol_active
-from ..terminal import (
+from ..terminal_base import (
     MOUSE_DISABLE_SEQUENCE,
     MOUSE_ENABLE_SEQUENCE,
     Terminal,

@@ -5,7 +5,7 @@ from typing import Any, Literal, NotRequired, TypedDict
 from agent.types import ThinkingLevel
 from ai.types import ImageContent, Model
 
-from ...core.source_info import SourceInfo
+from ...core.workspace import SourceInfo
 
 QueueMode = Literal["all", "one-at-a-time"]
 

@@ -21,7 +21,7 @@ async def main() -> None:
             return {"consume": True}
         return None
 
-    field.on_submit = lambda value: done.set()
+    field.set_on_submit(lambda value: done.set())
     tui.add_input_listener(on_key)
     tui.add_child(field)
     tui.set_focus(field)

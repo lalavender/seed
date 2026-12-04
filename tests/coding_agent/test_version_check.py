@@ -2,13 +2,13 @@
 
 import asyncio
 
-from coding_agent.core import self_update
-from coding_agent.core.self_update import (
+from coding_agent import self_update
+from coding_agent.self_update import (
     SelfUpdatePlan,
     detect_install_method,
     get_self_update_command,
 )
-from coding_agent.utils.version_check import release_from_payload, version_from_tag
+from coding_agent.utils.version import release_from_payload, version_from_tag
 
 
 def test_version_from_tag() -> None:

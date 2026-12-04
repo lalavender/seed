@@ -16,6 +16,7 @@ from ai.types import (
     TextContent,
     ToolCall,
     ToolResultMessage,
+    Usage,
     UserMessage,
     empty_usage,
 )
@@ -46,6 +47,8 @@ class BeforeToolCallResult(TypedDict, total=False):
 class AfterToolCallResult(TypedDict, total=False):
     content: list[TextContent | ImageContent]
     details: Any
+    structuredContent: Any
+    usage: Usage
     isError: bool
     terminate: bool
 
@@ -155,6 +158,12 @@ type AgentMessage = (
 class AgentToolResult(TypedDict, total=False):
     content: Required[list[TextContent | ImageContent]]
     details: Any
+    # 与工具 outputSchema 对应的机器可读结果；不发给模型。
+    structuredContent: Any
+    # 工具自身执行产生的 usage，不计入主 LLM 上下文计费。
+    usage: Usage
+    # 不抛异常地报告失败；保留 details/structuredContent 供 UI 使用。
+    isError: bool
     terminate: bool
 
 
@@ -270,6 +279,8 @@ class ToolExecutionEndEvent(TypedDict):
     toolName: str
     result: AgentToolResult
     isError: bool
+    # 工具未执行（被拦截、中止、未知或参数不合法）时省略。
+    durationMs: NotRequired[int]
 
 
 type AgentEvent = (
@@ -307,8 +318,9 @@ type AgentEvent = (
 
 
 class AgentState:
-    """agent 的公开状态。
-    ``tools`` 与 ``messages`` 走访问器属性，实现方可以在保存前复制传入的数组。
+    """agent 状态的快照。
+
+    只读字段直接暴露；变更通过 :class:`Agent` 的方法提交，避免外部持有内部状态对象。
     """
 
     def __init__(
@@ -318,29 +330,22 @@ class AgentState:
         thinking_level: ThinkingLevel = "off",
         tools: list[AgentTool] | None = None,
         messages: list[AgentMessage] | None = None,
+        is_streaming: bool = False,
     ) -> None:
         self.system_prompt = system_prompt
         self.model = model
         self.thinking_level = thinking_level
         self._tools = list(tools or [])
         self._messages = list(messages or [])
-        self.is_streaming = False
+        self.is_streaming = is_streaming
 
     @property
     def tools(self) -> list[AgentTool]:
         return self._tools
 
-    @tools.setter
-    def tools(self, next_tools: list[AgentTool]) -> None:
-        self._tools = list(next_tools)
-
     @property
     def messages(self) -> list[AgentMessage]:
         return self._messages
-
-    @messages.setter
-    def messages(self, next_messages: list[AgentMessage]) -> None:
-        self._messages = list(next_messages)
 
 
 def create_failure_message(model: Model, error: Any, aborted: bool) -> AssistantMessage:

@@ -5,7 +5,7 @@ import os
 import sys
 import warnings
 
-from .config import APP_NAME
+from .app_config import APP_NAME
 from .env import SEED_CODING_AGENT
 from .main import main
 

@@ -2,11 +2,10 @@
 
 import sys
 
-from coding_agent.utils.ansi import chalk
+from coding_agent.utils.text import chalk
 from ui.tui import fuzzy_filter
 
-from ..core.auth_guidance import format_no_models_available_message
-from ..core.model_registry import ModelRegistry
+from ..core.model_access import ModelRegistry, format_no_models_available_message
 
 _COLUMNS = ("provider", "model", "context", "maxOut", "thinking", "images")
 

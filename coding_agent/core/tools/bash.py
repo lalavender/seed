@@ -24,16 +24,17 @@ from ...utils.shell import (
 )
 from .output_accumulator import OutputAccumulator, OutputSnapshot
 from .render_utils import coerce_str, get_field, get_text_output, invalid_arg_text
-from .tool_definition_wrapper import wrap_tool_definition
-from .truncate import (
+from .support.tool_definition_wrapper import wrap_tool_definition
+from .support.truncate import (
     DEFAULT_MAX_BYTES,
     DEFAULT_MAX_LINES,
-    TruncationResult,
     format_size,
 )
+from .tool_types import BashOperations, BashToolDetails
+from .tool_types import BashToolInput as BashToolInput
 
 if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import (
+    from coding_agent.core.tools.tool_types import (
         ToolDefinition,
         ToolRenderContext,
         ToolRenderResultOptions,
@@ -50,22 +51,6 @@ BASH_SCHEMA: dict[str, Any] = {
     },
     "required": ["command"],
 }
-
-
-class BashToolInput(TypedDict, total=False):
-    command: str
-    timeout: int
-
-
-class BashToolDetails(TypedDict, total=False):
-    truncation: TruncationResult
-    fullOutputPath: str
-
-
-class BashOperations(TypedDict, total=False):
-    """Pluggable operations for the bash tool (override for remote execution)."""
-
-    exec: Any
 
 
 class BashSpawnContext(TypedDict):
@@ -214,7 +199,7 @@ def format_duration(ms: float) -> str:
 
 
 def format_bash_call(args: Any) -> str:
-    from coding_agent.modes.interactive.theme.theme import theme
+    from coding_agent.theme import theme
 
     command = coerce_str(get_field(args, "command"))
     timeout = get_field(args, "timeout")
@@ -235,13 +220,13 @@ class _PreviewLineComponent:
         self._styled_output = styled_output
 
     def render(self, width: int) -> list[str]:
-        from coding_agent.modes.interactive.components.keybinding_hints import (
+        from coding_agent.keybinding_hints import (
             expand_hint,
         )
-        from coding_agent.modes.interactive.components.visual_truncate import (
+        from coding_agent.theme import theme
+        from coding_agent.utils.visual_truncate import (
             truncate_to_visual_lines,
         )
-        from coding_agent.modes.interactive.theme.theme import theme
 
         state = self._state
         if state.get("cached_lines") is None or state.get("cachedWidth") != width:
@@ -286,7 +271,7 @@ def rebuild_bash_result_render_component(
     started_at: float | None,
     ended_at: float | None,
 ) -> None:
-    from coding_agent.modes.interactive.theme.theme import theme
+    from coding_agent.theme import theme
 
     state = component.state
     component.clear()

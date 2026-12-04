@@ -1,17 +1,10 @@
-"""Anthropic provider 定义。"""
+"""Anthropic 鉴权：API key、OAuth token 与工作负载身份联合。"""
 
-import json
-from pathlib import Path
-
-from ..api import anthropic_messages, as_streams
-from ..auth.helpers import lazy_o_auth
-from ..auth.oauth.load import load_anthropic_o_auth
 from ..auth.types import (
     ApiKeyAuth,
     ApiKeyAuthInput,
     ApiKeyCredential,
     AuthResult,
-    ProviderAuth,
     ProviderAuthInteraction,
 )
 from ..env_api_keys import (
@@ -24,22 +17,7 @@ from ..env_api_keys import (
     ANTHROPIC_SERVICE_ACCOUNT_ID_ENV,
     ANTHROPIC_WORKSPACE_ID_ENV,
 )
-from ..model.model_catalog import (
-    ModelGroups,
-    flatten_chat_model_catalog,
-    flatten_classifier_model_catalog,
-    flatten_image_model_catalog,
-)
-from ..model.models import CreateProviderOptions, Provider, create_provider
 from ..types import ProviderEnv
-
-_values: ModelGroups = json.loads(
-    (Path(__file__).parent / "data" / "anthropic.json").read_text(encoding="utf-8")
-)
-
-ANTHROPIC_MODELS = flatten_chat_model_catalog("anthropic", _values)
-ANTHROPIC_IMAGE_MODELS = flatten_image_model_catalog("anthropic", _values)
-ANTHROPIC_CLASSIFIER_MODELS = flatten_classifier_model_catalog("anthropic", _values)
 
 
 def anthropic_api_key_auth() -> ApiKeyAuth:
@@ -109,25 +87,3 @@ def anthropic_api_key_auth() -> ApiKeyAuth:
         }
 
     return ApiKeyAuth(name="Anthropic API key", login=login, resolve=resolve)
-
-
-def anthropic_provider() -> Provider:
-    return create_provider(
-        CreateProviderOptions(
-            id="anthropic",
-            name="Anthropic",
-            base_url="https://api.anthropic.com",
-            auth=ProviderAuth(
-                api_key=anthropic_api_key_auth(),
-                oauth=lazy_o_auth(
-                    {
-                        "name": "Anthropic (Claude Pro/Max)",
-                        "isSubscription": True,
-                        "load": load_anthropic_o_auth,
-                    }
-                ),
-            ),
-            models=list(ANTHROPIC_MODELS.values()),
-            api=as_streams(anthropic_messages),
-        )
-    )

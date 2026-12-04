@@ -4,13 +4,12 @@ import asyncio
 from typing import Any
 
 from ai.auth.types import ApiKeyAuth, AuthContext
+from ai.providers.all import get_builtin_provider
 from ai.providers.amazon_bedrock import bedrock_auth
 from ai.providers.anthropic import anthropic_api_key_auth
-from ai.providers.deepseek import deepseek_provider
 from ai.providers.github_copilot import filter_copilot_models
 from ai.providers.google_vertex import VERTEX_ADC_PATH, vertex_auth
-from ai.providers.openai import openai_provider
-from ai.utils.abort_signal import AbortController
+from ai.utils.abort import AbortController
 
 
 class FakeAuthContext(AuthContext):
@@ -44,7 +43,9 @@ def _resolve(api_key: ApiKeyAuth, ctx: AuthContext, credential: Any = None) -> A
 
 
 def test_env_api_key_auth_prefers_stored_then_env() -> None:
-    auth = openai_provider().auth.api_key
+    provider = get_builtin_provider("openai")
+    assert provider is not None
+    auth = provider.auth.api_key
     assert auth is not None
 
     assert _resolve(auth, FakeAuthContext({"OPENAI_API_KEY": "sk-env"})) == {
@@ -60,13 +61,15 @@ def test_env_api_key_auth_prefers_stored_then_env() -> None:
 
 
 def test_provider_metadata() -> None:
-    deepseek = deepseek_provider()
+    deepseek = get_builtin_provider("deepseek")
+    assert deepseek is not None
     assert deepseek.id == "deepseek"
     assert deepseek.name == "DeepSeek"
     assert deepseek.base_url == "https://api.deepseek.com"
     assert len(deepseek.get_models()) > 0
 
-    anthropic = openai_provider()
+    anthropic = get_builtin_provider("openai")
+    assert anthropic is not None
     assert anthropic.auth.oauth is not None
     assert anthropic.auth.oauth.name == "OpenAI (ChatGPT subscription)"
 

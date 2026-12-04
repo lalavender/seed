@@ -1,6 +1,6 @@
 """Autocomplete API exports."""
 
-from ..fuzzy import FuzzyMatch, fuzzy_filter, fuzzy_match
+from ..text.fuzzy import FuzzyMatch, fuzzy_filter, fuzzy_match
 from .files import (
     AbortSignal,
     FileEntry,

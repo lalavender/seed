@@ -7,7 +7,7 @@ import asyncio
 import time
 
 from agent.agent import Agent
-from ai.model.models import create_models
+from ai.model.registry import create_models
 from ai.providers.faux import faux_assistant_message, faux_provider
 
 

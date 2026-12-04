@@ -64,16 +64,17 @@ def _fire(listener: Callable[[], Any]) -> None:
         pass
 
 
-class AbortController:
-    """持有并触发一个 :class:`AbortSignal`。"""
+class AbortController(AbortSignal):
+    """可触发的终止信号；``signal`` 指向自身以保持调用方接口。"""
 
-    def __init__(self) -> None:
-        self.signal = AbortSignal()
+    @property
+    def signal(self) -> AbortSignal:
+        return self
 
     def abort(self, reason: Any = None) -> None:
         """触发信号并记录原因。"""
-        if self.signal.aborted:
+        if self.aborted:
             return
-        self.signal.aborted = True
-        self.signal.reason = reason
-        self.signal._fire()
+        self.aborted = True
+        self.reason = reason
+        self._fire()

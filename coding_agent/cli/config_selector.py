@@ -7,8 +7,10 @@ from typing import TypedDict
 from ui.tui import TUI, ProcessTerminal
 
 from ..core.package_manager import ResolvedPaths
-from ..core.settings_manager import SettingsManager
-from ..modes.interactive.components.config_selector import ConfigSelectorComponent
+from ..core.settings import SettingsManager
+from ..modes.interactive.components.selectors.config_selector import (
+    ConfigSelectorComponent,
+)
 from ..modes.interactive.theme.theme import init_theme, stop_theme_watcher
 
 
@@ -52,7 +54,7 @@ async def select_config(options: ConfigSelectorOptions) -> None:
         on_close,
         on_exit,
         lambda: ui.request_render(),
-        ui.terminal.rows,
+        ui.terminal_size()[1],
     )
 
     ui.add_child(selector)

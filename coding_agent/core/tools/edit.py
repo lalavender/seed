@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from ui.tui import Box, Container, Spacer, Text
 
+from .async_abort import check_aborted
 from .edit_diff import (
     AppliedEditsResult,
     Edit,
@@ -24,14 +25,15 @@ from .edit_diff import (
     strip_bom,
 )
 from .file_mutation_queue import with_file_mutation_queue
-from .path_utils import resolve_to_cwd
 from .render_utils import coerce_str, get_field, render_tool_path
-from .tool_definition_wrapper import wrap_tool_definition
-from .tool_utils import check_aborted
+from .support.tool_definition_wrapper import wrap_tool_definition
+from .support.tool_paths import resolve_to_cwd
+from .tool_types import EditToolDetails as EditToolDetails
+from .tool_types import EditToolInput as EditToolInput
 
 if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import ToolDefinition, ToolRenderContext
-    from coding_agent.modes.interactive.theme.theme import Theme
+    from coding_agent.core.tools.tool_types import ToolDefinition, ToolRenderContext
+    from coding_agent.theme import Theme
 
 EditPreview = Any  # EditDiffResult | EditDiffError
 
@@ -74,17 +76,6 @@ EDIT_SCHEMA: dict[str, Any] = {
     "required": ["path", "edits"],
     "additionalProperties": False,
 }
-
-
-class EditToolInput(TypedDict, total=False):
-    path: str
-    edits: list[Edit]
-
-
-class EditToolDetails(TypedDict, total=False):
-    diff: str
-    patch: str
-    firstChangedLine: int
 
 
 class EditOperations(TypedDict, total=False):
@@ -262,7 +253,7 @@ def format_edit_result(
 
     result_diff = get_field(get_field(result, "details"), "diff")
     if result_diff and result_diff != preview_diff:
-        from coding_agent.modes.interactive.components.diff import render_diff
+        from coding_agent.diff import render_diff
 
         return render_diff(
             result_diff, {"filePath": raw_path if raw_path is not None else None}
@@ -303,7 +294,7 @@ def build_edit_call_component(
     if "error" in component.preview:
         body = theme.fg("error", component.preview["error"])
     else:
-        from coding_agent.modes.interactive.components.diff import render_diff
+        from coding_agent.diff import render_diff
 
         body = render_diff(component.preview["diff"])
     component.add_child(Spacer(1))

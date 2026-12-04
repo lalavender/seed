@@ -4,7 +4,7 @@ from .branch_summarization import (
     collect_entries_for_branch_summary,
     generate_branch_summary,
 )
-from .compaction import (
+from .compactor import (
     CompactionPreparation,
     CompactionResult,
     CompactionSettings,

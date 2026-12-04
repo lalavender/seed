@@ -17,9 +17,9 @@ from typing import NotRequired, TypedDict
 
 import httpx
 
-from ..config import APP_NAME, get_bin_dir
+from ..app_config import APP_NAME, get_bin_dir
 from ..env import offline_mode_enabled
-from .ansi import chalk
+from .text import chalk
 
 TOOLS_DIR = get_bin_dir()
 NETWORK_TIMEOUT_MS = 10_000

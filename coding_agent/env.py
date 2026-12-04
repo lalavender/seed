@@ -1,7 +1,7 @@
 """coding_agent 使用的环境变量名与读取函数。
 
 所有读取都在调用时访问 ``os.environ``，以便测试 monkeypatch 和运行时覆盖生效。
-环境变量名集中在此文件；依赖应用名的 ``ENV_AGENT_DIR``/``ENV_SESSION_DIR`` 由 :mod:`coding_agent.config` 生成。
+环境变量名集中在此文件；依赖应用名的 ``ENV_AGENT_DIR``/``ENV_SESSION_DIR`` 由 :mod:`coding_agent.app_config` 生成。
 """
 
 import os

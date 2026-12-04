@@ -6,8 +6,8 @@ from io import BytesIO
 import pytest
 from PIL import Image, features
 
+from ui.tui.image_protocols import ImageDimensions
 from ui.tui.images import get_image_dimensions
-from ui.tui.images.protocols import ImageDimensions
 
 _HAS_WEBP = features.check("webp")
 

@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from agent.harness.session import (
+    SessionManager,
     list_sessions_for_cwd,
 )
 from agent.harness.session.manager import (
@@ -22,7 +23,7 @@ from agent.harness.session.manager import (
     get_message_activity_time,
     parse_session_entry_line,
 )
-from coding_agent.modes.interactive.components.session_selector import (
+from coding_agent.modes.interactive.components.selectors.session_selector import (
     format_session_date,
 )
 
@@ -120,6 +121,37 @@ class TestBuildSessionInfo(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(info["id"], "sess-1")
         self.assertEqual(info["modified"], EXPECTED_MODIFIED)
 
+    async def test_treats_naive_header_timestamp_as_utc(self) -> None:
+        header = json.dumps(
+            {
+                "type": "session",
+                "version": 3,
+                "id": "sess-naive",
+                "timestamp": "2026-11-17T10:47:01.358",
+                "cwd": "/tmp",
+            }
+        )
+        with tempfile.TemporaryDirectory() as root:
+            session_file = Path(root) / "s.jsonl"
+            session_file.write_text(
+                f"{header}\n"
+                + json.dumps(
+                    {
+                        "type": "message",
+                        "id": "m1",
+                        "message": {"role": "user", "content": "hi"},
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            info = await build_session_info(str(session_file))
+
+        assert info is not None
+        self.assertEqual(
+            info["created"], datetime(2026, 11, 17, 10, 47, 1, 358000, tzinfo=UTC)
+        )
+
     async def test_tolerates_non_string_entry_timestamp(self) -> None:
         entry = json.dumps(
             {
@@ -203,6 +235,21 @@ class TestSessionList(unittest.IsolatedAsyncioTestCase):
     async def test_empty_directory_returns_no_sessions(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             self.assertEqual(await list_sessions_for_cwd(root, root), [])
+
+    async def test_list_all_progress_spans_project_directories(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("project-a", "project-b"):
+                project = Path(root) / name
+                project.mkdir()
+                write_session_file(project / f"{name}.jsonl", str(project))
+
+            progress: list[tuple[int, int]] = []
+            sessions = await SessionManager.list_all(
+                root, lambda loaded, total: progress.append((loaded, total))
+            )
+
+        self.assertEqual(len(sessions), 2)
+        self.assertEqual(progress[-1], (2, 2))
 
 
 class TestFormatSessionDate(unittest.TestCase):

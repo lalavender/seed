@@ -26,9 +26,7 @@ class Container(Component):
 
     def invalidate(self) -> None:
         for child in self.children:
-            invalidate = getattr(child, "invalidate", None)
-            if callable(invalidate):
-                invalidate()
+            child.invalidate()
 
     def render(self, width: int) -> list[str]:
         lines: list[str] = []

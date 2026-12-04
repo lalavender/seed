@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import pyte
 
-from ..terminal import (
+from ..terminal_base import (
     MOUSE_DISABLE_SEQUENCE,
     MOUSE_ENABLE_SEQUENCE,
     Terminal,

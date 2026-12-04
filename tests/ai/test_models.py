@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ai.auth.types import ApiKeyAuth, ProviderAuth
-from ai.model.models import (
+from ai.model.registry import (
     CreateModelsOptions,
     CreateProviderOptions,
     Models,
@@ -15,9 +15,9 @@ from ai.model.models import (
     merge_headers,
     models_are_equal,
 )
-from ai.model.models_store import InMemoryModelsStore
+from ai.model.store import InMemoryModelsStore
 from ai.types import AssistantMessage
-from ai.utils.event_stream import AssistantMessageEventStream
+from ai.utils.streaming import AssistantMessageEventStream
 
 CONTEXT: Any = {"messages": [{"role": "user", "content": "hi", "timestamp": 1}]}
 
@@ -204,6 +204,35 @@ def test_get_auth_merges_model_headers() -> None:
     assert result["auth"]["apiKey"] == "key-1"
     assert result["auth"]["headers"] == {"x-auth": "a", "x-model": "m"}
     assert asyncio.run(models.get_auth("missing")) is None
+
+
+def test_get_auth_merges_provider_headers() -> None:
+    models = create_models()
+    models.set_provider(
+        create_provider(
+            CreateProviderOptions(
+                id="test-provider",
+                auth=_auth(headers={"x-auth": "a"}),
+                models=[_chat_model()],
+                headers={"x-provider": "p"},
+                api=FakeStreams(),
+            )
+        )
+    )
+    model = _chat_model(headers={"x-model": "m"})
+
+    result = asyncio.run(models.get_auth(model))
+
+    assert result["auth"]["headers"] == {
+        "x-auth": "a",
+        "x-provider": "p",
+        "x-model": "m",
+    }
+    provider_result = asyncio.run(models.get_auth("test-provider"))
+    assert provider_result["auth"]["headers"] == {
+        "x-auth": "a",
+        "x-provider": "p",
+    }
 
 
 def test_model_reads_and_unknown_provider() -> None:

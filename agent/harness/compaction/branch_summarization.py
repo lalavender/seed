@@ -12,12 +12,13 @@ from ..types import (
     err,
     ok,
 )
-from .compaction import SUMMARIZATION_SYSTEM_PROMPT, estimate_tokens
+from .compactor import SUMMARIZATION_SYSTEM_PROMPT, estimate_tokens
 from .messages import get_message_from_entry
 from .utils import (
     FileOperations,
     compute_file_lists,
     create_file_ops,
+    extract_file_ops_from_details,
     extract_file_ops_from_message,
     format_file_operations,
     serialize_conversation,
@@ -79,19 +80,11 @@ def prepare_branch_entries(
     total_tokens = 0
 
     for entry in entries:
-        if (
-            entry["type"] == "branch_summary"
-            and not entry.get("fromHook")
-            and entry.get("details")
-        ):
-            details = entry["details"]
-            if isinstance(details.get("readFiles"), list):
-                for path in details["readFiles"]:
-                    file_ops["read"].add(path)
-            if isinstance(details.get("modifiedFiles"), list):
-                for path in details["modifiedFiles"]:
-                    file_ops["edited"].add(path)
+        if entry.get("type") == "branch_summary" and not entry.get("fromHook"):
+            extract_file_ops_from_details(entry.get("details"), file_ops)
 
+    # 反向收集、最后反转，避免每条消息都做一次 O(n) 的头部插入。
+    collected: list[Any] = []
     for index in range(len(entries) - 1, -1, -1):
         entry = entries[index]
         message = get_message_from_entry(entry)
@@ -103,16 +96,17 @@ def prepare_branch_entries(
         over_budget = token_budget > 0 and total_tokens + tokens > token_budget
         if over_budget:
             if (
-                entry["type"] in ("compaction", "branch_summary")
+                entry.get("type") in ("compaction", "branch_summary")
                 and total_tokens < token_budget * 0.9
             ):
-                messages.insert(0, message)
+                collected.append(message)
                 total_tokens += tokens
             break
 
-        messages.insert(0, message)
+        collected.append(message)
         total_tokens += tokens
 
+    messages = list(reversed(collected))
     return {"messages": messages, "fileOps": file_ops, "totalTokens": total_tokens}
 
 

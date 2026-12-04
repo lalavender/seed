@@ -5,9 +5,9 @@ import uuid
 from typing import Any, Required, TypedDict, cast
 from urllib.parse import urlencode, urlsplit
 
-from ...providers.radius_config import normalize_radius_gateway_url
-from ...utils.abort_signal import AbortSignal
-from ...utils.clock import now_ms
+from ...utils.abort import AbortSignal
+from ...utils.async_utils import now_ms
+from ...utils.url import normalize_http_url
 from ..types import (
     AuthDeviceCodeEvent,
     LoginOptions,
@@ -16,15 +16,15 @@ from ..types import (
     OAuthCredential,
     ProviderAuthInteraction,
 )
-from .callback_server import (
+from .device_code import OAuthDeviceCodePollOptions, poll_o_auth_device_code_flow
+from .http.callback_server import (
     OAuthCallbackServer,
     OAuthCallbackServerOptions,
     start_o_auth_callback_server,
 )
-from .device_code import OAuthDeviceCodePollOptions, poll_o_auth_device_code_flow
-from .oauth_http import HttpResponse, request
+from .http.oauth_http import HttpResponse, request
+from .http.trusted_url import trusted_http_url
 from .pkce import generate_pkce
-from .trusted_url import trusted_http_url
 
 CALLBACK_HOST = "127.0.0.1"
 CALLBACK_PORT = 1456
@@ -336,7 +336,7 @@ async def login_with_device_code(
 
 
 def create_radius_o_auth(options: RadiusOAuthOptions) -> OAuthAuth:
-    gateway = normalize_radius_gateway_url(options["gateway"])
+    gateway = normalize_http_url(options["gateway"])
     name = options["name"]
 
     async def login(

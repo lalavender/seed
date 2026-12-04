@@ -6,9 +6,9 @@ from typing import Protocol
 from agent.harness.session import SessionInfo
 from ai.providers.all import get_builtin_providers
 
-from ...config import VERSION
-from ...core.auth_storage import AuthStatus
-from ...core.trust_manager import ProjectTrustStore
+from ...app_config import VERSION
+from ...core.model_access import AuthStatus
+from ...core.settings import ProjectTrustStore
 from .rpc_types import (
     RpcAuthProvider,
     RpcAuthStatusData,

@@ -1,8 +1,9 @@
 """低层 agent 循环：流式消息、工具执行与排队消息。"""
 
 import asyncio
+import time
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, TypedDict, cast
+from typing import Any, Literal, NotRequired, TypedDict, cast
 
 # 默认入口使用内置 provider 集合的 Models 分派；coding_agent 注入自己的 streamFn
 # 以接入 AuthStorage、超时与重试设置。
@@ -27,6 +28,7 @@ from .types import (
     AgentToolResult,
     ShouldStopAfterTurnContext,
     StreamFn,
+    ToolExecutionEndEvent,
 )
 from .utils import maybe_await, now_ms
 
@@ -56,6 +58,8 @@ class ToolCallExecution(TypedDict):
 
     result: AgentToolResult
     isError: bool
+    # 只覆盖 execute 本身，不含 before/after 钩子与事件等待。
+    durationMs: int
 
 
 class FinalizedToolCall(TypedDict):
@@ -64,6 +68,7 @@ class FinalizedToolCall(TypedDict):
     toolCall: AgentToolCall
     result: AgentToolResult
     isError: bool
+    durationMs: NotRequired[int]
 
 
 class ImmediateToolCallPreparation(TypedDict):
@@ -91,23 +96,6 @@ AgentEventSink = Callable[
 ]  # 事件接收器：(event) -> Awaitable[None] | None
 
 
-def extract_tool_calls(message: AssistantMessage) -> list[AgentToolCall]:
-    """取出 assistant 消息里的工具调用块；``match`` 之外用标签收窄联合类型。"""
-    calls: list[AgentToolCall] = []
-    for block in message["content"]:
-        if block["type"] == "toolCall":
-            calls.append(block)
-    return calls
-
-
-def validate_continuation(context: AgentContext) -> None:
-    """继续运行要求上下文非空且最后一条不是 assistant 消息。"""
-    if not context["messages"]:
-        raise ValueError("Cannot continue: no messages in context")
-    if context["messages"][-1]["role"] == "assistant":
-        raise ValueError("Cannot continue from message role: assistant")
-
-
 async def run_agent_loop(
     prompts: list[AgentMessage],
     context: AgentContext,
@@ -117,18 +105,9 @@ async def run_agent_loop(
     stream_fn: StreamFn | None = None,
 ) -> list[AgentMessage]:
     """运行完整循环：发出 prompt 消息、驱动回合并返回新增消息。"""
-    new_messages: list[AgentMessage] = list(prompts)
-    current_context: AgentContext = {**context}
-    current_context["messages"] = [*context["messages"], *prompts]
-
-    await maybe_await(emit({"type": "agent_start"}))
-    await maybe_await(emit({"type": "turn_start"}))
-    for prompt in prompts:
-        await maybe_await(emit({"type": "message_start", "message": prompt}))
-        await maybe_await(emit({"type": "message_end", "message": prompt}))
-
-    await run_loop(current_context, new_messages, config, signal, emit, stream_fn)
-    return new_messages
+    return await _run_agent_loop_with_prompts(
+        prompts, context, config, emit, signal, stream_fn
+    )
 
 
 async def run_agent_loop_continue(
@@ -139,12 +118,33 @@ async def run_agent_loop_continue(
     stream_fn: StreamFn | None = None,
 ) -> list[AgentMessage]:
     """从现有上下文继续循环，不添加 prompt 消息。"""
-    validate_continuation(context)
-    new_messages: list[AgentMessage] = []
+    if not context["messages"]:
+        raise ValueError("Cannot continue: no messages in context")
+    if context["messages"][-1]["role"] == "assistant":
+        raise ValueError("Cannot continue from message role: assistant")
+    return await _run_agent_loop_with_prompts(
+        [], context, config, emit, signal, stream_fn
+    )
+
+
+async def _run_agent_loop_with_prompts(
+    prompts: list[AgentMessage],
+    context: AgentContext,
+    config: AgentLoopConfig,
+    emit: AgentEventSink,
+    signal: Any,
+    stream_fn: StreamFn | None,
+) -> list[AgentMessage]:
+    """两个入口共享的启动流程；空 ``prompts`` 即 continue。"""
+    new_messages: list[AgentMessage] = list(prompts)
     current_context: AgentContext = {**context}
+    current_context["messages"] = [*context["messages"], *prompts]
 
     await maybe_await(emit({"type": "agent_start"}))
     await maybe_await(emit({"type": "turn_start"}))
+    for prompt in prompts:
+        await maybe_await(emit({"type": "message_start", "message": prompt}))
+        await maybe_await(emit({"type": "message_end", "message": prompt}))
 
     await run_loop(current_context, new_messages, config, signal, emit, stream_fn)
     return new_messages
@@ -210,7 +210,9 @@ async def run_loop(
 
             # ── 工具执行：并行或顺序，结果作为 toolResult 消息追加 ──
             # 检查工具调用
-            tool_calls = extract_tool_calls(message)
+            tool_calls = [
+                block for block in message["content"] if block["type"] == "toolCall"
+            ]
 
             tool_results: list[ToolResultMessage] = []
             has_more_tool_calls = False
@@ -221,7 +223,7 @@ async def run_loop(
                     await fail_tool_calls_from_truncated_message(tool_calls, emit)
                     if message["stopReason"] == "length"
                     else await execute_tool_calls(
-                        current_context, message, config, signal, emit
+                        current_context, message, tool_calls, config, signal, emit
                     )
                 )
                 tool_results.extend(executed_tool_batch["messages"])
@@ -240,6 +242,12 @@ async def run_loop(
                     }
                 )
             )
+
+            # 工具执行期间被中止：补齐未执行调用的错误结果后直接结束，
+            # 不再发起注定被中止的下一次模型请求。
+            if _is_aborted(signal):
+                await maybe_await(emit({"type": "agent_end", "messages": new_messages}))
+                return
 
             next_turn_context: ShouldStopAfterTurnContext = {
                 "message": message,
@@ -327,7 +335,7 @@ async def stream_assistant_response(
         llm_context["systemPrompt"] = system_prompt
     tools = context.get("tools")
     if tools is not None:
-        # AgentTool 是运行时对象，LLM 层（ai.utils.transcript）按 TypedDict 下标读取，必须在此转换。
+        # AgentTool 是运行时对象，LLM 层（ai.utils.text）按 TypedDict 下标读取，必须在此转换。
         llm_context["tools"] = [
             {
                 "name": tool.name,
@@ -358,6 +366,17 @@ async def stream_assistant_response(
 
     partial_message: AssistantMessage | None = None
     added_partial = False
+
+    async def finalize_response(final_message: AssistantMessage) -> AssistantMessage:
+        if added_partial:
+            context["messages"][-1] = final_message
+        else:
+            context["messages"].append(final_message)
+            await maybe_await(
+                emit({"type": "message_start", "message": {**final_message}})
+            )
+        await maybe_await(emit({"type": "message_end", "message": final_message}))
+        return final_message
 
     async for event in response:
         match event["type"]:
@@ -392,28 +411,53 @@ async def stream_assistant_response(
                         )
                     )
             case "done" | "error":
-                final_message: AssistantMessage = await response.result()
-                if added_partial:
-                    context["messages"][-1] = final_message
-                else:
-                    context["messages"].append(final_message)
-                if not added_partial:
-                    await maybe_await(
-                        emit({"type": "message_start", "message": {**final_message}})
-                    )
-                await maybe_await(
-                    emit({"type": "message_end", "message": final_message})
-                )
-                return final_message
+                return await finalize_response(await response.result())
 
-    final_message = await response.result()
-    if added_partial:
-        context["messages"][-1] = final_message
-    else:
-        context["messages"].append(final_message)
-        await maybe_await(emit({"type": "message_start", "message": {**final_message}}))
-    await maybe_await(emit({"type": "message_end", "message": final_message}))
-    return final_message
+    return await finalize_response(await response.result())
+
+
+async def emit_tool_execution_start(
+    tool_call: AgentToolCall, emit: AgentEventSink
+) -> None:
+    """发出 tool_execution_start 事件。"""
+    await maybe_await(
+        emit(
+            {
+                "type": "tool_execution_start",
+                "toolCallId": tool_call["id"],
+                "toolName": tool_call["name"],
+                "args": tool_call["arguments"],
+            }
+        )
+    )
+
+
+async def emit_failed_tool_calls(
+    tool_calls: list[AgentToolCall],
+    error_message: str,
+    emit: AgentEventSink,
+) -> list[ToolResultMessage]:
+    """为不会执行的工具调用补齐失败事件与 tool-result 消息。"""
+    messages: list[ToolResultMessage] = []
+    for tool_call in tool_calls:
+        await emit_tool_execution_start(tool_call, emit)
+        finalized = create_failed_tool_call(tool_call, error_message)
+        await emit_tool_execution_end(finalized, emit)
+        tool_result_message = create_tool_result_message(finalized)
+        await emit_tool_result_message(tool_result_message, emit)
+        messages.append(tool_result_message)
+    return messages
+
+
+def create_failed_tool_call(
+    tool_call: AgentToolCall, error_message: str
+) -> FinalizedToolCall:
+    """构造一个未执行工具调用的失败结果。"""
+    return {
+        "toolCall": tool_call,
+        "result": create_error_tool_result(error_message),
+        "isError": True,
+    }
 
 
 async def fail_tool_calls_from_truncated_message(
@@ -427,26 +471,14 @@ async def fail_tool_calls_from_truncated_message(
     """
     messages: list[ToolResultMessage] = []
     for tool_call in tool_calls:
-        await maybe_await(
-            emit(
-                {
-                    "type": "tool_execution_start",
-                    "toolCallId": tool_call["id"],
-                    "toolName": tool_call["name"],
-                    "args": tool_call["arguments"],
-                }
-            )
+        await emit_tool_execution_start(tool_call, emit)
+        # 该文案是给模型看的重发指令，与源码保持一致。
+        finalized = create_failed_tool_call(
+            tool_call,
+            f'Tool call "{tool_call["name"]}" was not executed: the response hit '
+            "the output token limit, so its arguments may be truncated. "
+            "Re-issue the tool call with complete arguments.",
         )
-        finalized: FinalizedToolCall = {
-            "toolCall": tool_call,
-            # 该文案是给模型看的重发指令，与源码保持一致。
-            "result": create_error_tool_result(
-                f'Tool call "{tool_call["name"]}" was not executed: the response hit '
-                "the output token limit, so its arguments may be truncated. "
-                "Re-issue the tool call with complete arguments."
-            ),
-            "isError": True,
-        }
         await emit_tool_execution_end(finalized, emit)
         tool_result_message = create_tool_result_message(finalized)
         await emit_tool_result_message(tool_result_message, emit)
@@ -457,30 +489,26 @@ async def fail_tool_calls_from_truncated_message(
 async def execute_tool_calls(
     current_context: AgentContext,
     assistant_message: AssistantMessage,
+    tool_calls: list[AgentToolCall],
     config: AgentLoopConfig,
     signal: Any,
     emit: AgentEventSink,
 ) -> ExecutedToolBatch:
     """按配置选择顺序或并行方式执行工具调用。"""
-    tool_calls = extract_tool_calls(assistant_message)
-    tools = current_context.get("tools") or []
-
-    def _tool_execution_mode(tool_call: AgentToolCall) -> str | None:
-        tool = next(
-            (candidate for candidate in tools if candidate.name == tool_call["name"]),
-            None,
-        )
-        return getattr(tool, "execution_mode", None) if tool is not None else None
-
+    # 与源码的 ``tools.find(...)`` 一致：重名时保留先出现的工具。
+    tools: dict[str, AgentTool] = {}
+    for tool in current_context.get("tools") or []:
+        tools.setdefault(tool.name, tool)
     has_sequential_tool_call = any(
-        _tool_execution_mode(tool_call) == "sequential" for tool_call in tool_calls
+        getattr(tools.get(tool_call["name"]), "execution_mode", None) == "sequential"
+        for tool_call in tool_calls
     )
     if config.get("toolExecution") == "sequential" or has_sequential_tool_call:
         return await execute_tool_calls_sequential(
-            current_context, assistant_message, tool_calls, config, signal, emit
+            current_context, assistant_message, tool_calls, tools, config, signal, emit
         )
     return await execute_tool_calls_parallel(
-        current_context, assistant_message, tool_calls, config, signal, emit
+        current_context, assistant_message, tool_calls, tools, config, signal, emit
     )
 
 
@@ -492,6 +520,7 @@ async def execute_tool_calls_sequential(
     current_context: AgentContext,
     assistant_message: AssistantMessage,
     tool_calls: list[AgentToolCall],
+    tools: dict[str, AgentTool],
     config: AgentLoopConfig,
     signal: Any,
     emit: AgentEventSink,
@@ -500,20 +529,11 @@ async def execute_tool_calls_sequential(
     finalized_calls: list[FinalizedToolCall] = []
     messages: list[ToolResultMessage] = []
 
-    for tool_call in tool_calls:
-        await maybe_await(
-            emit(
-                {
-                    "type": "tool_execution_start",
-                    "toolCallId": tool_call["id"],
-                    "toolName": tool_call["name"],
-                    "args": tool_call["arguments"],
-                }
-            )
-        )
+    for index, tool_call in enumerate(tool_calls):
+        await emit_tool_execution_start(tool_call, emit)
 
         preparation = await prepare_tool_call(
-            current_context, assistant_message, tool_call, config, signal
+            current_context, assistant_message, tool_call, tools, config, signal
         )
         if preparation["kind"] == "immediate":
             finalized: FinalizedToolCall = {
@@ -539,6 +559,13 @@ async def execute_tool_calls_sequential(
         messages.append(tool_result_message)
 
         if _is_aborted(signal):
+            # 每个 assistant tool call 都必须有对应的 toolResult，否则后续
+            # 请求会被 provider 拒绝；未执行的调用统一补成中止错误。
+            messages.extend(
+                await emit_failed_tool_calls(
+                    tool_calls[index + 1 :], "Operation aborted", emit
+                )
+            )
             break
 
     return {
@@ -551,27 +578,20 @@ async def execute_tool_calls_parallel(
     current_context: AgentContext,
     assistant_message: AssistantMessage,
     tool_calls: list[AgentToolCall],
+    tools: dict[str, AgentTool],
     config: AgentLoopConfig,
     signal: Any,
     emit: AgentEventSink,
 ) -> ExecutedToolBatch:
     """启动工具调用协程后统一等待并汇总结果。"""
-    finalized_calls: list[FinalizedToolCall | Awaitable[FinalizedToolCall]] = []
+    finalized_calls: list[Awaitable[FinalizedToolCall]] = []
+    remaining_start = len(tool_calls)
 
-    for tool_call in tool_calls:
-        await maybe_await(
-            emit(
-                {
-                    "type": "tool_execution_start",
-                    "toolCallId": tool_call["id"],
-                    "toolName": tool_call["name"],
-                    "args": tool_call["arguments"],
-                }
-            )
-        )
+    for index, tool_call in enumerate(tool_calls):
+        await emit_tool_execution_start(tool_call, emit)
 
         preparation = await prepare_tool_call(
-            current_context, assistant_message, tool_call, config, signal
+            current_context, assistant_message, tool_call, tools, config, signal
         )
         if preparation["kind"] == "immediate":
             finalized: FinalizedToolCall = {
@@ -580,8 +600,9 @@ async def execute_tool_calls_parallel(
                 "isError": preparation["isError"],
             }
             await emit_tool_execution_end(finalized, emit)
-            finalized_calls.append(finalized)
+            finalized_calls.append(_completed(finalized))
             if _is_aborted(signal):
+                remaining_start = index + 1
                 break
             continue
 
@@ -591,6 +612,12 @@ async def execute_tool_calls_parallel(
         async def _run(
             preparation: PreparedToolCallPreparation = preparation,
         ) -> FinalizedToolCall:
+            if _is_aborted(signal):
+                finalized = create_failed_tool_call(
+                    preparation["toolCall"], "Operation aborted"
+                )
+                await emit_tool_execution_end(finalized, emit)
+                return finalized
             executed = await execute_prepared_tool_call(preparation, signal, emit)
             finalized_result = await finalize_executed_tool_call(
                 current_context,
@@ -605,31 +632,32 @@ async def execute_tool_calls_parallel(
 
         finalized_calls.append(_run())
         if _is_aborted(signal):
+            remaining_start = index + 1
             break
 
-    # ``finalized_calls`` 中既有已完成的立即结果，也有待 await 的协程；
-    # 源码正是这样对两者统一处理的。
-    async def _resolve(
-        entry: FinalizedToolCall | Awaitable[FinalizedToolCall],
-    ) -> FinalizedToolCall:
-        # TypedDict 与 Awaitable 在运行时都可能表现为 dict，ty 无法据此收窄。
-        if isinstance(entry, dict):
-            return cast("FinalizedToolCall", entry)
-        return await cast("Awaitable[FinalizedToolCall]", entry)
-
-    ordered_finalized_calls = await asyncio.gather(
-        *(_resolve(entry) for entry in finalized_calls)
-    )
+    ordered_finalized_calls = await asyncio.gather(*finalized_calls)
     messages: list[ToolResultMessage] = []
     for finalized in ordered_finalized_calls:
         tool_result_message = create_tool_result_message(finalized)
         await emit_tool_result_message(tool_result_message, emit)
         messages.append(tool_result_message)
 
+    if _is_aborted(signal):
+        messages.extend(
+            await emit_failed_tool_calls(
+                tool_calls[remaining_start:], "Operation aborted", emit
+            )
+        )
+
     return {
         "messages": messages,
         "terminate": should_terminate_tool_batch(list(ordered_finalized_calls)),
     }
+
+
+async def _completed(result: FinalizedToolCall) -> FinalizedToolCall:
+    """把立即完成的工具结果包装成 awaitable，统一 gather 的处理路径。"""
+    return result
 
 
 def should_terminate_tool_batch(finalized_calls: list[FinalizedToolCall]) -> bool:
@@ -656,14 +684,12 @@ async def prepare_tool_call(
     current_context: AgentContext,
     assistant_message: AssistantMessage,
     tool_call: AgentToolCall,
+    tools: dict[str, AgentTool],
     config: AgentLoopConfig,
     signal: Any,
 ) -> ToolCallPreparation:
     """校验参数、运行 before_tool_call，返回可执行或立即错误。"""
-    tools = current_context.get("tools") or []
-    tool = next(
-        (candidate for candidate in tools if candidate.name == tool_call["name"]), None
-    )
+    tool = tools.get(tool_call["name"])
     if tool is None:
         return {
             "kind": "immediate",
@@ -731,41 +757,63 @@ async def execute_prepared_tool_call(
     signal: Any,
     emit: AgentEventSink,
 ) -> ToolCallExecution:
-    """调用工具的 execute，并把异常编码为错误结果。"""
-    update_events: list[Any] = []
+    """调用工具的 execute，并把异常编码为错误结果。
+
+    ``on_update`` 是同步回调，但截断事件必须按产生顺序逐个 await。用后台
+    排空任务立即消费更新，避免工具跑完后才把全部事件一次性推给订阅者。
+    """
+    updates: asyncio.Queue[AgentEvent | None] = asyncio.Queue()
     accepting_updates = True
+
+    async def drain_updates() -> None:
+        while True:
+            event = await updates.get()
+            if event is None:
+                return
+            await maybe_await(emit(event))
 
     def on_update(partial_result: AgentToolResult) -> None:
         nonlocal accepting_updates
         if not accepting_updates:
             return
-        update_events.append(
-            emit(
-                {
-                    "type": "tool_execution_update",
-                    "toolCallId": prepared["toolCall"]["id"],
-                    "toolName": prepared["toolCall"]["name"],
-                    "args": prepared["toolCall"]["arguments"],
-                    "partialResult": partial_result,
-                }
-            )
+        updates.put_nowait(
+            {
+                "type": "tool_execution_update",
+                "toolCallId": prepared["toolCall"]["id"],
+                "toolName": prepared["toolCall"]["name"],
+                "args": prepared["toolCall"]["arguments"],
+                "partialResult": partial_result,
+            }
         )
 
+    drain_task = asyncio.create_task(drain_updates())
+    result: AgentToolResult
+    is_error: bool
+    started_at = time.monotonic()
     try:
-        result = await prepared["tool"].execute(
-            prepared["toolCall"]["id"], prepared["args"], signal, on_update
-        )
-        accepting_updates = False
-        for update in update_events:
-            await maybe_await(update)
-        return {"result": result, "isError": False}
-    except Exception as error:  # noqa: BLE001 - 工具执行失败编码为错误结果
-        accepting_updates = False
-        for update in update_events:
-            await maybe_await(update)
-        return {"result": create_error_tool_result(str(error)), "isError": True}
+        try:
+            result = await prepared["tool"].execute(
+                prepared["toolCall"]["id"], prepared["args"], signal, on_update
+            )
+            duration_ms = round((time.monotonic() - started_at) * 1000)
+            is_error = result.get("isError") is True
+        except Exception as error:  # noqa: BLE001 - 工具执行失败编码为错误结果
+            duration_ms = round((time.monotonic() - started_at) * 1000)
+            result = create_error_tool_result(str(error))
+            is_error = True
     finally:
         accepting_updates = False
+        updates.put_nowait(None)
+
+    try:
+        await drain_task
+    except Exception as error:  # noqa: BLE001 - 更新事件失败编码为错误结果
+        return {
+            "result": create_error_tool_result(str(error)),
+            "isError": True,
+            "durationMs": duration_ms,
+        }
+    return {"result": result, "isError": is_error, "durationMs": duration_ms}
 
 
 async def finalize_executed_tool_call(
@@ -803,6 +851,15 @@ async def finalize_executed_tool_call(
                 details = after_result.get("details")
                 if details is not None:
                     patched["details"] = details
+                structured_content = after_result.get("structuredContent")
+                if structured_content is not None:
+                    patched["structuredContent"] = structured_content
+                elif content is not None:
+                    # content 被替换但 structuredContent 没跟上时，旧值可能已不再匹配。
+                    patched.pop("structuredContent", None)
+                usage = after_result.get("usage")
+                if usage is not None:
+                    patched["usage"] = usage
                 terminate = after_result.get("terminate")
                 if terminate is not None:
                     patched["terminate"] = terminate
@@ -814,7 +871,13 @@ async def finalize_executed_tool_call(
             result = create_error_tool_result(str(error))
             is_error = True
 
-    return {"toolCall": prepared["toolCall"], "result": result, "isError": is_error}
+    finalized: FinalizedToolCall = {
+        "toolCall": prepared["toolCall"],
+        "result": result,
+        "isError": is_error,
+        "durationMs": executed["durationMs"],
+    }
+    return finalized
 
 
 def create_error_tool_result(message: str) -> AgentToolResult:
@@ -826,30 +889,37 @@ async def emit_tool_execution_end(
     finalized: FinalizedToolCall, emit: AgentEventSink
 ) -> None:
     """发出 tool_execution_end 事件。"""
-    await maybe_await(
-        emit(
-            {
-                "type": "tool_execution_end",
-                "toolCallId": finalized["toolCall"]["id"],
-                "toolName": finalized["toolCall"]["name"],
-                "result": finalized["result"],
-                "isError": finalized["isError"],
-            }
-        )
-    )
+    event: ToolExecutionEndEvent = {
+        "type": "tool_execution_end",
+        "toolCallId": finalized["toolCall"]["id"],
+        "toolName": finalized["toolCall"]["name"],
+        "result": finalized["result"],
+        "isError": finalized["isError"],
+    }
+    duration_ms = finalized.get("durationMs")
+    if duration_ms is not None:
+        event["durationMs"] = duration_ms
+    await maybe_await(emit(event))
 
 
 def create_tool_result_message(finalized: FinalizedToolCall) -> ToolResultMessage:
     """把最终工具结果转换为 toolResult 消息。"""
-    return {
+    message: ToolResultMessage = {
         "role": "toolResult",
         "toolCallId": finalized["toolCall"]["id"],
         "toolName": finalized["toolCall"]["name"],
-        "content": finalized["result"]["content"],
+        "content": finalized["result"].get("content") or [],
         "details": finalized["result"].get("details"),
         "isError": finalized["isError"],
         "timestamp": now_ms(),
     }
+    usage = finalized["result"].get("usage")
+    if usage is not None:
+        message["usage"] = usage
+    duration_ms = finalized.get("durationMs")
+    if duration_ms is not None:
+        message["durationMs"] = duration_ms
+    return message
 
 
 async def emit_tool_result_message(

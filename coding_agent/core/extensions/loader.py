@@ -17,8 +17,8 @@ from typing import Any, cast
 # （changelog 又会导入包的 config），因此在 utils 包之前导入 config 模块会触发
 # 那个既有的循环。
 from ...utils.paths import resolve_path
-from ..event_bus import EventBus, create_event_bus
-from ..source_info import SourceInfoOptions, create_synthetic_source_info
+from ..runtime import EventBus, create_event_bus
+from ..workspace import SourceInfoOptions, create_synthetic_source_info
 from .types import (
     ExecOptions,
     Extension,
@@ -127,8 +127,8 @@ class _ExtensionAPI:
             **options,
         }
         default = options.get("default")
-        if default is not None and name not in self._runtime.flagValues:
-            self._runtime.flagValues[name] = default
+        if default is not None and name not in self._runtime.get_flag_values():
+            self._runtime.set_flag_value(name, default)
 
     def registerMessageRenderer(  # noqa: N802 - 扩展 API/协议名
         self,
@@ -144,7 +144,7 @@ class _ExtensionAPI:
         self._runtime.assertActive()
         if name not in self._extension["flags"]:
             return None
-        return self._runtime.flagValues.get(name)
+        return self._runtime.get_flag_value(name)
 
     # ---------------------------------------------------------------- actions
 
@@ -176,7 +176,7 @@ class _ExtensionAPI:
         self, command: str, args: list[str], options: Any = None
     ) -> Awaitable[Any]:
         self._runtime.assertActive()
-        from ..exec import exec_command
+        from ..runtime import exec_command
 
         cwd_option = (
             options.get("cwd")

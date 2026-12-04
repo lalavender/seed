@@ -382,3 +382,9 @@ def test_matches_apple_terminal_shift_enter_sequence() -> None:
     # UnixTerminal rewrites Return to this CSI-u sequence when Shift is held.
     assert matches_key("\x1b[13;2u", "shift+enter") is True
     assert matches_key("\x1b[57414;2u", "shift+enter") is True
+
+
+def test_matches_plus_symbol_key() -> None:
+    assert matches_key("+", "+") is True
+    assert matches_key("\x1b[43;2u", "shift++") is True
+    assert matches_key("\x1b[43;5u", "ctrl++") is True

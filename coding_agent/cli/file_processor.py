@@ -7,11 +7,14 @@ from pathlib import Path
 from typing import TypedDict
 
 from ai import ImageContent
-from coding_agent.core.tools.path_utils import resolve_read_path
-from coding_agent.utils.ansi import chalk
-from coding_agent.utils.image_resize import format_dimension_note, resize_image
-from coding_agent.utils.mime import detect_supported_image_mime_type_from_file
+from coding_agent.core.tools.support.tool_paths import resolve_read_path
+from coding_agent.utils.image import (
+    detect_supported_image_mime_type_from_file,
+    format_dimension_note,
+    resize_image,
+)
 from coding_agent.utils.paths import resolve_path
+from coding_agent.utils.text import chalk
 
 
 class ProcessedFiles(TypedDict):

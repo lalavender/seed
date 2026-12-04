@@ -35,7 +35,7 @@ def test_focused_input_receives_keys_and_submits():
         tui = TUI(terminal)
         field = Input()
         submitted: list[str] = []
-        field.on_submit = submitted.append
+        field.set_on_submit(submitted.append)
         tui.add_child(field)
         tui.set_focus(field)
         tui.start()
@@ -73,7 +73,7 @@ def test_select_list_keyboard_navigation_in_tui():
                 },
             )(),  # type: ignore[arg-type]
         )
-        select.on_select = selected.append
+        select.set_on_select(selected.append)
         tui.add_child(select)
         tui.set_focus(select)
         tui.start()

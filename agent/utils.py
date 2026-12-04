@@ -11,8 +11,8 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from ai.utils.clock import iso_now as iso_now
-from ai.utils.clock import now_ms as now_ms
+from ai.utils.async_utils import iso_now as iso_now
+from ai.utils.async_utils import now_ms as now_ms
 
 _pending_tasks: set[asyncio.Task] = set()
 
@@ -78,7 +78,7 @@ def parse_iso_ms(timestamp: str) -> int:
     try:
         # fromisoformat 从 3.11 起原生接受结尾的 ``Z``。
         parsed = datetime.fromisoformat(timestamp)
-    except ValueError:
+    except TypeError, ValueError, OverflowError:
         return 0
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
