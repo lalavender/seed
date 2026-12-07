@@ -5,7 +5,7 @@ import re
 import threading
 from typing import TYPE_CHECKING
 
-from coding_agent.modes.interactive.theme.theme import theme
+from coding_agent.theme import theme
 from ui.tui import Component
 
 from .....utils.text import RESET_ALL

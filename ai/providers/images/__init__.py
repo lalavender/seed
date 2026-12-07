@@ -1,1 +1,1 @@
-"""内置图片 API provider。"""
+"""内置图片 API provider."""

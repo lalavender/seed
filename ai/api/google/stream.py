@@ -1,4 +1,4 @@
-"""Google Gemini 与 Vertex 共用的请求构建、SSE 解析和 assistant 事件流。"""
+"""Google Gemini 与 Vertex 共用的请求构建、SSE 解析和 assistant 事件流."""
 
 import asyncio
 import json
@@ -57,7 +57,7 @@ tool_call_counter = 0
 
 @dataclass(frozen=True)
 class GoogleProtocol:
-    """同一流引擎下的 Gemini / Vertex 差异。"""
+    """同一流引擎下的 Gemini / Vertex 差异."""
 
     api: str
     error_label: str
@@ -71,7 +71,7 @@ def build_params(
     options: dict[str, Any] | None,
     automatic_continuation: bool,
 ) -> dict[str, Any]:
-    """构建 ``GenerateContentParameters`` 形状（包含 ``config``）。"""
+    """构建 ``GenerateContentParameters`` 形状（包含 ``config``）."""
     options = options or {}
     contents = convert_messages(model, context)
     initial_system_message = get_initial_system_message(context["messages"])
@@ -102,7 +102,11 @@ def build_params(
     if system_instruction:
         config["systemInstruction"] = sanitize_surrogates(system_instruction)
     if current_tools:
-        config["tools"] = convert_tools(current_tools, False, supports_strict_mode)
+        config["tools"] = convert_tools(
+            current_tools,
+            use_parameters=False,
+            supports_strict_mode=supports_strict_mode,
+        )
     if function_calling_mode is not None:
         config["toolConfig"] = {
             "functionCallingConfig": {"mode": function_calling_mode}
@@ -137,7 +141,7 @@ def build_params(
 
 
 def to_request_body(params: dict[str, Any]) -> dict[str, Any]:
-    """把 ``GenerateContentParameters`` 转换为 REST 请求体。"""
+    """把 ``GenerateContentParameters`` 转换为 REST 请求体."""
     config: dict[str, Any] = params.get("config") or {}
     body: dict[str, Any] = {"contents": params.get("contents") or []}
     if system_instruction_value := config.get("systemInstruction"):
@@ -183,7 +187,7 @@ def stream(
     protocol: GoogleProtocol,
     request_for: GoogleRequestFactory,
 ) -> AssistantMessageEventStream:
-    """流式传输 Gemini 响应。"""
+    """流式传输 Gemini 响应."""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     normalized_context = collapse_system_messages(context)

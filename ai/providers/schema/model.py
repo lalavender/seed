@@ -1,4 +1,4 @@
-"""为模型元数据构建 JSON Schema。Python 类型见 :mod:`ai.types`，schema 与类型由人工保持同步。"""
+"""为模型元数据构建 JSON Schema。Python 类型见 :mod:`ai.types`，schema 与类型由人工保持同步."""
 
 from collections.abc import Mapping
 from typing import Any

@@ -1143,7 +1143,14 @@ AuthCredential = dict[str, Any]
 
 AuthStorageData = dict[str, AuthCredential]
 
-AuthSource = str  # "stored" | "runtime" | "environment" | "fallback" | "models_json_key" | "models_json_command"
+AuthSource = Literal[
+    "stored",
+    "runtime",
+    "environment",
+    "fallback",
+    "models_json_key",
+    "models_json_command",
+]
 
 
 class AuthStatus(TypedDict, total=False):

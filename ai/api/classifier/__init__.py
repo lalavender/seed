@@ -1,4 +1,4 @@
-"""分类器协议适配器组；按 model.api 分派到具体实现。"""
+"""分类器协议适配器组；按 model.api 分派到具体实现."""
 
 from collections.abc import Awaitable
 from typing import Any, cast
@@ -23,7 +23,7 @@ def classify(
     context: ClassifierContext,
     options: ClassifierOptions | None = None,
 ) -> Awaitable[ClassifierResult]:
-    """按 model.api 分类输入。"""
+    """按 model.api 分类输入."""
     module = _MODULES.get(model["api"])
     if module is None:
         raise RuntimeError(f"Unsupported classifier API: {model['api']}")

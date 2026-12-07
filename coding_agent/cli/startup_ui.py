@@ -9,6 +9,17 @@ import asyncio
 import os
 from typing import TypedDict
 
+from coding_agent.theme import (
+    Theme,
+    detect_terminal_background_from_env,
+    detect_terminal_theme_for_auto,
+    init_theme,
+    load_theme_from_path,
+    parse_auto_theme_setting,
+    resolve_theme_setting,
+    set_registered_themes,
+    set_theme,
+)
 from ui.tui import TUI, ProcessTerminal, set_keybindings
 
 from ..app_config import (
@@ -20,6 +31,7 @@ from ..app_config import (
     get_settings_path,
 )
 from ..core.package_manager import DefaultPackageManager, ResolvedResource
+from ..core.package_sources import MissingSourceAction
 from ..core.settings import SettingsManager
 from ..core.workspace import KeybindingsManager
 from ..env import experimental_features_enabled
@@ -32,17 +44,6 @@ from ..modes.interactive.components.selectors.extension_selector import (
 from ..modes.interactive.components.selectors.first_time_setup import (
     FirstTimeSetupComponent,
     FirstTimeSetupResult,
-)
-from ..modes.interactive.theme.theme import (
-    Theme,
-    detect_terminal_background_from_env,
-    detect_terminal_theme_for_auto,
-    init_theme,
-    load_theme_from_path,
-    parse_auto_theme_setting,
-    resolve_theme_setting,
-    set_registered_themes,
-    set_theme,
 )
 
 OFFICIAL_PACKAGE_NAME = "seed"
@@ -110,7 +111,7 @@ async def load_startup_themes(settings_manager: SettingsManager) -> list[Theme]:
         }
     )
 
-    async def _skip(_source: str) -> str:
+    async def _skip(_source: str) -> MissingSourceAction:
         return "skip"
 
     resolved_paths = await package_manager.resolve(_skip)

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any, Literal, TypedDict
 
+from coding_agent.theme import theme
 from ui.tui import (
     Container,
     Focusable,
@@ -14,7 +15,6 @@ from ui.tui import (
 )
 
 from .....core.model_access import AuthStatus, AuthStorageLike
-from ...theme.theme import theme
 from ..layout.dynamic_border import DynamicBorder
 
 

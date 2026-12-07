@@ -6,13 +6,13 @@ from collections.abc import Callable
 
 from ai.oauth import OAuthDeviceCodeInfo, get_o_auth_providers
 from ai.utils.abort import AbortController, AbortSignal
+from coding_agent.keybinding_hints import key_hint
+from coding_agent.theme import theme
 from ui.tui import TUI, Container, Focusable, Input, Spacer, Text, get_keybindings
 
 from ....utils.open_browser import open_browser
 from ....utils.text import BEL, OSC8_CLOSE, OSC8_OPEN
-from ..theme.theme import theme
 from .layout.dynamic_border import DynamicBorder
-from .tool_ui.keybinding_hints import key_hint
 
 
 class LoginDialogComponent(Container, Focusable):

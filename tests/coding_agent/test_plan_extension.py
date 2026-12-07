@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import get_type_hints
 
 from agent.harness.session import SessionManager
 from ai.providers.faux import (
@@ -16,6 +17,7 @@ from ai.providers.faux import (
 )
 from ai.types import Model
 from coding_agent.core.agent_session import AgentSession
+from coding_agent.core.extensions.types import ExtensionAPI
 from coding_agent.core.model_access import ModelRegistry
 from coding_agent.core.resources import DefaultResourceLoader
 from coding_agent.core.session import AuthStorage, create_agent_session
@@ -291,6 +293,15 @@ class TestPlanExtension:
 
     def test_tool_blocking(self) -> None:
         asyncio.run(_assert_tool_blocking())
+
+    def test_extension_annotations_resolve(self) -> None:
+        # 不写 future 版的 annotations 导入时，函数注解在运行时要能求值；
+        # 事件类型必须从 ``coding_agent.core.extensions.types`` 运行时导入，不能藏在
+        # ``TYPE_CHECKING`` 块里，否则 ``get_type_hints`` 抛 ``NameError``。
+        module, _api = _load_extension("plan_annotations_probe")
+        hints = get_type_hints(module.extension)
+        assert hints["api"] is ExtensionAPI
+        assert hints["return"] is type(None)
 
 
 class TestPlanModeEnforcement:

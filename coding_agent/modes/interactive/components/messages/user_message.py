@@ -1,6 +1,6 @@
 """用户消息组件。"""
 
-from coding_agent.modes.interactive.theme.theme import get_markdown_theme, theme
+from coding_agent.theme import get_markdown_theme, theme
 from ui.tui import (
     Box,
     Container,

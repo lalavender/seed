@@ -1,0 +1,357 @@
+{
+  "editor": [
+    {
+      "input": "",
+      "keys": [],
+      "width": 20,
+      "expected": {
+        "text": "",
+        "cursor": {
+          "line": 0,
+          "col": 0
+        },
+        "lines": [
+          "────────────────────",
+          "\u001b[7m \u001b[0m                   ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "hello",
+      "keys": [],
+      "width": 20,
+      "expected": {
+        "text": "hello",
+        "cursor": {
+          "line": 0,
+          "col": 5
+        },
+        "lines": [
+          "────────────────────",
+          "hello\u001b[7m \u001b[0m              ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "hello",
+      "keys": [
+        "!"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "hello!",
+        "cursor": {
+          "line": 0,
+          "col": 6
+        },
+        "lines": [
+          "────────────────────",
+          "hello!\u001b[7m \u001b[0m             ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "abc",
+      "keys": [
+        "\u001b[D",
+        "X"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "abXc",
+        "cursor": {
+          "line": 0,
+          "col": 3
+        },
+        "lines": [
+          "────────────────────",
+          "abX\u001b[7mc\u001b[0m                ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "abc",
+      "keys": [
+        "\u0001",
+        "Z"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "Zabc",
+        "cursor": {
+          "line": 0,
+          "col": 1
+        },
+        "lines": [
+          "────────────────────",
+          "Z\u001b[7ma\u001b[0mbc                ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "abc",
+      "keys": [
+        "\u0005",
+        "Z"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "abcZ",
+        "cursor": {
+          "line": 0,
+          "col": 4
+        },
+        "lines": [
+          "────────────────────",
+          "abcZ\u001b[7m \u001b[0m               ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "line1\nline2",
+      "keys": [
+        "\u001b[A"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "line1\nline2",
+        "cursor": {
+          "line": 0,
+          "col": 5
+        },
+        "lines": [
+          "────────────────────",
+          "line1\u001b[7m \u001b[0m              ",
+          "line2               ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "",
+      "keys": [
+        "a",
+        "b",
+        "c",
+        ""
+      ],
+      "width": 20,
+      "expected": {
+        "text": "ab",
+        "cursor": {
+          "line": 0,
+          "col": 2
+        },
+        "lines": [
+          "────────────────────",
+          "ab\u001b[7m \u001b[0m                 ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "中文输入测试",
+      "keys": [],
+      "width": 20,
+      "expected": {
+        "text": "中文输入测试",
+        "cursor": {
+          "line": 0,
+          "col": 6
+        },
+        "lines": [
+          "────────────────────",
+          "中文输入测试\u001b[7m \u001b[0m       ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "中文",
+      "keys": [
+        "字"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "中文字",
+        "cursor": {
+          "line": 0,
+          "col": 3
+        },
+        "lines": [
+          "────────────────────",
+          "中文字\u001b[7m \u001b[0m             ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "a very long line that will wrap around",
+      "keys": [],
+      "width": 12,
+      "expected": {
+        "text": "a very long line that will wrap around",
+        "cursor": {
+          "line": 0,
+          "col": 38
+        },
+        "lines": [
+          "────────────",
+          "a very      ",
+          "long line   ",
+          "that will   ",
+          "wrap around\u001b[7m \u001b[0m",
+          "────────────"
+        ]
+      }
+    },
+    {
+      "input": "a very long line that will wrap around",
+      "keys": [],
+      "width": 6,
+      "expected": {
+        "text": "a very long line that will wrap around",
+        "cursor": {
+          "line": 0,
+          "col": 38
+        },
+        "lines": [
+          "───\u001b[0m...\u001b[0m",
+          "long  ",
+          "line  ",
+          "that  ",
+          "will  ",
+          "wrap  ",
+          "aroun ",
+          "d\u001b[7m \u001b[0m    ",
+          "──────"
+        ]
+      }
+    },
+    {
+      "input": "hello world",
+      "keys": [
+        "\u000b"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "hello world",
+        "cursor": {
+          "line": 0,
+          "col": 11
+        },
+        "lines": [
+          "────────────────────",
+          "hello world\u001b[7m \u001b[0m        ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "hello world",
+      "keys": [
+        "\u0015"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "",
+        "cursor": {
+          "line": 0,
+          "col": 0
+        },
+        "lines": [
+          "────────────────────",
+          "\u001b[7m \u001b[0m                   ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "one\ntwo",
+      "keys": [
+        "\u001b[A",
+        "\u001b[A"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "one\ntwo",
+        "cursor": {
+          "line": 0,
+          "col": 0
+        },
+        "lines": [
+          "────────────────────",
+          "\u001b[7mo\u001b[0mne                 ",
+          "two                 ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "abc def ghi",
+      "keys": [
+        "\u0017"
+      ],
+      "width": 20,
+      "expected": {
+        "text": "abc def ",
+        "cursor": {
+          "line": 0,
+          "col": 8
+        },
+        "lines": [
+          "────────────────────",
+          "abc def \u001b[7m \u001b[0m           ",
+          "────────────────────"
+        ]
+      }
+    },
+    {
+      "input": "test",
+      "keys": [
+        "\u001b[Z"
+      ],
+      "width": 8,
+      "expected": {
+        "text": "test",
+        "cursor": {
+          "line": 0,
+          "col": 4
+        },
+        "lines": [
+          "────────",
+          "test\u001b[7m \u001b[0m   ",
+          "────────"
+        ]
+      }
+    },
+    {
+      "input": "",
+      "keys": [
+        "x",
+        "y",
+        "\u001b[D",
+        "z"
+      ],
+      "width": 10,
+      "expected": {
+        "text": "xzy",
+        "cursor": {
+          "line": 0,
+          "col": 2
+        },
+        "lines": [
+          "──────────",
+          "xz\u001b[7my\u001b[0m       ",
+          "──────────"
+        ]
+      }
+    }
+  ]
+}

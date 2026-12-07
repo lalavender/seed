@@ -1,4 +1,4 @@
-"""跨 provider 消息归一化：不支持的图片降级为占位文本，其他模型的 thinking 被丢弃，工具调用 ID 按 provider 归一化，孤立的工具调用获得合成错误结果。"""
+"""跨 provider 消息归一化：不支持的图片降级为占位文本，其他模型的 thinking 被丢弃，工具调用 ID 按 provider 归一化，孤立的工具调用获得合成错误结果."""
 
 import time
 from collections.abc import Callable, Sequence
@@ -23,7 +23,7 @@ ERROR_TOOL_IMAGE_PLACEHOLDER = "(image attached after the tool results)"
 
 
 class SplitErrorToolResult(TypedDict):
-    """错误工具结果拆分为纯文本结果和要在结果之后发送的图片。"""
+    """错误工具结果拆分为纯文本结果和要在结果之后发送的图片."""
 
     # 结果内容，其中每段连续图片替换为一条提示。
     content: list[TextContent]
@@ -35,7 +35,7 @@ class SplitErrorToolResult(TypedDict):
 def split_error_tool_result_images(
     msg: ToolResultMessage,
 ) -> SplitErrorToolResult | None:
-    """从错误工具结果中拆出图片。
+    """从错误工具结果中拆出图片.
 
     有些 API 拒绝错误结果中的图片（Anthropic，以及 Bedrock 上的 Claude）。把返回的内容作为工具结果发送，并把说明和图片放在该轮所有工具结果之后、同一条 user 消息中。
     """
@@ -111,7 +111,7 @@ def transform_messages(
     normalize_tool_call_id: Callable[[str, Model[Api], AssistantMessage], str]
     | None = None,
 ) -> list[Message]:
-    """为一次 provider 请求归一化对话记录。"""
+    """为一次 provider 请求归一化对话记录."""
     tool_call_id_map: dict[str, str] = {}
 
     # 归一化无类型调用方传来的内容

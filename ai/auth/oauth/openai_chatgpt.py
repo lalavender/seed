@@ -1,4 +1,4 @@
-"""OpenAI ChatGPT 的 OAuth 浏览器流程。"""
+"""OpenAI ChatGPT 的 OAuth 浏览器流程."""
 
 import asyncio
 import errno
@@ -46,12 +46,12 @@ SCOPE = f"openid profile email offline_access resource.invoke {DIRECT_TOKEN_SCOP
 EXPIRY_MARGIN_MS = 3 * 60 * 1000
 
 
-class AuthorizationResult(TypedDict):
+class AuthorizationResult(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     code: str
     clientId: str
 
 
-class TokenResponse(TypedDict, total=False):
+class TokenResponse(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     access_token: Any
     refresh_token: Any
     expires_in: Any
@@ -59,19 +59,21 @@ class TokenResponse(TypedDict, total=False):
     scope: Any
 
 
-class ChatGPTTokenResponse(TypedDict):
+class ChatGPTTokenResponse(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     access: str
     refresh: str
     expires: float
 
 
-class ChatGPTCredential(OAuthCredential, total=False):
+class ChatGPTCredential(OAuthCredential, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     clientId: str
     scopes: list[str]
 
 
 @dataclass
 class CallbackServer:
+    """运行中的回调服务：监听器、结果 future 与待关闭的连接集合."""
+
     server: asyncio.AbstractServer
     result: asyncio.Future[AuthorizationResult]
     connections: set[asyncio.StreamWriter] = field(default_factory=set)
@@ -311,7 +313,7 @@ async def refresh_access_token(
 
 
 def agent_host_id(device_id: str | None) -> str:
-    """OpenAI 用稳定 URI（如 ``urn:uuid:<uuid>``）标识每个安装（“agent host”）。"""
+    """OpenAI 用稳定 URI（如 ``urn:uuid:<uuid>``）标识每个安装（“agent host”）."""
     if not device_id or not UUID_PATTERN.match(device_id):
         raise RuntimeError(
             "Sign in with ChatGPT requires a device ID (UUID) for this installation"

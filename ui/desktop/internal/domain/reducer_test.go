@@ -389,6 +389,205 @@ func TestReduceToolDiff(t *testing.T) {
 	}
 }
 
+// TestReduceSubagentEvent 覆盖子agent 事件：元数据只增不减，内部事件进入子会话自己的状态。
+func TestReduceSubagentEvent(t *testing.T) {
+	var s SessionState
+	s = Reduce(s, SubagentEvent{
+		ID:          "sub-1",
+		Description: "inspect the auth flow",
+		Status:      SubagentRunning,
+		SessionPath: "/tmp/parent.jsonl/sub-1.jsonl",
+	})
+	if len(s.Subagents) != 1 || s.Subagents[0].Description != "inspect the auth flow" ||
+		s.Subagents[0].SessionPath != "/tmp/parent.jsonl/sub-1.jsonl" {
+		t.Fatalf("首个事件未建立子agent：%+v", s.Subagents)
+	}
+	// 内部事件沿用主会话的归约：消息与工具都落到子会话自己的块里。
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentRunning, Event: MessageStarted{
+		Message: Message{Role: RoleAssistant, Text: "先看登录入口"},
+	}})
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentRunning, Event: ToolExecutionStarted{
+		ToolCallID: "call-1", ToolName: "read", Args: "path: a.py",
+	}})
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentRunning, Event: ToolExecutionEnded{
+		ToolCallID: "call-1", ToolName: "read", Output: "file contents",
+	}})
+	sub := s.Subagents[0]
+	if got := kinds(sub.State); !reflect.DeepEqual(got, []BlockKind{BlockAssistant, BlockTool}) {
+		t.Fatalf("子会话块类型 = %v，期望 [assistant tool]", got)
+	}
+	if sub.State.Blocks[1].ToolOutput != "file contents" || sub.State.Blocks[1].Tool != ToolCompleted {
+		t.Fatalf("子会话工具卡 = %+v", sub.State.Blocks[1])
+	}
+	// customEvent 是广播事件，不应留下永不清理的待响应请求。
+	if s.PendingUI != nil {
+		t.Fatalf("子agent 事件不应记待处理 UI 请求：%+v", s.PendingUI)
+	}
+	// 描述只在事件携带非空值时更新。
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentRunning})
+	if s.Subagents[0].Description != "inspect the auth flow" {
+		t.Fatalf("空描述覆盖了已有描述：%q", s.Subagents[0].Description)
+	}
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentFailed, Error: "子agent执行失败：boom"})
+	if s.Subagents[0].Status != SubagentFailed || s.Subagents[0].Error != "子agent执行失败：boom" {
+		t.Fatalf("失败状态未更新：%+v", s.Subagents[0])
+	}
+}
+
+// TestReduceSubagentModel 覆盖子agent 模型的合并：开始事件写入，后续事件不携带时保持，
+// 只带 provider/id 的更新不清空已有名字。
+func TestReduceSubagentModel(t *testing.T) {
+	var s SessionState
+	s = Reduce(s, SubagentEvent{
+		ID:     "sub-1",
+		Status: SubagentRunning,
+		Model:  &SubagentModel{Provider: "anthropic", ID: "claude-x", Name: "Claude X"},
+	})
+	sub := s.Subagents[0]
+	if sub.ModelProvider != "anthropic" || sub.ModelID != "claude-x" || sub.ModelName != "Claude X" {
+		t.Fatalf("开始事件的模型未保存：%+v", sub)
+	}
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentRunning, Event: MessageStarted{
+		Message: Message{Role: RoleAssistant, Text: "先看登录入口"},
+	}})
+	if s.Subagents[0].ModelID != "claude-x" || s.Subagents[0].ModelName != "Claude X" {
+		t.Fatalf("没有 model 的事件不应清空模型：%+v", s.Subagents[0])
+	}
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentRunning,
+		Model: &SubagentModel{Provider: "openai", ID: "gpt-x"}})
+	if s.Subagents[0].ModelProvider != "openai" || s.Subagents[0].ModelID != "gpt-x" ||
+		s.Subagents[0].ModelName != "Claude X" {
+		t.Fatalf("部分模型更新不符：%+v", s.Subagents[0])
+	}
+}
+
+// TestReduceSubagentParallel 覆盖并行：多个 ID 各自累积，互不覆盖。
+func TestReduceSubagentParallel(t *testing.T) {
+	var s SessionState
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Description: "读配置", Status: SubagentRunning})
+	s = Reduce(s, SubagentEvent{ID: "sub-2", Description: "跑测试", Status: SubagentRunning})
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentRunning,
+		Event: MessageEnded{Message: Message{Role: RoleAssistant, Text: "配置在 a.py"}}})
+	s = Reduce(s, SubagentEvent{ID: "sub-2", Status: SubagentRunning,
+		Event: ToolExecutionStarted{ToolCallID: "call-2", ToolName: "bash", Args: "go test ./..."}})
+	if len(s.Subagents) != 2 {
+		t.Fatalf("子agent 数 = %d，期望 2", len(s.Subagents))
+	}
+	if s.Subagents[0].ID != "sub-1" || s.Subagents[0].Description != "读配置" {
+		t.Fatalf("第一个子agent = %+v", s.Subagents[0])
+	}
+	if s.Subagents[1].ID != "sub-2" || s.Subagents[1].Description != "跑测试" {
+		t.Fatalf("第二个子agent = %+v", s.Subagents[1])
+	}
+	if got := kinds(s.Subagents[0].State); !reflect.DeepEqual(got, []BlockKind{BlockAssistant}) {
+		t.Fatalf("第一个子会话块类型 = %v，期望 [assistant]", got)
+	}
+	if got := kinds(s.Subagents[1].State); !reflect.DeepEqual(got, []BlockKind{BlockTool}) {
+		t.Fatalf("第二个子会话块类型 = %v，期望 [tool]", got)
+	}
+	if s.Subagents[0].State.Blocks[0].Text != "配置在 a.py" {
+		t.Fatalf("第一个子会话正文 = %q", s.Subagents[0].State.Blocks[0].Text)
+	}
+}
+
+// TestReduceSubagentsDiscovered 覆盖历史列表：只补缺失 ID，不覆盖 live 状态。
+func TestReduceSubagentsDiscovered(t *testing.T) {
+	var s SessionState
+	s = Reduce(s, SubagentEvent{ID: "sub-live", Description: "新任务", Status: SubagentRunning,
+		Event: MessageEnded{Message: Message{Role: RoleAssistant, Text: "live 输出"}}})
+	s = Reduce(s, SubagentsDiscovered{Items: []SubagentInfo{
+		{ID: "sub-live", Name: "旧描述", Status: SubagentCompleted, SessionPath: "/tmp/old.jsonl",
+			ModelProvider: "openai", ModelID: "gpt-old"},
+		{ID: "sub-history", Name: "历史任务", Status: SubagentCompleted, SessionPath: "/tmp/h.jsonl",
+			ModelProvider: "anthropic", ModelID: "claude-x"},
+		{ID: "", Name: "空 ID 应忽略", Status: SubagentCompleted},
+	}})
+	if len(s.Subagents) != 2 {
+		t.Fatalf("子agent 数 = %d，期望 2（空 ID 忽略）", len(s.Subagents))
+	}
+	live := s.Subagents[0]
+	if live.Description != "新任务" || live.Status != SubagentRunning || live.SessionPath != "" {
+		t.Fatalf("历史元数据覆盖了 live 状态：%+v", live)
+	}
+	if live.ModelID != "" || live.ModelProvider != "" {
+		t.Fatalf("历史模型覆盖了 live 模型：%+v", live)
+	}
+	history := s.Subagents[1]
+	if history.ID != "sub-history" || history.Description != "历史任务" ||
+		history.Status != SubagentCompleted || history.SessionPath != "/tmp/h.jsonl" {
+		t.Fatalf("历史子agent 未合并：%+v", history)
+	}
+	if history.ModelProvider != "anthropic" || history.ModelID != "claude-x" {
+		t.Fatalf("历史模型未合并：%+v", history)
+	}
+	if len(history.State.Blocks) != 0 || history.State.Stream != StreamIdle {
+		t.Fatalf("历史子agent 的空状态不符：%+v", history.State)
+	}
+	// 缺少 status 的历史项按已完成处理。
+	s = Reduce(s, SubagentsDiscovered{Items: []SubagentInfo{{ID: "sub-nostatus", Name: "无状态"}}})
+	if got := s.Subagents[2].Status; got != SubagentCompleted {
+		t.Fatalf("缺失状态 = %q，期望 completed", got)
+	}
+}
+
+// TestReduceSubagentHistory 覆盖历史消息还原与加载失败。
+func TestReduceSubagentHistory(t *testing.T) {
+	var s SessionState
+	s = Reduce(s, SubagentsDiscovered{Items: []SubagentInfo{
+		{ID: "sub-1", Name: "历史任务", Status: SubagentCompleted, SessionPath: "/tmp/s1.jsonl"},
+	}})
+	s = Reduce(s, SubagentHistoryLoaded{ID: "sub-1", Messages: []Message{
+		{Role: RoleUser, Text: "看看配置"},
+		{Role: RoleAssistant, Text: "配置在 a.py"},
+	}})
+	if got := kinds(s.Subagents[0].State); !reflect.DeepEqual(got, []BlockKind{BlockUser, BlockAssistant}) {
+		t.Fatalf("历史转录块类型 = %v，期望 [user assistant]", got)
+	}
+	if s.Subagents[0].State.Blocks[1].Text != "配置在 a.py" {
+		t.Fatalf("历史转录正文 = %q", s.Subagents[0].State.Blocks[1].Text)
+	}
+	// 未知 ID 的还原与失败都忽略，不新建条目。
+	s = Reduce(s, SubagentHistoryLoaded{ID: "missing", Messages: []Message{{Role: RoleUser, Text: "x"}}})
+	s = Reduce(s, SubagentHistoryFailed{ID: "missing", Error: "boom"})
+	if len(s.Subagents) != 1 {
+		t.Fatalf("未知 ID 不应新建子agent：%+v", s.Subagents)
+	}
+	s = Reduce(s, SubagentHistoryFailed{ID: "sub-1", Error: "读取子会话：权限不足"})
+	if s.Subagents[0].Error != "读取子会话：权限不足" {
+		t.Fatalf("加载失败未记录：%+v", s.Subagents[0])
+	}
+}
+
+// TestSubagentHistoryLoadedKeepsLiveBlocks 确认历史加载不覆盖已有的 live 块。
+func TestSubagentHistoryLoadedKeepsLiveBlocks(t *testing.T) {
+	var s SessionState
+	s = Reduce(s, SubagentEvent{ID: "sub-1", Status: SubagentRunning, Event: MessageEnded{
+		Message: Message{Role: RoleAssistant, Text: "live 输出"},
+	}})
+	s = Reduce(s, SubagentHistoryLoaded{ID: "sub-1", Messages: []Message{
+		{Role: RoleUser, Text: "历史问题"},
+	}})
+	if got := kinds(s.Subagents[0].State); !reflect.DeepEqual(got, []BlockKind{BlockAssistant}) {
+		t.Fatalf("live 块被历史覆盖：%v", got)
+	}
+	if s.Subagents[0].State.Blocks[0].Text != "live 输出" {
+		t.Fatalf("live 正文被覆盖：%q", s.Subagents[0].State.Blocks[0].Text)
+	}
+}
+
+// TestRestoreClearsSubagents 确认快照还原不携带子agent（子agent 的历史同样走 Restore）。
+func TestRestoreClearsSubagents(t *testing.T) {
+	s := SessionState{Subagents: []SubagentState{{ID: "sub-1", Status: SubagentRunning}}}
+	restored := Restore(nil)
+	if len(restored.Subagents) != 0 {
+		t.Fatalf("还原结果不应有子agent：%+v", restored.Subagents)
+	}
+	// 原状态不受影响，Reduce 之外的路径不修改调用方数据。
+	if len(s.Subagents) != 1 {
+		t.Fatalf("Restore 修改了输入状态：%+v", s.Subagents)
+	}
+}
+
 func TestRestoreSkipsEmptyAssistant(t *testing.T) {
 	s := Restore([]Message{
 		{Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "call_1", Name: "bash"}}},

@@ -1,4 +1,4 @@
-"""Google Generative AI 与 Google Vertex 的共享工具。
+"""Google Generative AI 与 Google Vertex 的共享工具.
 
 包含思考档位映射、消息/工具转换与停止原因映射。Wire 枚举在这里使用普通字符串，
 而不是 ``@google/genai`` 的枚举。
@@ -35,7 +35,7 @@ type FunctionCallingConfigMode = Literal[
 def resolve_google_thinking_level(
     model: Model[Any], level: ThinkingLevel
 ) -> ResolvedGoogleThinkingLevel:
-    """把支持的 seed 级别或模型特定的 Google 映射解析为标准级别。"""
+    """把支持的 seed 级别或模型特定的 Google 映射解析为标准级别."""
     mapped = (model.get("thinkingLevelMap") or {}).get(level)
     resolved_level = mapped.lower() if isinstance(mapped, str) else level
     if resolved_level in ("minimal", "low", "medium", "high"):
@@ -47,7 +47,7 @@ def resolve_google_thinking_level(
 
 
 def uses_google_thinking_level(model: Model[Any]) -> bool:
-    """模型是否使用 Gemini 的离散 ``thinkingLevel`` 控制。
+    """模型是否使用 Gemini 的离散 ``thinkingLevel`` 控制.
 
     否则使用基于 token 的 ``thinkingBudget`` 控制。支持的级别来自模型的 ``thinkingLevelMap``；这里只选择线格式。
     """
@@ -81,7 +81,7 @@ def to_google_thinking_level(
 def to_google_sdk_thinking_level(
     level: GoogleApiThinkingLevel,
 ) -> GoogleApiThinkingLevel:
-    """SDK 的 ``ThinkingLevel`` 枚举携带相同的线格式字符串。"""
+    """SDK 的 ``ThinkingLevel`` 枚举携带相同的线格式字符串."""
     return level
 
 
@@ -99,12 +99,12 @@ def get_disabled_google_thinking_config(model: Model[Any]) -> dict[str, Any]:
 
 
 def is_thinking_part(part: dict[str, Any]) -> bool:
-    """``thought: true`` 是 thinking 内容的确定标记。"""
+    """``thought: true`` 是 thinking 内容的确定标记."""
     return part.get("thought") is True
 
 
 def retain_thought_signature(existing: str | None, incoming: str | None) -> str | None:
-    """在同一流式块内保留最后一个非空签名。"""
+    """在同一流式块内保留最后一个非空签名."""
     if isinstance(incoming, str) and incoming:
         return incoming
     return existing
@@ -125,7 +125,7 @@ def is_valid_thought_signature(signature: str | None) -> bool:
 def resolve_thought_signature(
     is_same_provider_and_model: bool, signature: str | None
 ) -> str | None:
-    """只保留来自同一 provider/模型且 base64 合法的签名。"""
+    """只保留来自同一 provider/模型且 base64 合法的签名."""
     return (
         signature
         if is_same_provider_and_model and is_valid_thought_signature(signature)
@@ -134,7 +134,7 @@ def resolve_thought_signature(
 
 
 def requires_tool_call_id(model_id: str) -> bool:
-    """通过 Google API 访问且需要显式工具调用 ID 的模型。"""
+    """通过 Google API 访问且需要显式工具调用 ID 的模型."""
     gemini_major_version = _get_gemini_major_version(model_id)
     return model_id.startswith(("claude-", "gpt-oss-")) or (
         gemini_major_version is not None and gemini_major_version >= 3
@@ -156,7 +156,7 @@ def supports_multimodal_function_response(model_id: str) -> bool:
 def convert_messages(
     model: Model[Any], context: TranscriptContext
 ) -> list[dict[str, Any]]:
-    """把内部消息转换为 Gemini ``Content[]`` 格式。"""
+    """把内部消息转换为 Gemini ``Content[]`` 格式."""
     # Gemini 没有会话中途 system 消息；开头的 prompt 作为
     # systemInstruction 发送。
     conversation = without_initial_system_message(
@@ -342,7 +342,7 @@ JSON_SCHEMA_META_DECLARATIONS = {
 
 
 def sanitize_for_open_api(schema: Any) -> Any:
-    """从 schema 对象中移除元声明。"""
+    """从 schema 对象中移除元声明."""
     if not isinstance(schema, dict):
         return schema
     return {
@@ -383,8 +383,8 @@ JSON_SCHEMA_SUBSCHEMAS = {
 }
 
 
-def rewrite_const_as_enum(schema: Any, is_name_map: bool = False) -> Any:
-    """把字符串和数字的 ``const`` 值改写为单值 ``enum``。
+def rewrite_const_as_enum(schema: Any, *, is_name_map: bool = False) -> Any:
+    """把字符串和数字的 ``const`` 值改写为单值 ``enum``.
 
     Gemini 在 ``parametersJsonSchema`` 中忽略 ``const``，但支持 ``enum``。
     """
@@ -398,7 +398,7 @@ def rewrite_const_as_enum(schema: Any, is_name_map: bool = False) -> Any:
         if is_name_map or key in JSON_SCHEMA_SUBSCHEMAS:
             result[key] = rewrite_const_as_enum(value)
         elif key in JSON_SCHEMA_NAME_MAPS:
-            result[key] = rewrite_const_as_enum(value, True)
+            result[key] = rewrite_const_as_enum(value, is_name_map=True)
         else:
             result[key] = value
     if not is_name_map and "const" in result and result.get("enum") is None:
@@ -410,9 +410,12 @@ def rewrite_const_as_enum(schema: Any, is_name_map: bool = False) -> Any:
 
 
 def convert_tools(
-    tools: list[Tool], use_parameters: bool = False, supports_strict_mode: bool = True
+    tools: list[Tool],
+    *,
+    use_parameters: bool = False,
+    supports_strict_mode: bool = True,
 ) -> list[dict[str, Any]] | None:
-    """把工具转换为 Gemini function 声明。
+    """把工具转换为 Gemini function 声明.
 
     ``parametersJsonSchema`` 支持完整 JSON Schema；``parameters`` 使用旧版 OpenAPI 3.03 Schema，用于 Cloud Code Assist 搭配 Claude 模型。
     """
@@ -435,7 +438,7 @@ def convert_tools(
 
 
 def supports_google_strict_tool_sampling(model_id: str) -> bool:
-    """Gemini 3+ 在 validated 工具调用模式下强制要求函数参数。"""
+    """Gemini 3+ 在 validated 工具调用模式下强制要求函数参数."""
     major_version = _get_gemini_major_version(model_id)
     return major_version is not None and major_version >= 3
 
@@ -492,7 +495,7 @@ _ERROR_FINISH_REASONS = {
 
 
 def map_stop_reason(reason: str) -> StopReason:
-    """把 Gemini 的 ``FinishReason`` 映射为 seed 停止原因。"""
+    """把 Gemini 的 ``FinishReason`` 映射为 seed 停止原因."""
     if reason in _STOP_REASONS:
         return _STOP_REASONS[reason]
     if reason in _ERROR_FINISH_REASONS:

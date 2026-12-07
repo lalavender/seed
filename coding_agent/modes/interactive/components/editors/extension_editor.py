@@ -10,7 +10,8 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from coding_agent.modes.interactive.theme.theme import get_editor_theme, theme
+from coding_agent.keybinding_hints import key_hint
+from coding_agent.theme import get_editor_theme, theme
 from coding_agent.utils.async_utils import start_background
 from ui.tui import (
     Container,
@@ -23,7 +24,6 @@ from ui.tui import (
 )
 
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import key_hint
 
 if TYPE_CHECKING:
     from coding_agent.core.workspace import KeybindingsManager

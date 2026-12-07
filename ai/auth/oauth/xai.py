@@ -1,4 +1,4 @@
-"""xAI 的 OAuth 设备码流程。"""
+"""xAI 的 OAuth 设备码流程."""
 
 import math
 from typing import Any, Required, TypedDict
@@ -26,7 +26,7 @@ REFRESH_SKEW_MS = 5 * 60 * 1000
 DEFAULT_TOKEN_LIFETIME_SECONDS = 3600
 
 
-class XaiDeviceCode(TypedDict, total=False):
+class XaiDeviceCode(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     deviceCode: Required[str]
     userCode: Required[str]
     verificationUri: Required[str]
@@ -36,6 +36,7 @@ class XaiDeviceCode(TypedDict, total=False):
 
 
 def required_string(body: dict[str, Any], field: str) -> str:
+    """取必需的字符串字段；缺失或类型不对时抛错，而不是用空值继续."""
     value = body.get(field)
     if not isinstance(value, str) or not value:
         raise RuntimeError(f"Invalid xAI OAuth response field: {field}")
@@ -43,6 +44,7 @@ def required_string(body: dict[str, Any], field: str) -> str:
 
 
 def positive_number(body: dict[str, Any], field: str) -> float:
+    """取必需的数值字段；非有限或非负数一律抛错."""
     value = body.get(field)
     if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
         raise RuntimeError(f"Invalid xAI OAuth response field: {field}")
@@ -50,7 +52,7 @@ def positive_number(body: dict[str, Any], field: str) -> float:
 
 
 def validate_verification_uri(raw: str) -> str:
-    """强制验证 URI 使用 https，使恶意响应无法打开其他内容。"""
+    """强制验证 URI 使用 https，使恶意响应无法打开其他内容."""
     try:
         parts = urlsplit(raw)
     except ValueError:
@@ -63,6 +65,7 @@ def validate_verification_uri(raw: str) -> str:
 async def post_form(
     url: str, fields: dict[str, str], signal: AbortSignal
 ) -> HttpResponse:
+    """以表单形式发请求并返回响应；网络错误一并抛出."""
     try:
         return await request(
             "POST",
@@ -81,6 +84,7 @@ async def post_form(
 
 
 def request_failure(action: str, response: HttpResponse) -> RuntimeError:
+    """把失败响应整理成带描述的异常，供上层展示."""
     body = response.body if isinstance(response.body, dict) else {}
     error = body.get("error") if isinstance(body.get("error"), str) else None
     description = (
@@ -97,6 +101,7 @@ def request_failure(action: str, response: HttpResponse) -> RuntimeError:
 
 def parse_device_code(body: dict[str, Any]) -> XaiDeviceCode:
     # RFC 8628 允许 interval 0（无最小等待）；对非正数或格式错误的值，
+    """解析设备码响应；缺 interval 时回退到轮询器的默认值."""
     # 回退到轮询器的默认值而不是失败。
     interval = body.get("interval")
     interval_seconds = (
@@ -130,6 +135,7 @@ def parse_device_code(body: dict[str, Any]) -> XaiDeviceCode:
 def credentials_from_token_response(
     body: dict[str, Any], previous_refresh_token: str | None = None
 ) -> OAuthCredential:
+    """把 token 响应整理成凭据；refresh_token 未轮换时沿用旧值."""
     access = required_string(body, "access_token")
     # xAI 在 token 未轮换时刷新可能省略 refresh_token。
     refresh = (
@@ -151,6 +157,7 @@ def credentials_from_token_response(
 
 
 async def request_device_code(signal: AbortSignal) -> XaiDeviceCode:
+    """发起设备码请求并返回设备码信息."""
     response = await post_form(
         XAI_DEVICE_CODE_URL,
         {"client_id": XAI_CLIENT_ID, "scope": XAI_SCOPE, "referrer": "seed"},
@@ -164,7 +171,10 @@ async def request_device_code(signal: AbortSignal) -> XaiDeviceCode:
 async def poll_for_tokens(
     device: XaiDeviceCode, signal: AbortSignal
 ) -> OAuthCredential:
+    """轮询直到拿到 token，慢速与失败分支都处理."""
+
     async def poll() -> Any:
+        """执行一次设备码轮询请求."""
         response = await post_form(
             XAI_TOKEN_URL,
             {
@@ -216,6 +226,7 @@ async def poll_for_tokens(
 async def login_xai(
     interaction: ProviderAuthInteraction, _options: LoginOptions | None = None
 ) -> OAuthCredential:
+    """走完整的设备码登录并把设备码事件推给界面."""
     device = await request_device_code(interaction.signal)
     event: AuthDeviceCodeEvent = {
         "type": "device_code",
@@ -232,6 +243,7 @@ async def login_xai(
 
 
 async def refresh_xai_token(refresh_token: str, signal: AbortSignal) -> OAuthCredential:
+    """用 refresh token 换新 token."""
     response = await post_form(
         XAI_TOKEN_URL,
         {
@@ -249,10 +261,12 @@ async def refresh_xai_token(refresh_token: str, signal: AbortSignal) -> OAuthCre
 
 
 async def _refresh(credential: OAuthCredential, signal: AbortSignal) -> OAuthCredential:
+    """刷新凭据，供上层统一入口复用."""
     return await refresh_xai_token(credential["refresh"], signal)
 
 
 async def _to_auth(credential: OAuthCredential) -> ModelAuth:
+    """把凭据转成模型鉴权信息."""
     return {"apiKey": credential["access"]}
 
 

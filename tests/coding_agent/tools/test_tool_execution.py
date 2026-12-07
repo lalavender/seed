@@ -4,7 +4,7 @@ from coding_agent.modes.interactive.components.tool_ui.tool_execution import (
     ToolExecutionComponent,
     get_tool_call_display_args,
 )
-from coding_agent.modes.interactive.theme.theme import init_theme
+from coding_agent.theme import init_theme
 from coding_agent.utils.text import strip_ansi
 
 
@@ -34,7 +34,7 @@ def test_get_tool_call_display_args_recovers_partial_json() -> None:
 def test_bash_tool_component_shows_command() -> None:
     init_theme("dark")
     component = ToolExecutionComponent(
-        "bash", "call-1", {"command": "echo hi"}, None, None, None, "/tmp"
+        "bash", "call-1", {"command": "echo hi"}, None, None, "/tmp"
     )
 
     assert "$ echo hi" in _render(component)
@@ -42,7 +42,7 @@ def test_bash_tool_component_shows_command() -> None:
 
 def test_bash_tool_component_updates_command() -> None:
     init_theme("dark")
-    component = ToolExecutionComponent("bash", "call-2", {}, None, None, None, "/tmp")
+    component = ToolExecutionComponent("bash", "call-2", {}, None, None, "/tmp")
 
     component.update_args({"command": "pwd"})
 
@@ -65,8 +65,16 @@ def test_bash_tool_component_recovers_command_from_error() -> None:
         get_tool_call_display_args(tool_call),
         None,
         None,
-        None,
         "/tmp",
     )
 
     assert '$ rg -n "def fg" file' in _render(component)
+
+
+def test_tool_component_honours_show_images_setting() -> None:
+    init_theme("dark")
+    component = ToolExecutionComponent(
+        "bash", "call-4", {}, None, None, "/tmp", show_images=False
+    )
+
+    assert component.show_images is False

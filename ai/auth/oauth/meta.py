@@ -1,4 +1,4 @@
-"""Meta OAuth 流程。"""
+"""Meta OAuth 流程."""
 
 import math
 from typing import Any, Required, TypedDict
@@ -27,7 +27,7 @@ API_KEY_LIFETIME_MS = 24 * 60 * 60 * 1000
 REQUEST_TIMEOUT_MS = 30 * 1000
 
 
-class DeviceAuthorization(TypedDict, total=False):
+class DeviceAuthorization(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     deviceCode: Required[str]
     userCode: Required[str]
     verificationUri: Required[str]
@@ -157,7 +157,7 @@ async def poll_for_identity_token(
 
 
 async def mint_api_key(identity_token: str, signal: AbortSignal) -> OAuthCredential:
-    """用 identity token 交换 Model API key。Key 有效期约一天。"""
+    """用 identity token 交换 Model API key。Key 有效期约一天."""
     response = await request(
         "POST",
         API_KEY_MINT_URL,

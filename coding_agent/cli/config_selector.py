@@ -4,6 +4,7 @@ import asyncio
 import sys
 from typing import TypedDict
 
+from coding_agent.theme import init_theme, stop_theme_watcher
 from ui.tui import TUI, ProcessTerminal
 
 from ..core.package_manager import ResolvedPaths
@@ -11,7 +12,6 @@ from ..core.settings import SettingsManager
 from ..modes.interactive.components.selectors.config_selector import (
     ConfigSelectorComponent,
 )
-from ..modes.interactive.theme.theme import init_theme, stop_theme_watcher
 
 
 class ConfigSelectorOptions(TypedDict):

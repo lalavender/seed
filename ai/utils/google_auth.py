@@ -1,4 +1,4 @@
-"""Google 凭据处理。"""
+"""Google 凭据处理."""
 
 import base64
 import hashlib
@@ -42,7 +42,7 @@ _token_cache: dict[str, tuple[str, float]] = {}
 async def get_google_access_token(
     env: ProviderEnv | None = None, signal: AbortSignal | None = None
 ) -> str:
-    """``cloud-platform`` scope 的 OAuth access token。"""
+    """``cloud-platform`` scope 的 OAuth access token."""
     credentials_path = resolve_credentials_path(env)
     cache_key = (
         str(credentials_path) if credentials_path is not None else METADATA_TOKEN_URL
@@ -64,7 +64,7 @@ async def get_google_access_token(
 
 
 def resolve_credentials_path(env: ProviderEnv | None = None) -> Path | None:
-    """配置的 ADC 文件，否则 gcloud 已知路径，否则 None。"""
+    """配置的 ADC 文件，否则 gcloud 已知路径，否则 None."""
     explicit_path = get_provider_env_value("GOOGLE_APPLICATION_CREDENTIALS", env)
     if explicit_path:
         return Path(explicit_path).expanduser()
@@ -217,7 +217,7 @@ def _pem_to_der(pem: str) -> bytes:
 
 
 def _read_der_elements(data: bytes) -> list[tuple[int, bytes]]:
-    """把一个 DER body 拆分为 ``(tag, content)`` 元素。"""
+    """把一个 DER body 拆分为 ``(tag, content)`` 元素."""
     elements: list[tuple[int, bytes]] = []
     offset = 0
     while offset < len(data):
@@ -242,7 +242,7 @@ def _read_der_elements(data: bytes) -> list[tuple[int, bytes]]:
 
 
 def _read_rsa_private_key(pem: str) -> tuple[int, int, int]:
-    """从 PKCS#1 或 PKCS#8 PEM 读取 ``(modulus, publicExponent, privateExponent)``。"""
+    """从 PKCS#1 或 PKCS#8 PEM 读取 ``(modulus, publicExponent, privateExponent)``."""
     tag, body = _read_der_elements(_pem_to_der(pem))[0]
     if tag != 0x30:
         raise RuntimeError("Google service account private_key is not an RSA key")
@@ -270,7 +270,7 @@ def _read_rsa_private_key_elements(
 
 
 def _rsa_sha256_sign(modulus: int, private_exponent: int, message: bytes) -> bytes:
-    """使用 SHA-256 的 RSASSA-PKCS1-v1_5（RFC 8017 第 8.2 节）。"""
+    """使用 SHA-256 的 RSASSA-PKCS1-v1_5（RFC 8017 第 8.2 节）."""
     digest_info = _SHA256_DIGEST_INFO_PREFIX + hashlib.sha256(message).digest()
     key_length = (modulus.bit_length() + 7) // 8
     padding_length = key_length - len(digest_info) - 3

@@ -8,13 +8,13 @@ from coding_agent.core.tools.support.truncate import (
     DEFAULT_MAX_LINES,
     truncate_tail,
 )
-from coding_agent.modes.interactive.theme.theme import theme
+from coding_agent.keybinding_hints import expand_hint, key_text
+from coding_agent.theme import theme
 from coding_agent.utils.text import strip_ansi
+from coding_agent.utils.visual_truncate import truncate_to_visual_lines
 from ui.tui import Container, Loader, Spacer, Text
 
 from ..layout.dynamic_border import DynamicBorder
-from .keybinding_hints import expand_hint, key_text
-from .visual_truncate import truncate_to_visual_lines
 
 if TYPE_CHECKING:
     from ui.tui import TUI

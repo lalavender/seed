@@ -4,7 +4,7 @@ import os
 import shutil
 import sys
 import traceback
-from typing import Required, TypedDict, cast
+from typing import Literal, Required, TypedDict, cast
 
 from ui.tui import Markdown, MarkdownTheme
 
@@ -36,7 +36,7 @@ from ..utils.text import chalk
 from .config_selector import select_config
 from .project_trust import create_project_trust_context
 
-PackageCommand = str  # "install" | "remove" | "update" | "list"
+PackageCommand = Literal["install", "remove", "update", "list"]
 
 #: Mirrors ``process.exitCode``: set to 1 when a handled command failed.
 exit_code = 0

@@ -1,4 +1,4 @@
-"""assistant 诊断格式化辅助函数。"""
+"""assistant 诊断格式化辅助函数."""
 
 import time
 from io import StringIO
@@ -52,7 +52,7 @@ def append_assistant_message_diagnostic(
 
 
 def _error_name(error: BaseException) -> str:
-    """JS ``error.name``——类名，除非模块设置了自定义名称。"""
+    """JS ``error.name``——类名，除非模块设置了自定义名称."""
     custom = getattr(error, "errorName", None)
     return custom if isinstance(custom, str) and custom else type(error).__name__
 

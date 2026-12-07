@@ -1,4 +1,4 @@
-"""Amazon Bedrock 鉴权：bearer token 或 AWS 默认凭据链。"""
+"""Amazon Bedrock 鉴权：bearer token 或 AWS 默认凭据链."""
 
 from ..auth.types import (
     ApiKeyAuth,
@@ -10,7 +10,7 @@ from ..auth.types import (
 
 
 def bedrock_auth() -> ApiKeyAuth:
-    """Bedrock 接受 bearer token 或 AWS 默认凭据链。"""
+    """Bedrock 接受 bearer token 或 AWS 默认凭据链."""
 
     async def login(interaction: ProviderAuthInteraction) -> ApiKeyCredential:
         interaction.signal.throw_if_aborted()

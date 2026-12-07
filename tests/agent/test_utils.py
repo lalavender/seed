@@ -23,7 +23,7 @@ def byte_length(content: str) -> int:
     return len(content.encode("utf-8"))
 
 
-class TruncateTest(unittest.TestCase):
+class TestTruncate(unittest.TestCase):
     def test_counts_utf8_bytes(self) -> None:
         content = "aé🙂\nb"
         result = truncate_head(content, {"maxBytes": 100, "maxLines": 10})
@@ -109,7 +109,7 @@ class TruncateTest(unittest.TestCase):
         self.assertTrue(result["wasTruncated"])
 
 
-class UuidTest(unittest.TestCase):
+class TestUuid(unittest.TestCase):
     def test_uuidv7_is_version_seven_and_monotonic(self) -> None:
         ids = [uuid_module.uuidv7() for _ in range(50)]
 
@@ -118,7 +118,7 @@ class UuidTest(unittest.TestCase):
         self.assertLessEqual(ids, sorted(ids))
 
 
-class MessagesTest(unittest.TestCase):
+class TestMessages(unittest.TestCase):
     def test_bash_execution_to_text(self) -> None:
         message = {
             "role": "bashExecution",

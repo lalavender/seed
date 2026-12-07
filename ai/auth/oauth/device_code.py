@@ -1,4 +1,4 @@
-"""OAuth 设备码轮询流程。"""
+"""OAuth 设备码轮询流程."""
 
 import asyncio
 import math
@@ -21,21 +21,21 @@ DEFAULT_POLL_INTERVAL_SECONDS = 5
 SLOW_DOWN_INTERVAL_INCREMENT_MS = 5000
 
 
-class PendingResult(TypedDict):
+class PendingResult(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     status: Literal["pending"]
 
 
-class SlowDownResult(TypedDict):
+class SlowDownResult(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     status: Literal["slow_down"]
     intervalSeconds: NotRequired[float]
 
 
-class FailedResult(TypedDict):
+class FailedResult(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     status: Literal["failed"]
     message: str
 
 
-class CompleteResult[T](TypedDict):
+class CompleteResult[T](TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     status: Literal["complete"]
     value: T
 
@@ -46,7 +46,7 @@ type OAuthDeviceCodePollResult[T] = (
 )
 
 
-class OAuthDeviceCodePollOptions[T](TypedDict):
+class OAuthDeviceCodePollOptions[T](TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     poll: Callable[[], Awaitable[OAuthDeviceCodePollResult[T]]]
     signal: AbortSignal
     intervalSeconds: NotRequired[float]
@@ -57,7 +57,7 @@ class OAuthDeviceCodePollOptions[T](TypedDict):
 def abortable_sleep(
     ms: float, signal: AbortSignal, cancel_message: str
 ) -> Awaitable[None]:
-    """睡眠到 ``ms`` 结束或 signal 中止；中止会抛出 ``cancelMessage``。"""
+    """睡眠到 ``ms`` 结束或 signal 中止；中止会抛出 ``cancelMessage``."""
 
     async def wait() -> None:
         if signal.aborted:

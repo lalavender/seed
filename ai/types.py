@@ -1,4 +1,4 @@
-"""ai 包的公共类型、消息、事件与 provider 契约。"""
+"""ai 包的公共类型、消息、事件与 provider 契约."""
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Literal, NotRequired, Protocol, Required, TypedDict
@@ -7,7 +7,7 @@ type TelemetrySpan = Any
 
 
 class DiagnosticErrorInfo(TypedDict, total=False):
-    """记录在 assistant 诊断中的已脱敏错误详情。"""
+    """记录在 assistant 诊断中的已脱敏错误详情."""
 
     name: str
     message: Required[str]
@@ -24,7 +24,7 @@ type JsonObject = dict[str, JsonValue]
 
 
 class AssistantMessageDiagnostic(TypedDict, total=False):
-    """已脱敏的 provider/运行时诊断，用于记录失败或恢复。"""
+    """已脱敏的 provider/运行时诊断，用于记录失败或恢复."""
 
     type: Required[str]
     timestamp: Required[int]
@@ -138,7 +138,7 @@ type SamplingParamsByThinkingLevel = dict[ModelThinkingLevel, SamplingParams]
 
 
 class ThinkingBudgets(TypedDict, total=False):
-    """各思考档位的 token 预算（仅按 token 计费的 provider）。"""
+    """各思考档位的 token 预算（仅按 token 计费的 provider）."""
 
     minimal: int
     low: int
@@ -161,7 +161,7 @@ type ModelPromptCacheRetention = Literal["short", "long"]
 
 
 class ThinkingLevelMap(TypedDict, total=False):
-    """每个 thinking 级别发送给 provider 的值。``None`` 标记该级别不受支持。"""
+    """每个 thinking 级别发送给 provider 的值。``None`` 标记该级别不受支持."""
 
     off: str | None
     minimal: str | None
@@ -173,14 +173,14 @@ class ThinkingLevelMap(TypedDict, total=False):
 
 
 class ModelPromptCache(TypedDict, total=False):
-    """short 和 long 保留层级的最佳努力 prompt 缓存生命周期（秒）。"""
+    """short 和 long 保留层级的最佳努力 prompt 缓存生命周期（秒）."""
 
     short: float
     long: float
 
 
 class ModelCostRates(TypedDict):
-    """每百万 token 的美元成本。"""
+    """每百万 token 的美元成本."""
 
     input: float
     output: float
@@ -189,17 +189,17 @@ class ModelCostRates(TypedDict):
 
 
 class ModelCostTier(ModelCostRates):
-    """请求级定价层级，在请求总输入超过阈值时应用。"""
+    """请求级定价层级，在请求总输入超过阈值时应用."""
 
     inputTokensAbove: float
 
 
-class ModelCost(ModelCostRates):
+class ModelCost(ModelCostRates):  # noqa: D101 - TypedDict 及子类，字段名即文档
     tiers: NotRequired[list[ModelCostTier]]
 
 
 class ModelImageResizeOptions(TypedDict, total=False):
-    """新图片进入对话历史前应用的缓存安全缩放配置。"""
+    """新图片进入对话历史前应用的缓存安全缩放配置."""
 
     maxWidth: int
     maxHeight: int
@@ -207,21 +207,21 @@ class ModelImageResizeOptions(TypedDict, total=False):
     jpegQuality: int  # 1-100
 
 
-class ModelImageInputLimits(TypedDict, total=False):
+class ModelImageInputLimits(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     resize: ModelImageResizeOptions
     maxPerMessage: int
     maxPerRequest: int
 
 
 class ModelInputLimits(TypedDict, total=False):
-    """provider 输入限制和缓存安全预处理元数据。"""
+    """provider 输入限制和缓存安全预处理元数据."""
 
     maxRequestBytes: int  # 序列化 provider 请求的最大字节数。
     images: ModelImageInputLimits
 
 
 class BaseModel[TApi: str](TypedDict):
-    """所有目录条目共有的字段，与条目用途无关。"""
+    """所有目录条目共有的字段，与条目用途无关."""
 
     id: str
     name: str
@@ -235,7 +235,7 @@ class BaseModel[TApi: str](TypedDict):
 
 
 class Model[TApi: Api](BaseModel[TApi]):
-    """Chat 模型：可用于 ``stream()`` 等接口。"""
+    """Chat 模型：可用于 ``stream()`` 等接口."""
 
     # chat 是默认模型类型，未标 `type` 的模型即 chat 模型。
     # 对混合模型列表请用 `isModelType()` 收窄，而不是直接比较 `type`。
@@ -255,7 +255,7 @@ class Model[TApi: Api](BaseModel[TApi]):
 
 
 class ImageModel[TApi: ImageApi](BaseModel[TApi]):
-    """图像生成模型：仅可用于 ``generateImages()``。"""
+    """图像生成模型：仅可用于 ``generateImages()``."""
 
     type: Literal["image"]
     # 总是包含 "image"；带 "text" 表示模型还能返回文本块。
@@ -263,7 +263,7 @@ class ImageModel[TApi: ImageApi](BaseModel[TApi]):
 
 
 class ClassifierModel[TApi: ClassifierApi](BaseModel[TApi]):
-    """结构化分类模型：仅可用于 ``classify()``。"""
+    """结构化分类模型：仅可用于 ``classify()``."""
 
     type: Literal["classifier"]
     contextWindow: int
@@ -272,7 +272,7 @@ class ClassifierModel[TApi: ClassifierApi](BaseModel[TApi]):
 
 
 class ModelTypeMap(TypedDict):
-    """各模型类型对应的模型形状。"""
+    """各模型类型对应的模型形状."""
 
     chat: Model[Api]
     image: ImageModel[ImageApi]
@@ -297,7 +297,7 @@ type ProviderEnv = dict[str, str]
 type ProviderHeaders = dict[str, str | None]
 
 
-class CustomUserAgent(TypedDict):
+class CustomUserAgent(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     custom: str
 
 
@@ -305,7 +305,7 @@ type UserAgentMode = Literal["short", "detailed"] | CustomUserAgent
 
 
 class ClientAttribution(TypedDict):
-    """请求署名给谁。``getAttributionHeaders()`` 把字段映射到各 provider 的请求头。"""
+    """请求署名给谁。``getAttributionHeaders()`` 把字段映射到各 provider 的请求头."""
 
     # 应用名：OpenRouter 应用标题、NVIDIA invoke origin（首字母大写）、OpenCode 客户端。
     name: str
@@ -316,7 +316,7 @@ class ClientAttribution(TypedDict):
 
 
 class ClientIdentity(TypedDict, total=False):
-    """pi-ai 如何向 provider 标识调用方应用。
+    """pi-ai 如何向 provider 标识调用方应用.
 
     每个字段都是可选的；缺失字段使用 pi-ai 默认值：带 pi-ai 版本的详细 ``User-Agent``，且不带署名请求头。纯 JSON，因此可以持久化。
     """
@@ -336,14 +336,14 @@ type AbortSignal = Any
 
 
 class ProviderResponse(TypedDict):
-    """provider 请求返回的 HTTP 状态与响应头。"""
+    """provider 请求返回的 HTTP 状态与响应头."""
 
     status: int
     headers: dict[str, str]
 
 
 class ProviderRequestOptions[TModel = Model[Api]](TypedDict):
-    """provider 请求共享的鉴权、HTTP 传输与生命周期回调。"""
+    """provider 请求共享的鉴权、HTTP 传输与生命周期回调."""
 
     signal: NotRequired[AbortSignal]
     # 本次逻辑请求所产生的遥测数据所用的父 span（显式指定）。
@@ -374,7 +374,7 @@ class ProviderRequestOptions[TModel = Model[Api]](TypedDict):
 
 
 class StreamOptions(ProviderRequestOptions[Model[Api]]):
-    """``stream()`` 的选项。"""
+    """``stream()`` 的选项."""
 
     # HTTP 响应到达后、响应体流被消费之前调用。
     onResponse: NotRequired[Callable[[ProviderResponse, Model[Api]], Any]]
@@ -410,7 +410,7 @@ type ProviderStreamOptions = StreamOptions
 
 class DeferredFetchOptions(ProviderRequestOptions[Model[Api]]):
     # provider 长轮询的最长时间（毫秒）。默认 0，表示只做一次状态检查。
-    """轮询延迟 provider 响应所用的选项。"""
+    """轮询延迟 provider 响应所用的选项."""
 
     wait: NotRequired[int]
 
@@ -459,13 +459,13 @@ type ApiStreamOptions[TApi: Api] = StreamOptions
 
 
 class DeferredWindow(TypedDict, total=False):
-    """支持延迟响应的 provider 所接受的轮询窗口。"""
+    """支持延迟响应的 provider 所接受的轮询窗口."""
 
     window: Literal["15m", "1h", "24h"]
 
 
 class SimpleStreamOptions(StreamOptions):
-    """统一选项，其中推理参数交给 ``streamSimple()`` / ``completeSimple()``。"""
+    """统一选项，其中推理参数交给 ``streamSimple()`` / ``completeSimple()``."""
 
     # 简单请求用的 provider 无关工具选择。省略时由适配器按 provider 决定。
     toolChoice: NotRequired[ToolChoice]
@@ -479,14 +479,14 @@ class SimpleStreamOptions(StreamOptions):
 class ClassifierOptions(ProviderRequestOptions[ClassifierModel[ClassifierApi]]):
     # 在归一化为概率之前，把答案 logits 除以该值：大于 1 使分布更平缓，
     # 小于 1 使其更尖锐。必须为正数。无法应用该参数的 API 会忽略它。
-    """结构化分类请求的选项。"""
+    """结构化分类请求的选项."""
 
     temperature: NotRequired[float]
 
 
 class ImagesOptions(ProviderRequestOptions[ImageModel[ImageApi]]):
     # API 请求的可选元数据；provider 只取自己认识的字段。
-    """图像生成请求的选项。"""
+    """图像生成请求的选项."""
 
     metadata: NotRequired[dict[str, Any]]
 
@@ -501,19 +501,19 @@ type ProviderImagesOptions = ImagesOptions
 
 
 class AssistantMessageEventStream(Protocol):
-    """可异步迭代的 ``AssistantMessageEvent`` 流，最终给出结果。"""
+    """可异步迭代的 ``AssistantMessageEvent`` 流，最终给出结果."""
 
     def __aiter__(self) -> AsyncIterator[AssistantMessageEvent]:
-        """返回遍历流事件的异步迭代器。"""
+        """返回遍历流事件的异步迭代器."""
         ...
 
     async def result(self) -> AssistantMessage:
-        """等待并返回最终的 assistant 消息。"""
+        """等待并返回最终的 assistant 消息."""
         ...
 
 
 class ProviderStreams(Protocol):
-    """API 实现模块统一的流契约。
+    """API 实现模块统一的流契约.
 
     ``ai/api/`` 下的每个模块都导出 ``stream`` 和 ``streamSimple``；
     具备能力的模块还可能导出延迟响应的两个方法，但它们无法用 Protocol
@@ -528,7 +528,7 @@ class ProviderStreams(Protocol):
         context: TranscriptContext,
         options: StreamOptions | None = None,
     ) -> AssistantMessageEventStream:
-        """以完整选项启动流式请求。"""
+        """以完整选项启动流式请求."""
         ...
 
     def stream_simple(
@@ -537,12 +537,12 @@ class ProviderStreams(Protocol):
         context: TranscriptContext,
         options: SimpleStreamOptions | None = None,
     ) -> AssistantMessageEventStream:
-        """以与 provider 无关的推理选项启动流式请求。"""
+        """以与 provider 无关的推理选项启动流式请求."""
         ...
 
 
 class ProviderImages(Protocol):
-    """图像生成 API 模块统一的契约。
+    """图像生成 API 模块统一的契约.
 
     ``ai/api/`` 下每个图像 API 模块都只导出 ``generateImages``，
     因此模块本身即满足该接口。
@@ -554,12 +554,12 @@ class ProviderImages(Protocol):
         context: ImagesContext,
         options: ImagesOptions | None = None,
     ) -> Awaitable[AssistantImages]:
-        """为一次请求生成图像。"""
+        """为一次请求生成图像."""
         ...
 
 
 class ProviderClassifier(Protocol):
-    """分类器 API 模块所实现的统一契约。"""
+    """分类器 API 模块所实现的统一契约."""
 
     def classify(
         self,
@@ -567,14 +567,14 @@ class ProviderClassifier(Protocol):
         context: ClassifierContext,
         options: ClassifierOptions | None = None,
     ) -> Awaitable[ClassifierResult]:
-        """把一次请求分类为结构化答案。"""
+        """把一次请求分类为结构化答案."""
         ...
 
 
 class StreamFunction[TApi: Api = Api, TOptions: StreamOptions = StreamOptions](
     Protocol
 ):
-    """带类型化选项的通用 stream 函数。
+    """带类型化选项的通用 stream 函数.
 
     契约：
 
@@ -593,12 +593,12 @@ class StreamFunction[TApi: Api = Api, TOptions: StreamOptions = StreamOptions](
         context: TranscriptContext,
         options: TOptions | None = None,
     ) -> AssistantMessageEventStream:
-        """为该模型启动流式请求。"""
+        """为该模型启动流式请求."""
         ...
 
 
 class ImagesFunction[TOptions: ImagesOptions = ImagesOptions](Protocol):
-    """图像 API 模块导出的图像生成入口。"""
+    """图像 API 模块导出的图像生成入口."""
 
     def __call__(
         self,
@@ -606,12 +606,12 @@ class ImagesFunction[TOptions: ImagesOptions = ImagesOptions](Protocol):
         context: ImagesContext,
         options: TOptions | None = None,
     ) -> Awaitable[AssistantImages]:
-        """为该模型生成图像。"""
+        """为该模型生成图像."""
         ...
 
 
 class ClassifierFunction[TOptions: ClassifierOptions = ClassifierOptions](Protocol):
-    """分类 API 模块导出的分类入口。"""
+    """分类 API 模块导出的分类入口."""
 
     def __call__(
         self,
@@ -619,7 +619,7 @@ class ClassifierFunction[TOptions: ClassifierOptions = ClassifierOptions](Protoc
         context: ClassifierContext,
         options: TOptions | None = None,
     ) -> Awaitable[ClassifierResult]:
-        """为该模型分类输入。"""
+        """为该模型分类输入."""
         ...
 
 
@@ -629,7 +629,7 @@ class ClassifierFunction[TOptions: ClassifierOptions = ClassifierOptions](Protoc
 
 
 class TextSignatureV1(TypedDict):
-    """附加在文本内容上的 provider 签名元数据。"""
+    """附加在文本内容上的 provider 签名元数据."""
 
     v: Literal[1]
     id: str
@@ -637,7 +637,7 @@ class TextSignatureV1(TypedDict):
 
 
 class TextContent(TypedDict):
-    """assistant 文本内容块。"""
+    """assistant 文本内容块."""
 
     type: Literal["text"]
     text: str
@@ -646,7 +646,7 @@ class TextContent(TypedDict):
 
 
 class ThinkingContent(TypedDict):
-    """assistant 推理/思考内容块。"""
+    """assistant 推理/思考内容块."""
 
     type: Literal["thinking"]
     thinking: str
@@ -658,7 +658,7 @@ class ThinkingContent(TypedDict):
 
 
 class ImageContent(TypedDict):
-    """base64 编码的图片内容块。"""
+    """base64 编码的图片内容块."""
 
     type: Literal["image"]
     data: str  # base64 编码的图片数据
@@ -666,7 +666,7 @@ class ImageContent(TypedDict):
 
 
 class ToolCall(TypedDict):
-    """模型请求的工具调用。"""
+    """模型请求的工具调用."""
 
     type: Literal["toolCall"]
     id: str
@@ -683,7 +683,7 @@ class ToolCall(TypedDict):
 
 
 class Cost(TypedDict):
-    """一次请求的费用明细。"""
+    """一次请求的费用明细."""
 
     input: float  # 目录推导的输入成本。
     output: float  # 目录推导的输出成本。
@@ -697,7 +697,7 @@ class Cost(TypedDict):
 
 
 class Usage(TypedDict):
-    """provider 上报的 token 用量与费用。"""
+    """provider 上报的 token 用量与费用."""
 
     input: int
     output: int
@@ -718,7 +718,7 @@ type StopReason = Literal[
 
 
 def empty_cost() -> Cost:
-    """一个新的零值 ``Cost``（pi-ai 的 ``EMPTY_USAGE.cost`` 字面量）。"""
+    """一个新的零值 ``Cost``（pi-ai 的 ``EMPTY_USAGE.cost`` 字面量）."""
     return {
         "input": 0.0,
         "output": 0.0,
@@ -729,7 +729,7 @@ def empty_cost() -> Cost:
 
 
 def empty_usage() -> Usage:
-    """一个新的零值 ``Usage``（pi-ai 的 ``EMPTY_USAGE`` 字面量）。"""
+    """一个新的零值 ``Usage``（pi-ai 的 ``EMPTY_USAGE`` 字面量）."""
     return {
         "input": 0,
         "output": 0,
@@ -741,7 +741,7 @@ def empty_usage() -> Usage:
 
 
 class DeferredHandle(TypedDict):
-    """用于恢复延迟响应的 provider 句柄。"""
+    """用于恢复延迟响应的 provider 句柄."""
 
     provider: str
     modelId: str
@@ -760,7 +760,7 @@ class DeferredHandle(TypedDict):
 
 
 class SystemMessage(TypedDict):
-    """系统指令与工具声明。
+    """系统指令与工具声明.
 
     开头的 system 消息即 system prompt。其后的 system 消息则修改它：
     ``content`` 添加从该点起的指令，``sections`` 替换或删除具名 prompt
@@ -784,7 +784,7 @@ class SystemMessage(TypedDict):
 
 
 class UserMessage(TypedDict):
-    """请求中的用户消息。"""
+    """请求中的用户消息."""
 
     role: Literal["user"]
     content: str | list[TextContent | ImageContent]
@@ -792,7 +792,7 @@ class UserMessage(TypedDict):
 
 
 class AssistantMessage(TypedDict):
-    """assistant 响应，包含内容、用量和停止原因。"""
+    """assistant 响应，包含内容、用量和停止原因."""
 
     role: Literal["assistant"]
     content: list[TextContent | ThinkingContent | ToolCall]
@@ -827,7 +827,7 @@ class AssistantMessage(TypedDict):
 
 
 class NestedToolCallRecord(TypedDict):
-    """某个工具在其运行期间发起的工具调用，例如来自 codemode 脚本。"""
+    """某个工具在其运行期间发起的工具调用，例如来自 codemode 脚本."""
 
     id: str
     name: str
@@ -843,7 +843,7 @@ class NestedToolCallRecord(TypedDict):
 
 
 class NestedToolCalls(TypedDict):
-    """工具发起的嵌套调用的受限记录；结果不记录。"""
+    """工具发起的嵌套调用的受限记录；结果不记录."""
 
     calls: list[NestedToolCallRecord]
     # 有调用被丢弃、参数被省略或有调用未结束时为 false。
@@ -851,7 +851,7 @@ class NestedToolCalls(TypedDict):
 
 
 class ToolResultMessage[TDetails = JsonValue](TypedDict):
-    """工具调用返回的结果。"""
+    """工具调用返回的结果."""
 
     role: Literal["toolResult"]
     toolCallId: str
@@ -881,7 +881,7 @@ type ImagesOutputContent = TextContent | ImageContent
 
 
 class ImagesContext(TypedDict):
-    """图像生成 API 接受的输入。"""
+    """图像生成 API 接受的输入."""
 
     input: list[ImagesInputContent]
 
@@ -890,7 +890,7 @@ type ImagesStopReason = Literal["stop", "error", "aborted"]
 
 
 class AssistantImages(TypedDict):
-    """图像生成响应。"""
+    """图像生成响应."""
 
     api: ImageApi
     provider: ProviderId
@@ -909,7 +909,7 @@ class AssistantImages(TypedDict):
 
 
 class ClassifierChoiceQuestion(TypedDict):
-    """带命名选项的分类问题。"""
+    """带命名选项的分类问题."""
 
     type: Literal["choice"]
     instructions: str
@@ -917,7 +917,7 @@ class ClassifierChoiceQuestion(TypedDict):
 
 
 class ClassifierScoreQuestion(TypedDict):
-    """按命名标准打分的分类问题。"""
+    """按命名标准打分的分类问题."""
 
     type: Literal["score"]
     instructions: str
@@ -931,7 +931,7 @@ ClassifierBoolCriteria = TypedDict(  # noqa: UP013 - "true"/"false" 不是合法
 
 
 class ClassifierBoolQuestion(TypedDict):
-    """带 true/false 标准的分类问题。"""
+    """带 true/false 标准的分类问题."""
 
     type: Literal["bool"]
     instructions: str
@@ -944,7 +944,7 @@ type ClassifierQuestion = (
 
 
 class ClassifierContext(TypedDict):
-    """传给分类器的输入与问题。"""
+    """传给分类器的输入与问题."""
 
     state: JsonObject
     # 与 `state` 一起判定的图片。只有 `input` 含 "image" 的模型接受；
@@ -954,7 +954,7 @@ class ClassifierContext(TypedDict):
 
 
 class ClassifierChoiceAnswer(TypedDict):
-    """针对命名选项的分类答案。"""
+    """针对命名选项的分类答案."""
 
     type: Literal["choice"]
     choice: str
@@ -963,7 +963,7 @@ class ClassifierChoiceAnswer(TypedDict):
 
 
 class ClassifierScoreAnswer(TypedDict):
-    """带数值分数的分类答案。"""
+    """带数值分数的分类答案."""
 
     type: Literal["score"]
     score: float
@@ -971,7 +971,7 @@ class ClassifierScoreAnswer(TypedDict):
 
 
 class ClassifierBoolAnswer(TypedDict):
-    """true/false 问题的分类答案。"""
+    """true/false 问题的分类答案."""
 
     type: Literal["bool"]
     probability: float
@@ -984,7 +984,7 @@ type ClassifierStopReason = Literal["stop", "error", "aborted"]
 
 
 class ClassifierResult(TypedDict):
-    """结构化分类响应。"""
+    """结构化分类响应."""
 
     api: ClassifierApi
     provider: ProviderId
@@ -1007,14 +1007,14 @@ type GrammarVariants = dict[GrammarFormat, str]  # 部分：每个键都是可�
 
 
 class ConstrainedSamplingJsonSchema(TypedDict):
-    """JSON Schema 受限采样的偏好设置。"""
+    """JSON Schema 受限采样的偏好设置."""
 
     type: Literal["json_schema"]
     strict: Literal["prefer", "require"]
 
 
 class ConstrainedSamplingGrammar(TypedDict):
-    """按 provider 提供的语法约束采样变体。"""
+    """按 provider 提供的语法约束采样变体."""
 
     type: Literal["grammar"]
     variants: GrammarVariants
@@ -1030,7 +1030,7 @@ type ConstrainedSamplingConfig = (
 
 
 class Tool[TParameters: object = object](TypedDict):
-    """模型可调用的工具。
+    """模型可调用的工具.
 
     ``parameters`` 是其参数的 JSON Schema：schema builder 的输出、
     TypeBox schema，或任意 JSON Schema 对象。
@@ -1043,13 +1043,13 @@ class Tool[TParameters: object = object](TypedDict):
 
 
 class ToolReference(TypedDict):
-    """按名称引用工具。"""
+    """按名称引用工具."""
 
     name: str
 
 
 class Context(TypedDict):
-    """公开 stream 入口接受的请求输入。
+    """公开 stream 入口接受的请求输入.
 
     ``systemPrompt`` 与 ``tools`` 是开头 system 消息的简写；
     ``normalizeContext()`` 会在请求到达 provider 之前把它们折叠进去。
@@ -1061,7 +1061,7 @@ class Context(TypedDict):
 
 
 class TranscriptContext(TypedDict):
-    """传给 provider 与 API 实现模块的已归一化请求上下文"""
+    """传给 provider 与 API 实现模块的已归一化请求上下文."""
 
     messages: list[Message]
 
@@ -1072,14 +1072,14 @@ class TranscriptContext(TypedDict):
 
 
 class AssistantMessageStartEvent(TypedDict):
-    """assistant 响应开始时发出的事件。"""
+    """assistant 响应开始时发出的事件."""
 
     type: Literal["start"]
     partial: AssistantMessage
 
 
 class TextStartEvent(TypedDict):
-    """文本块开始时发出的事件。"""
+    """文本块开始时发出的事件."""
 
     type: Literal["text_start"]
     contentIndex: int
@@ -1087,7 +1087,7 @@ class TextStartEvent(TypedDict):
 
 
 class TextDeltaEvent(TypedDict):
-    """携带文本增量的事件。"""
+    """携带文本增量的事件."""
 
     type: Literal["text_delta"]
     contentIndex: int
@@ -1096,7 +1096,7 @@ class TextDeltaEvent(TypedDict):
 
 
 class TextEndEvent(TypedDict):
-    """文本块结束时发出的事件。"""
+    """文本块结束时发出的事件."""
 
     type: Literal["text_end"]
     contentIndex: int
@@ -1105,7 +1105,7 @@ class TextEndEvent(TypedDict):
 
 
 class ThinkingStartEvent(TypedDict):
-    """思考块开始时发出的事件。"""
+    """思考块开始时发出的事件."""
 
     type: Literal["thinking_start"]
     contentIndex: int
@@ -1113,7 +1113,7 @@ class ThinkingStartEvent(TypedDict):
 
 
 class ThinkingDeltaEvent(TypedDict):
-    """携带思考增量的事件。"""
+    """携带思考增量的事件."""
 
     type: Literal["thinking_delta"]
     contentIndex: int
@@ -1122,7 +1122,7 @@ class ThinkingDeltaEvent(TypedDict):
 
 
 class ThinkingEndEvent(TypedDict):
-    """思考块结束时发出的事件。"""
+    """思考块结束时发出的事件."""
 
     type: Literal["thinking_end"]
     contentIndex: int
@@ -1131,7 +1131,7 @@ class ThinkingEndEvent(TypedDict):
 
 
 class ToolCallStartEvent(TypedDict):
-    """工具调用开始时发出的事件。"""
+    """工具调用开始时发出的事件."""
 
     type: Literal["tool_call_start"]
     contentIndex: int
@@ -1139,7 +1139,7 @@ class ToolCallStartEvent(TypedDict):
 
 
 class ToolCallDeltaEvent(TypedDict):
-    """携带工具调用参数增量的事件。"""
+    """携带工具调用参数增量的事件."""
 
     type: Literal["tool_call_delta"]
     contentIndex: int
@@ -1148,7 +1148,7 @@ class ToolCallDeltaEvent(TypedDict):
 
 
 class ToolCallEndEvent(TypedDict):
-    """工具调用完成时发出的事件。"""
+    """工具调用完成时发出的事件."""
 
     type: Literal["tool_call_end"]
     contentIndex: int
@@ -1157,7 +1157,7 @@ class ToolCallEndEvent(TypedDict):
 
 
 class AssistantMessageDoneEvent(TypedDict):
-    """携带最终 assistant 消息的事件。"""
+    """携带最终 assistant 消息的事件."""
 
     type: Literal["done"]
     reason: Literal["stop", "length", "toolUse", "deferred"]
@@ -1165,7 +1165,7 @@ class AssistantMessageDoneEvent(TypedDict):
 
 
 class AssistantMessageErrorEvent(TypedDict):
-    """携带终止错误的事件。"""
+    """携带终止错误的事件."""
 
     type: Literal["error"]
     reason: Literal["aborted", "error"]

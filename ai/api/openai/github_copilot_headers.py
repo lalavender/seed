@@ -1,17 +1,17 @@
-"""GitHub Copilot 请求头辅助函数。"""
+"""GitHub Copilot 请求头辅助函数."""
 
 from collections.abc import Sequence
 from typing import Any, Literal
 
 
 def infer_copilot_initiator(messages: Sequence[Any]) -> Literal["user", "agent"]:
-    """Copilot 的 ``X-Initiator``：用户发起，或在 assistant/tool 轮次后由 agent 发起。"""
+    """Copilot 的 ``X-Initiator``：用户发起，或在 assistant/tool 轮次后由 agent 发起."""
     last = messages[-1] if messages else None
     return "agent" if last is not None and last["role"] != "user" else "user"
 
 
 def has_copilot_vision_input(messages: Sequence[Any]) -> bool:
-    """发送图片时，Copilot 要求 ``Copilot-Vision-Request`` 请求头。"""
+    """发送图片时，Copilot 要求 ``Copilot-Vision-Request`` 请求头."""
     for msg in messages:
         if msg["role"] not in ("user", "toolResult") or not isinstance(
             msg.get("content"), list

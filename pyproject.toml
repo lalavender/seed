@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "seed"
-version = "0.1.6"
+version = "0.1.7"
 description = "seed - AI coding agent (Python)"
 readme = "README.md"
 requires-python = ">=3.14"
@@ -75,4 +75,14 @@ select = [
     "B",
     "C4",
     "RET",
+    "N",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# N 只在 coding_agent 内生效：ai/agent/ui/tests/example 的 camelCase 来自上游端口
+# 的 wire 契约与既有写法，存量太大且不属于本包命名规范的范围。
+"ai/**" = ["N"]
+"agent/**" = ["N"]
+"ui/**" = ["N"]
+"tests/**" = ["N"]
+"example/**" = ["N"]

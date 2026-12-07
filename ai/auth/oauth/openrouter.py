@@ -1,4 +1,4 @@
-"""OpenRouter OAuth 流程。"""
+"""OpenRouter OAuth 流程."""
 
 import uuid
 from typing import Any, cast
@@ -30,7 +30,7 @@ MAX_SAFE_INTEGER = 2**53 - 1
 
 
 def parse_authorization_input(input: str) -> str | None:
-    """从粘贴的重定向 URL、查询字符串或 code 中提取授权码。"""
+    """从粘贴的重定向 URL、查询字符串或 code 中提取授权码."""
     value = input.strip()
     if not value:
         return None

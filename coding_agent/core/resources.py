@@ -211,7 +211,7 @@ class DefaultResourceLoader(ResourceLoader):
         )
         self.eventBus = options.get("eventBus") or create_event_bus()
         self._state: dict[str, Any] = {}
-        self._state["packageManager"] = DefaultPackageManager(
+        self._state["package_manager"] = DefaultPackageManager(
             {
                 "cwd": self.cwd,
                 "agentDir": self.agentDir,
@@ -263,8 +263,8 @@ class DefaultResourceLoader(ResourceLoader):
         self.loaded = False
 
     @property
-    def packageManager(self) -> DefaultPackageManager:
-        return cast("DefaultPackageManager", self._state["packageManager"])
+    def package_manager(self) -> DefaultPackageManager:
+        return cast("DefaultPackageManager", self._state["package_manager"])
 
     def get_extensions(self) -> LoadExtensionsResult:
         return self._state["extensions_result"]
@@ -348,9 +348,9 @@ class DefaultResourceLoader(ResourceLoader):
 
         # reload() preserves SettingsManager.projectTrusted and reloads settings for that trust state.
         await self.settingsManager.reload()
-        resolved_paths = await self._state["packageManager"].resolve()
+        resolved_paths = await self._state["package_manager"].resolve()
         cli_extension_paths = await self._state[
-            "packageManager"
+            "package_manager"
         ].resolve_extension_sources(self.additionalExtensionPaths, {"temporary": True})
         metadata_by_path: dict[str, PathMetadata] = {}
 
@@ -557,9 +557,9 @@ class DefaultResourceLoader(ResourceLoader):
     async def _load_current_extension_set(
         self, options: dict[str, Any]
     ) -> LoadExtensionsResult:
-        resolved_paths = await self._state["packageManager"].resolve()
+        resolved_paths = await self._state["package_manager"].resolve()
         cli_extension_paths = await self._state[
-            "packageManager"
+            "package_manager"
         ].resolve_extension_sources(self.additionalExtensionPaths, {"temporary": True})
         enabled_extensions = [
             resource["path"]
@@ -1264,7 +1264,7 @@ def _sort_key(scope: ResourceScope, name: str, path: str) -> tuple[int, str, str
 
 async def list_plugin_resources(loader: DefaultResourceLoader) -> PluginList:
     """列出全局与项目技能、扩展，包含当前被禁用的资源。"""
-    resolved = await loader.packageManager.resolve(on_missing=_skip_missing)
+    resolved = await loader.package_manager.resolve(on_missing=_skip_missing)
     skills: list[PluginSkill] = []
     for resource in resolved["skills"]:
         metadata = resource["metadata"]
@@ -1401,7 +1401,7 @@ async def set_plugin_resource_enabled(
     enabled: bool,
 ) -> None:
     """切换资源的启用状态；包提供的资源不支持单独切换。"""
-    resolved = await loader.packageManager.resolve(on_missing=_skip_missing)
+    resolved = await loader.package_manager.resolve(on_missing=_skip_missing)
     key = _resource_key(kind)
     resource = _find_resource(resolved[key], path)
     if resource is None:
@@ -1558,7 +1558,7 @@ async def delete_plugin_resource(
     path: str,
 ) -> None:
     """删除自动发现目录中的资源，或从 settings 中移除显式添加的路径。"""
-    resolved = await loader.packageManager.resolve(on_missing=_skip_missing)
+    resolved = await loader.package_manager.resolve(on_missing=_skip_missing)
     key = _resource_key(kind)
     resource = _find_resource(resolved[key], path)
     if resource is None:

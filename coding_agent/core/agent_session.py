@@ -1,4 +1,11 @@
-"""应用会话：组合 agent 循环、工具、扩展与会话存储。"""
+"""AgentSession 的后一半：运维子系统与抽象方法实现。
+
+压缩（``compact`` / ``_check_compaction``）、扩展绑定与重载（``bindExtensions`` /
+``reload``）、工具注册表构建、重试与退避、bash 执行、树导航、统计与导出都在这里。
+文件末尾的九个方法实现 ``AgentSessionCore`` 声明的抽象接口。
+
+会话状态、prompt 管线、事件扇出与模型管理在 ``agent_session_core.py``。
+"""
 
 import inspect
 import json

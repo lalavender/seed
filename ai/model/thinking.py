@@ -1,4 +1,4 @@
-"""Thinking 级别 helper。
+"""Thinking 级别 helper.
 
 它们放在这里，``ai.models`` 存在后会重新导出。
 """
@@ -20,7 +20,7 @@ EXTENDED_THINKING_LEVELS: list[ModelThinkingLevel] = [
 
 
 def get_supported_thinking_levels(model: Model[Any]) -> list[ModelThinkingLevel]:
-    """此模型接受的 thinking 级别。不支持 reasoning 的模型只有 "off"。"""
+    """此模型接受的 thinking 级别。不支持 reasoning 的模型只有 "off"."""
     if not model.get("reasoning"):
         return ["off"]
 
@@ -39,7 +39,7 @@ def get_supported_thinking_levels(model: Model[Any]) -> list[ModelThinkingLevel]
 def clamp_thinking_level(
     model: Model[Any], level: ModelThinkingLevel
 ) -> ModelThinkingLevel:
-    """模型支持的最接近级别，优先更高级别而不是更低级别。"""
+    """模型支持的最接近级别，优先更高级别而不是更低级别."""
     available_levels = get_supported_thinking_levels(model)
     if level in available_levels:
         return level

@@ -2,6 +2,7 @@
 
 from typing import Any, Literal, NotRequired, TypedDict
 
+from agent.harness.session import SessionModel, SessionStatus
 from agent.types import ThinkingLevel
 from ai.types import ImageContent, Model
 
@@ -38,6 +39,14 @@ class RpcFollowUpCommand(TypedDict, total=False):
     images: list[ImageContent]
 
 
+class RpcGetSessionMessagesCommand(TypedDict, total=False):
+    """读取后代会话消息的 RPC 命令。"""
+
+    id: str
+    type: Literal["get_session_messages"]
+    sessionPath: str
+
+
 class RpcCommandBase(TypedDict, total=False):
     """Simple commands sharing only ``id`` and ``type``."""
 
@@ -49,6 +58,7 @@ type RpcCommand = (
     RpcPromptCommand
     | RpcSteerCommand
     | RpcFollowUpCommand
+    | RpcGetSessionMessagesCommand
     | RpcCommandBase
     | dict[str, Any]
 )
@@ -97,6 +107,9 @@ class RpcExtensionUIRequest(TypedDict, total=False):
     type: Literal["extension_ui_request"]
     id: str
     method: str
+    # customEvent 事件：扩展自定义类型与结构化负载。
+    customType: str
+    payload: dict[str, Any]
     title: str
     message: str
     options: list[str]
@@ -142,15 +155,26 @@ class RpcSessionEntry(TypedDict):
     created: str
     modified: str
     messageCount: int
+    # 由最后一条 assistant 的 stopReason 推断；没有 assistant 时为 failed。
+    status: SessionStatus
     name: NotRequired[str]
     parentSessionPath: NotRequired[str]
+    parentSessionKind: NotRequired[str]
     firstMessage: NotRequired[str]
+    model: NotRequired[SessionModel]
 
 
 class RpcListSessionsData(TypedDict):
     """``list_sessions`` 的响应数据。"""
 
     sessions: list[RpcSessionEntry]
+
+
+class RpcSessionMessagesData(TypedDict):
+    """``get_session_messages`` 的响应数据；消息形状与 ``get_messages`` 相同。"""
+
+    messages: list[Any]
+    name: str
 
 
 class RpcAuthProvider(TypedDict):

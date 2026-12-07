@@ -1,9 +1,7 @@
 """文件读取工具。"""
 
-import asyncio
 import base64
 import os
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from agent.harness.utils.truncate import utf8_byte_length
@@ -25,6 +23,8 @@ from .render_utils import (
     render_tool_path,
     replace_tabs,
 )
+from .support.file_operations import access_path, read_file_bytes
+from .support.text_output import trim_trailing_empty_lines
 from .support.tool_definition_wrapper import wrap_tool_definition
 from .support.tool_paths import resolve_read_path_async, resolve_to_cwd
 from .support.truncate import (
@@ -77,19 +77,9 @@ class ReadOperations(TypedDict, total=False):
     detectImageMimeType: Any
 
 
-async def _default_read_file(absolute_path: str) -> bytes:
-    return await asyncio.to_thread(Path(absolute_path).read_bytes)
-
-
-async def _default_access(absolute_path: str) -> None:
-    os.stat(absolute_path)  # raises FileNotFoundError with an errno when missing
-    if not os.access(absolute_path, os.R_OK):
-        raise PermissionError(13, "EACCES: permission denied", absolute_path)
-
-
 DEFAULT_READ_OPERATIONS: ReadOperations = {
-    "readFile": _default_read_file,
-    "access": _default_access,
+    "readFile": read_file_bytes,
+    "access": lambda absolute_path: access_path(absolute_path, os.R_OK),
     "detectImageMimeType": detect_supported_image_mime_type_from_file,
 }
 
@@ -118,13 +108,6 @@ def format_read_call(args: Any, theme: Theme, cwd: str) -> str:
         raw_path = get_field(args, "path")
     path_display = render_tool_path(coerce_str(raw_path), theme, cwd)
     return f"{theme.fg('toolTitle', theme.bold('read'))} {path_display}{format_read_line_range(args, theme)}"
-
-
-def trim_trailing_empty_lines(lines: list[str]) -> list[str]:
-    end = len(lines)
-    while end > 0 and lines[end - 1] == "":
-        end -= 1
-    return lines[:end]
 
 
 def get_non_vision_image_note(model: Any) -> str | None:
@@ -184,7 +167,7 @@ def get_compact_read_classification(
 def format_compact_read_call(
     classification: CompactReadClassification, args: Any, theme: Theme
 ) -> str:
-    from coding_agent.keybinding_hints import (
+    from coding_agent.keybinding_hints import (  # 延迟导入：提示文案只在渲染时拼接，避免核心层导入期加载键绑定
         expand_hint as format_expand_hint,
     )
 
@@ -218,8 +201,10 @@ def format_read_result(
     if not get_field(options, "expanded") and not is_error:
         return ""
 
-    from coding_agent.keybinding_hints import expand_hint
-    from coding_agent.theme import (
+    from coding_agent.keybinding_hints import (
+        expand_hint,  # 延迟导入：提示文案只在渲染时拼接，避免核心层导入期加载键绑定
+    )
+    from coding_agent.theme import (  # 延迟导入：渲染期才需要主题与高亮，避免 core 在导入期依赖表现层
         get_language_from_path,
         highlight_code,
     )

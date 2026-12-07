@@ -1,4 +1,4 @@
-"""AWS 凭据、SigV4 签名与 eventstream 解码。"""
+"""AWS 凭据、SigV4 签名与 eventstream 解码."""
 
 import configparser
 import hashlib
@@ -34,7 +34,7 @@ EXPIRY_MARGIN_MS = 60_000
 ASSUMED_LIFETIME_MS = 300_000
 
 
-class AwsCredentials(TypedDict, total=False):
+class AwsCredentials(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     accessKeyId: Required[str]
     secretAccessKey: Required[str]
     sessionToken: str
@@ -60,7 +60,7 @@ def _config_file_path(env: ProviderEnv | None = None) -> Path:
 
 
 def _read_ini_sections(path: Path) -> dict[str, dict[str, str]]:
-    """读取共享凭据/配置文件；缺失或格式错误时返回空映射。"""
+    """读取共享凭据/配置文件；缺失或格式错误时返回空映射."""
     parser = configparser.ConfigParser(interpolation=None, strict=False)
     # 保留键的原始大小写，与读取行为一致。
     parser.optionxform = lambda optionstr: optionstr
@@ -74,7 +74,7 @@ def _read_ini_sections(path: Path) -> dict[str, dict[str, str]]:
 def _profile_section(
     profile: str, env: ProviderEnv | None = None
 ) -> dict[str, str] | None:
-    """从凭据文件读取 profile 设置，然后从配置文件读取。"""
+    """从凭据文件读取 profile 设置，然后从配置文件读取."""
     credentials_sections = _read_ini_sections(_credentials_file_path(env))
     if profile in credentials_sections:
         return credentials_sections[profile]
@@ -85,7 +85,7 @@ def _profile_section(
 def resolve_profile_credentials(
     profile: str, env: ProviderEnv | None = None
 ) -> AwsCredentials | None:
-    """从共享 profile 读取凭据；profile 没有 key 时返回 None。"""
+    """从共享 profile 读取凭据；profile 没有 key 时返回 None."""
     section = _profile_section(profile, env)
     if section is None:
         raise RuntimeError(f"Unable to load AWS credentials from profile: {profile}")
@@ -109,7 +109,7 @@ def resolve_profile_region(profile: str, env: ProviderEnv | None = None) -> str 
 
 
 def resolve_env_credentials(env: ProviderEnv | None = None) -> AwsCredentials | None:
-    """AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY 对，当两者都设置时。"""
+    """AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY 对，当两者都设置时."""
     access_key_id = get_provider_env_value("AWS_ACCESS_KEY_ID", env)
     secret_access_key = get_provider_env_value("AWS_SECRET_ACCESS_KEY", env)
     if not access_key_id or not secret_access_key:
@@ -129,7 +129,7 @@ async def resolve_aws_credentials(
     region: str | None = None,
     signal: AbortSignal | None = None,
 ) -> AwsCredentials | None:
-    """像 SDK 凭据链一样解析凭据，但不依赖 SDK。"""
+    """像 SDK 凭据链一样解析凭据，但不依赖 SDK."""
     if profile:
         return resolve_profile_credentials(profile, env)
 
@@ -351,7 +351,7 @@ _HEADER_TYPE_TIMESTAMP = 8
 _HEADER_TYPE_UUID = 9
 
 
-class EventStreamMessage(TypedDict):
+class EventStreamMessage(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     headers: dict[str, Any]
     payload: dict[str, Any]
 
@@ -414,7 +414,7 @@ def _read_headers(data: bytes) -> dict[str, Any]:
 
 
 class EventStreamDecoder:
-    """从任意字节块增量解码 event-stream 帧。"""
+    """从任意字节块增量解码 event-stream 帧."""
 
     def __init__(self) -> None:
         self._buffer = bytearray()
@@ -461,7 +461,7 @@ class EventStreamDecoder:
 async def decode_event_stream(
     chunks: AsyncIterator[bytes],
 ) -> AsyncIterator[dict[str, Any]]:
-    """产出 ``chunks`` 中每一条 event-stream 消息的 JSON 载荷。"""
+    """产出 ``chunks`` 中每一条 event-stream 消息的 JSON 载荷."""
     decoder = EventStreamDecoder()
     async for chunk in chunks:
         for message in decoder.feed(chunk):
@@ -474,7 +474,7 @@ _SEQUENTIAL_WHITESPACE = re.compile(r"\s+")
 
 
 class AwsSigningCredentials(TypedDict):
-    """SigV4 需要的凭据字段。"""
+    """SigV4 需要的凭据字段."""
 
     accessKeyId: str
     secretAccessKey: str
@@ -530,7 +530,7 @@ def sign_aws_request(
     credentials: AwsSigningCredentials,
     now: datetime | None = None,
 ) -> dict[str, str]:
-    """返回 ``headers`` 加上 ``x-amz-date``、session token 和 ``authorization``。
+    """返回 ``headers`` 加上 ``x-amz-date``、session token 和 ``authorization``.
 
     ``headers`` 必须是实际将要发送的请求头：除 ``user-agent`` 风格的客户端请求头外，每个条目都会被签名。
     """

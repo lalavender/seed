@@ -1,4 +1,4 @@
-"""HTTP 请求、请求头、错误体格式化与 provider 重试。"""
+"""HTTP 请求、请求头、错误体格式化与 provider 重试."""
 
 import asyncio
 import json
@@ -16,7 +16,7 @@ from .abort import AbortError, AbortSignal, race_with_abort_signal
 
 
 def headers_to_record(headers: Iterable[tuple[str, str]] | Any) -> dict[str, str]:
-    """把 ``Headers`` 风格对象（``.items()``）转换为普通 record。"""
+    """把 ``Headers`` 风格对象（``.items()``）转换为普通 record."""
     entries = headers.items() if isinstance(headers, Mapping) else headers
     return dict(cast("Iterable[tuple[str, str]]", entries))
 
@@ -24,7 +24,7 @@ def headers_to_record(headers: Iterable[tuple[str, str]] | Any) -> dict[str, str
 def provider_headers_to_record(
     *header_sources: Mapping[str, str | None] | None,
 ) -> dict[str, str] | None:
-    """大小写不敏感地合并 provider 请求头来源；``None`` 移除名称。"""
+    """大小写不敏感地合并 provider 请求头来源；``None`` 移除名称."""
     merged: dict[str, tuple[str, str]] = {}
     for source in header_sources:
         for name, value in (source or {}).items():
@@ -38,7 +38,7 @@ def provider_headers_to_record(
 
 
 def lookup_header(headers: Mapping[str, str] | None, name: str) -> str | None:
-    """大小写不敏感的请求头读取，与 ``Headers.get()`` 一致。"""
+    """大小写不敏感的请求头读取，与 ``Headers.get()`` 一致."""
     if headers is None:
         return None
     lowered = name.lower()
@@ -49,7 +49,7 @@ def lookup_header(headers: Mapping[str, str] | None, name: str) -> str | None:
 
 
 def has_header(headers: Mapping[str, str | None] | None, name: str) -> bool:
-    """请求头中是否存在同名且非空的项，大小写不敏感。"""
+    """请求头中是否存在同名且非空的项，大小写不敏感."""
     if not headers:
         return False
     expected = name.lower()
@@ -63,7 +63,7 @@ MAX_PROVIDER_ERROR_BODY_CHARS = 4000
 MAX_CAUSE_DEPTH = 5
 
 
-class NormalizedProviderError(TypedDict):
+class NormalizedProviderError(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # HTTP 状态码，当能从 SDK 错误对象中提取时。
     status: NotRequired[int]
     # 原始 HTTP body reason，已裁剪并截断到上限。
@@ -99,7 +99,7 @@ def normalize_provider_error(error: Any) -> NormalizedProviderError:
 
 
 def with_cause_detail(error: BaseException) -> str:
-    """把最深的 cause 追加到通用消息。
+    """把最深的 cause 追加到通用消息.
 
     连接级失败没有状态码或 body，SDK 会用通用消息替换原因。真实原因位于 ``cause`` 链中，通常有两层深。
     """
@@ -127,7 +127,7 @@ def with_cause_detail(error: BaseException) -> str:
 
 
 def _extract_status(error: BaseException) -> int | None:
-    """探测 HTTP 状态：``statusCode`` -> ``status`` -> ``$metadata`` -> ``$response``。"""
+    """探测 HTTP 状态：``statusCode`` -> ``status`` -> ``$metadata`` -> ``$response``."""
     status_code = getattr(error, "statusCode", None)
     if isinstance(status_code, int):
         return status_code
@@ -180,7 +180,7 @@ def _is_readable_stream_like(value: Any) -> bool:
 
 
 def _is_plain_non_empty_object(value: Any) -> bool:
-    """只有普通对象才算 HTTP body（SDK 包装类不算）。"""
+    """只有普通对象才算 HTTP body（SDK 包装类不算）."""
     if not isinstance(value, dict):
         return False
     return len(value) > 0
@@ -189,7 +189,7 @@ def _is_plain_non_empty_object(value: Any) -> bool:
 def format_provider_error(
     norm: NormalizedProviderError, prefix: str | None = None
 ) -> str:
-    """从归一化错误组合显示字符串。
+    """从归一化错误组合显示字符串.
 
     - 无前缀：``"<status>: <body>"``
     - 有前缀：``"<prefix> (<status>): <body>"``
@@ -222,7 +222,7 @@ def safe_json_stringify(value: Any) -> str:
 DEFAULT_MAX_RETRY_DELAY_MS = 60_000
 
 
-class ProviderRetryOptions(TypedDict, total=False):
+class ProviderRetryOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     maxRetries: int
     maxRetryDelayMs: int
     signal: AbortSignal
@@ -243,7 +243,7 @@ def _is_provider_error(error: Any) -> bool:
 
 
 def _is_retryable_provider_error(error: Any) -> bool:
-    """对应固定版本的 OpenAI/Anthropic SDK 重试策略。"""
+    """对应固定版本的 OpenAI/Anthropic SDK 重试策略."""
     should_retry = lookup_header(error.headers, "x-should-retry")
     if should_retry == "true":
         return True
@@ -344,7 +344,7 @@ async def _abortable_sleep(ms: float, signal: AbortSignal | None = None) -> None
 async def retry_provider_request[T](
     request: Callable[[], Awaitable[T]], options: ProviderRetryOptions | None = None
 ) -> T:
-    """用可中断的退避复现 OpenAI/Anthropic SDK 的重试行为。
+    """用可中断的退避复现 OpenAI/Anthropic SDK 的重试行为.
 
     它们的内置重试计时器忽略请求 signal，因此调用方必须以 ``maxRetries: 0`` 调用 SDK，并用此 helper 包装请求。provider 请求的延迟超过 ``maxRetryDelayMs`` 时立即失败（默认 60 秒）；设为 0 可禁用限制。
     """
@@ -381,6 +381,11 @@ async def retry_provider_request[T](
 
 @dataclass
 class HttpResponse:
+    """已读取的响应：状态码、解析后的 body 与原始文本.
+
+    ``json_valid`` 为 False 时表示 body 不是合法 JSON，调用方应改用 ``text``。
+    """
+
     status: int
     body: Any
     text: str
@@ -406,7 +411,7 @@ async def request(
     timeout_ms: float = 30_000,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> HttpResponse:
-    """发送一次 HTTP 请求，返回状态、解析后的 JSON（如有）和原始文本。"""
+    """发送一次 HTTP 请求，返回状态、解析后的 JSON（如有）和原始文本."""
 
     async def send() -> HttpResponse:
         async with httpx.AsyncClient(

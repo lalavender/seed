@@ -77,11 +77,18 @@ type chat struct {
 	pendingPrompt     string
 	pendingRename     *renameRequest
 	waiting           bool
+	stopRequested     bool
+	queued            []queuedMessage
+	queueList         myui.ListState
+	queueWG           sync.WaitGroup
+	steerDone         chan struct{}
 	discarded         atomic.Bool
 	forking           bool
 	images            []chatImage
 	pendingImages     []chatImage
 	list              myui.ListState
+	subagentOpenID    string
+	subagentUI        map[string]*subagentUI
 	rail              components.RailState
 	draft             string
 	expanded          map[string]bool
@@ -91,6 +98,14 @@ type chat struct {
 	history           []string
 	historyIndex      int
 	historyDraft      string
+}
+
+// subagentUI 是子agent 详情页的界面状态：滚动位置、展开状态与历史加载进度。
+// 每个子agent 独立一份，切换子agent 时不串滚动位置与展开状态。
+type subagentUI struct {
+	list     myui.ListState
+	expanded map[string]bool
+	loading  bool
 }
 
 // app 持有窗口、会话列表与客户端工厂。
@@ -477,6 +492,10 @@ func (a *app) attach(c *chat, launch session.Launch) {
 		}
 		if c.seed {
 			c.state = domain.Restore(snap.Messages)
+			// 快照不包含子agent；旧的打开标记与详情页界面状态一起清掉，
+			// 否则重新附着后可能落到一个同 ID 的新子agent 上自动弹页。
+			c.subagentOpenID = ""
+			c.subagentUI = nil
 			if c.state.Title == "" {
 				c.state.Title = snap.Meta.Title
 			}
@@ -546,6 +565,7 @@ func (a *app) attach(c *chat, launch session.Launch) {
 		return
 	}
 	go a.loadStats(c, client)
+	go a.loadChildSessions(c, client, snap.Meta.SessionPath)
 	go a.refreshWorkspace(c.workspace)
 	go a.pump(c, client.Events())
 }
@@ -611,6 +631,97 @@ func (a *app) loadStats(c *chat, client session.Client) {
 		}
 		c.usage = usage
 	})
+}
+
+// loadChildSessions 拉取会话目录的元数据，投影出 parentPath 的内部子会话并合并进状态。
+// parentPath 取附着快照里的会话文件：界面线程的更新是异步投递的，不能用 c.sessionPath。
+// 只作用于发起时的客户端。
+func (a *app) loadChildSessions(c *chat, client session.Client, parentPath string) {
+	entries, err := client.ListSessions(context.Background())
+	if err != nil {
+		return
+	}
+	infos := childInfos(entries, parentPath)
+	if len(infos) == 0 {
+		return
+	}
+	a.update(func() {
+		if c.discarded.Load() || c.client != client {
+			return
+		}
+		a.applySubagents(c, infos)
+	})
+}
+
+// childInfos 从会话列表里投影出 parentPath 的内部子会话：父路径必须一致，
+// 且 ParentSessionKind 非空（fork 与旧数据的 kind 为空，排除）。
+func childInfos(entries []session.Entry, parentPath string) []domain.SubagentInfo {
+	if parentPath == "" {
+		return nil
+	}
+	infos := make([]domain.SubagentInfo, 0, len(entries))
+	for _, entry := range entries {
+		if entry.ParentSessionKind == "" || entry.ParentSessionPath != parentPath {
+			continue
+		}
+		status := domain.SubagentStatus(entry.Status)
+		if status != domain.SubagentFailed {
+			status = domain.SubagentCompleted
+		}
+		infos = append(infos, domain.SubagentInfo{
+			ID:            entry.ID,
+			SessionPath:   entry.Path,
+			Name:          entry.Title,
+			Status:        status,
+			ModelProvider: entry.ModelProvider,
+			ModelID:       entry.ModelID,
+		})
+	}
+	return infos
+}
+
+// applySubagents 合并历史子agent 元数据：只补缺失的 ID，live 状态优先。
+func (a *app) applySubagents(c *chat, infos []domain.SubagentInfo) {
+	c.state = domain.Reduce(c.state, domain.SubagentsDiscovered{Items: infos})
+}
+
+// applySubagentHistory 把历史子agent 的消息或加载失败落到状态里。
+func (a *app) applySubagentHistory(c *chat, id string, messages []domain.Message, err error) {
+	if err != nil {
+		c.state = domain.Reduce(c.state, domain.SubagentHistoryFailed{ID: id, Error: err.Error()})
+		return
+	}
+	c.state = domain.Reduce(c.state, domain.SubagentHistoryLoaded{ID: id, Messages: messages})
+}
+
+// openSubagent 按 ID 打开子agent 详情页；已结束且没有转录的历史子agent 才按需拉取消息。
+// 运行中的子agent 由 live 事件填充，显示等待态而不请求历史。
+func (a *app) openSubagent(c *chat, id string) {
+	state, ok := c.subagentState(id)
+	if !ok {
+		return
+	}
+	c.subagentOpenID = id
+	ui := c.subagentUIFor(id)
+	client := c.client
+	if len(state.State.Blocks) > 0 || ui.loading || state.SessionPath == "" || client == nil ||
+		state.Status == domain.SubagentRunning {
+		a.refresh()
+		return
+	}
+	ui.loading = true
+	go func() {
+		messages, err := client.SessionMessages(context.Background(), state.SessionPath)
+		a.update(func() {
+			if c.discarded.Load() {
+				return
+			}
+			ui.loading = false
+			a.applySubagentHistory(c, id, messages, err)
+			a.refresh()
+		})
+	}()
+	a.refresh()
 }
 
 // statsEvent 报告事件是否改变上下文用量：助手回复结束或压缩结束。
@@ -718,12 +829,9 @@ func (a *app) pump(c *chat, events <-chan domain.Event) {
 				break drain
 			}
 		}
-		refreshStats := false
+		var refreshStats bool
 		win.Update(func() {
-			for _, event := range batch {
-				a.applyEvent(c, event)
-				refreshStats = refreshStats || statsEvent(event)
-			}
+			refreshStats = a.applyBatch(c, batch)
 		})
 		if refreshStats {
 			a.update(func() {
@@ -738,13 +846,33 @@ func (a *app) pump(c *chat, events <-chan domain.Event) {
 	}
 }
 
+// applyBatch 应用一批事件，返回是否刷新了上下文用量。
+func (a *app) applyBatch(c *chat, batch []domain.Event) bool {
+	refreshStats := false
+	for _, event := range batch {
+		a.applyEvent(c, event)
+		refreshStats = refreshStats || statsEvent(event)
+	}
+	return refreshStats
+}
+
 // applyEvent 把单个事件应用到会话状态与界面标记。
 func (a *app) applyEvent(c *chat, ev domain.Event) {
 	c.state = domain.Reduce(c.state, ev)
 	switch e := ev.(type) {
-	case domain.AgentEnded, domain.Interrupted:
+	case domain.AgentEnded:
 		c.waiting = false
 		c.stopping = false
+		if !e.WillRetry && !c.stopRequested && completedNormally(e.Messages) {
+			a.scheduleQueuedFlush(c)
+		}
+	case domain.Interrupted:
+		c.waiting = false
+		c.stopping = false
+	case domain.CompactionEnded:
+		if len(c.queued) > 0 && !c.stopRequested {
+			a.scheduleQueuedFlush(c)
+		}
 	case domain.ThinkingLevelChanged:
 		if model, ok := a.currentModel(c); ok {
 			a.rememberThinking(model, e.Level)
@@ -867,11 +995,55 @@ func (a *app) busy(c *chat) bool {
 	return c.waiting || c.state.Stream == domain.StreamStreaming
 }
 
-// send 发送用户输入；桌面端内置斜杠命令先本地执行，其余交给 seed。
+// queuedMessage 是生成中排队的输入；图片原样保留，编辑或插话时一起带走。
+type queuedMessage struct {
+	text   string
+	images []chatImage
+}
+
+// mergeQueued 把多条排队消息合成一条文本与图片列表，保持先后顺序。
+func mergeQueued(messages []queuedMessage) (string, []chatImage) {
+	texts := make([]string, 0, len(messages))
+	var images []chatImage
+	for _, message := range messages {
+		if message.text != "" {
+			texts = append(texts, message.text)
+		}
+		images = append(images, message.images...)
+	}
+	return strings.Join(texts, "\n\n"), images
+}
+
+// completedNormally 报告运行是否正常结束；中止与错误不触发自动发送。
+func completedNormally(messages []domain.Message) bool {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role != domain.RoleAssistant {
+			continue
+		}
+		switch messages[i].StopReason {
+		case "aborted", "error":
+			return false
+		}
+		return true
+	}
+	return false
+}
+
+// send 提交输入；生成中先放入本地队列，回合结束后自动发送。
 func (a *app) send(c *chat, text string) {
+	a.submit(c, text)
+}
+
+// submit 统一处理输入提交：本地命令先执行，生成中的消息进入本地排队区。
+func (a *app) submit(c *chat, text string) {
 	if a.updating.Load() {
 		return
 	}
+	// 停止中不接受新输入，草稿留在输入框，避免消息落在已中止的回合之后。
+	if c.stopping {
+		return
+	}
+	c.stopRequested = false
 	text = strings.TrimSpace(text)
 	if text == "" && len(c.images) == 0 {
 		return
@@ -886,11 +1058,6 @@ func (a *app) send(c *chat, text string) {
 	command := false
 	if text != "" {
 		command = extensionCommand(c, text)
-	}
-	if a.busy(c) && !command {
-		return
-	}
-	if text != "" {
 		a.recordHistory(c, text)
 	}
 	a.adoptPending(c)
@@ -927,13 +1094,163 @@ func (a *app) send(c *chat, text string) {
 	images := c.images
 	c.images = nil
 	c.draft = ""
+	if a.busy(c) || c.state.Compacting {
+		c.queued = append(c.queued, queuedMessage{text: text, images: images})
+		a.refresh()
+		return
+	}
 	a.dispatchPrompt(c, text, images)
+}
+
+// steerQueued 插话发送全部排队消息；空闲时直接作为提示词发送。
+func (a *app) steerQueued(c *chat) {
+	if c.stopping || len(c.queued) == 0 {
+		return
+	}
+	c.stopRequested = false
+	if c.state.Compacting {
+		return
+	}
+	messages := c.queued
+	c.queued = nil
+	if a.busy(c) {
+		a.dispatchSteer(c, messages)
+	} else {
+		text, images := mergeQueued(messages)
+		a.dispatchPromptWith(c, text, images, messages)
+	}
+	a.refresh()
+}
+
+// sendQueued 立即发送一条排队消息；生成中作为插话，空闲时作为提示词。
+func (a *app) sendQueued(c *chat, index int) {
+	if c.stopping || index < 0 || index >= len(c.queued) {
+		return
+	}
+	c.stopRequested = false
+	if c.state.Compacting {
+		return
+	}
+	message := c.queued[index]
+	c.queued = append(c.queued[:index], c.queued[index+1:]...)
+	if a.busy(c) {
+		a.dispatchSteer(c, []queuedMessage{message})
+	} else {
+		a.dispatchPromptWith(c, message.text, message.images, []queuedMessage{message})
+	}
+	a.refresh()
+}
+
+// editQueued 把排队消息放回输入框继续编辑。
+func (a *app) editQueued(c *chat, index int) {
+	if index < 0 || index >= len(c.queued) {
+		return
+	}
+	message := c.queued[index]
+	c.queued = append(c.queued[:index], c.queued[index+1:]...)
+	if message.text != "" {
+		if c.draft != "" {
+			c.draft += "\n\n"
+		}
+		c.draft += message.text
+	}
+	c.images = append(c.images, message.images...)
+	a.refresh()
+}
+
+// removeQueued 丢弃一条排队消息。
+func (a *app) removeQueued(c *chat, index int) {
+	if index < 0 || index >= len(c.queued) {
+		return
+	}
+	c.queued = append(c.queued[:index], c.queued[index+1:]...)
+	a.refresh()
+}
+
+// scheduleQueuedFlush 延迟尝试发送本地排队消息；让续跑或压缩事件先到达。
+func (a *app) scheduleQueuedFlush(c *chat) {
+	time.AfterFunc(queueFlushDelay, func() {
+		flush := func() {
+			if c.discarded.Load() {
+				return
+			}
+			a.finishQueued(c)
+		}
+		// 无窗口时没有 UI 线程，直接在计时器 goroutine 完成；仅测试会走到这里。
+		if a.win == nil {
+			flush()
+			return
+		}
+		a.update(flush)
+	})
+}
+
+// queueFlushDelay 是 agent_end 到自动发送之间的等待，避免与 seed 的续跑或压缩抢占。
+var queueFlushDelay = 150 * time.Millisecond
+
+// finishQueued 在会话空闲且没有待投递的 seed 队列时发送本地排队消息。
+func (a *app) finishQueued(c *chat) {
+	if c.discarded.Load() || len(c.queued) == 0 {
+		return
+	}
+	if a.busy(c) || c.stopping || c.stopRequested || c.state.Compacting ||
+		c.state.Steering > 0 || c.state.FollowUp > 0 {
+		return
+	}
+	messages := c.queued
+	c.queued = nil
+	text, images := mergeQueued(messages)
+	a.dispatchPromptWith(c, text, images, messages)
+	a.refresh()
+}
+
+// dispatchSteer 插话发送排队消息；失败时放回队列。
+func (a *app) dispatchSteer(c *chat, messages []queuedMessage) {
+	client := c.client
+	if client == nil {
+		c.queued = append(messages, c.queued...)
+		return
+	}
+	text, images := mergeQueued(messages)
+	c.queueWG.Add(1)
+	prev := c.steerDone
+	done := make(chan struct{})
+	c.steerDone = done
+	modelDone := c.modelDone
+	go func() {
+		defer c.queueWG.Done()
+		defer close(done)
+		if prev != nil {
+			<-prev
+		}
+		if modelDone != nil {
+			<-modelDone
+		}
+		err := client.Steer(context.Background(), session.Prompt{
+			Text:   text,
+			Images: toSessionImages(images),
+		})
+		if err != nil {
+			a.update(func() {
+				c.queued = append(messages, c.queued...)
+				a.fail(c, err)
+			})
+		}
+	}()
 }
 
 // dispatchPrompt 异步发送提示词；等待在途的模型切换，失败回到界面线程。
 func (a *app) dispatchPrompt(c *chat, text string, images []chatImage) {
+	a.dispatchPromptWith(c, text, images, nil)
+}
+
+// dispatchPromptWith 发送提示词；失败时把 restore 放回排队区。
+func (a *app) dispatchPromptWith(c *chat, text string, images []chatImage, restore []queuedMessage) {
 	client := c.client
 	if client == nil {
+		if len(restore) > 0 {
+			c.queued = append(restore, c.queued...)
+		}
 		return
 	}
 	c.waiting = true
@@ -955,25 +1272,31 @@ func (a *app) dispatchPrompt(c *chat, text string, images []chatImage) {
 			}
 			if err != nil {
 				c.waiting = false
+				if len(restore) > 0 {
+					c.queued = append(restore, c.queued...)
+				}
 				a.fail(c, err)
 			}
 		})
 	}()
 }
 
-// stop 中止当前生成；等待在途提示词就绪后再发 abort，失败时强制断开会话进程。
+// stop 中止当前生成；等待在途提示词与排队消息发出后再 abort，失败时强制断开会话进程。
 func (a *app) stop(c *chat) {
 	client := c.client
 	if client == nil || c.stopping {
 		return
 	}
 	c.stopping = true
+	c.stopRequested = true
 	a.refresh()
 	promptDone := c.promptDone
 	go func() {
 		if promptDone != nil {
 			<-promptDone
 		}
+		// 等在途插话发出后再 abort；seed 在 abort 前清空队列，晚到的消息不会留下。
+		c.queueWG.Wait()
 		ctx, cancel := context.WithTimeout(context.Background(), abortTimeout)
 		defer cancel()
 		if err := client.Abort(ctx); err != nil {
@@ -1194,8 +1517,8 @@ func (a *app) status(c *chat) string {
 	if c.state.Compacting {
 		label += " · 压缩上下文"
 	}
-	if queued := c.state.Steering + c.state.FollowUp; queued > 0 {
-		label += fmt.Sprintf(" · 排队 %d", queued)
+	if n := c.state.Steering; n > 0 {
+		label += fmt.Sprintf(" · 转向 %d", n)
 	}
 	if c.state.ThinkingLevel != "" {
 		label += " · thinking " + c.state.ThinkingLevel

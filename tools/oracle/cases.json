@@ -1,0 +1,457 @@
+{
+  "width": [
+    "",
+    "abc",
+    "hello world",
+    "中文",
+    "中文abc",
+    "a中b文c",
+    "日本語テスト",
+    "한국어",
+    "emoji 😀 here",
+    "👨‍👩‍👧‍👦",
+    "🇨🇳🇯🇵",
+    "é",
+    "äb",
+    "tab\there",
+    "col1\tcol2\tcol3",
+    "\u001b[31mred\u001b[0m",
+    "\u001b[1;32mbold green\u001b[0m plain",
+    "\u001b]8;;https://example.com\u001b\\link\u001b]8;;\u001b\\",
+    "\u001b[38;5;196mx\u001b[0m",
+    "ｆｕｌｌｗｉｄｔｈ",
+    "①②③",
+    "→←↑↓",
+    "​zero​width",
+    "à́̂",
+    "한中mix🇰🇷"
+  ],
+  "wrap": [
+    {
+      "text": "",
+      "width": 10
+    },
+    {
+      "text": "hello world",
+      "width": 5
+    },
+    {
+      "text": "abcdefgh ij",
+      "width": 5
+    },
+    {
+      "text": "中文中文中文",
+      "width": 4
+    },
+    {
+      "text": "a b c d e f",
+      "width": 3
+    },
+    {
+      "text": "line1\nline2\nline3",
+      "width": 10
+    },
+    {
+      "text": "first\nsecond line that is long",
+      "width": 8
+    },
+    {
+      "text": "word1 word2 word3 word4 word5",
+      "width": 12
+    },
+    {
+      "text": "supercalifragilisticexpialidocious",
+      "width": 10
+    },
+    {
+      "text": "\u001b[31mred text that wraps\u001b[0m",
+      "width": 8
+    },
+    {
+      "text": "\u001b[31mred\nstill red\u001b[0m",
+      "width": 20
+    },
+    {
+      "text": "  leading spaces  ",
+      "width": 8
+    },
+    {
+      "text": "trailing   ",
+      "width": 20
+    },
+    {
+      "text": "emoji 😀😀😀 test",
+      "width": 6
+    },
+    {
+      "text": "中文 abc 中文",
+      "width": 7
+    },
+    {
+      "text": "a\tb\tc",
+      "width": 5
+    },
+    {
+      "text": "punctuation, here. and there!",
+      "width": 10
+    },
+    {
+      "text": "x",
+      "width": 1
+    },
+    {
+      "text": "日本語のテキストを折り返す",
+      "width": 6
+    },
+    {
+      "text": "abcde",
+      "width": 5
+    },
+    {
+      "text": "abcdef",
+      "width": 5
+    },
+    {
+      "text": "中文中",
+      "width": 6
+    }
+  ],
+  "truncate": [
+    {
+      "text": "",
+      "maxWidth": 10
+    },
+    {
+      "text": "hello world",
+      "maxWidth": 20
+    },
+    {
+      "text": "hello world",
+      "maxWidth": 8
+    },
+    {
+      "text": "hello world",
+      "maxWidth": 3
+    },
+    {
+      "text": "hello world",
+      "maxWidth": 2
+    },
+    {
+      "text": "hello world",
+      "maxWidth": 0
+    },
+    {
+      "text": "中文中文中文",
+      "maxWidth": 6
+    },
+    {
+      "text": "\u001b[31mred text\u001b[0m",
+      "maxWidth": 5
+    },
+    {
+      "text": "abc",
+      "maxWidth": 10,
+      "pad": true
+    },
+    {
+      "text": "hello world",
+      "maxWidth": 8,
+      "pad": true
+    },
+    {
+      "text": "abcdef",
+      "maxWidth": 5,
+      "ellipsis": "…"
+    },
+    {
+      "text": "abcdef",
+      "maxWidth": 5,
+      "ellipsis": ""
+    },
+    {
+      "text": "abcdefghij",
+      "maxWidth": 4,
+      "ellipsis": "--"
+    },
+    {
+      "text": "😀😀😀😀",
+      "maxWidth": 5
+    }
+  ],
+  "markdown": [
+    {
+      "text": "",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "hello",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "# Title\n\nbody text\n",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "## H2\n### H3\n#### H4\n",
+      "width": 30,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    {
+      "text": "plain **bold** and *italic* text",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 0
+    },
+    {
+      "text": "- a\n- b\n- c\n",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "1. one\n2. two\n3. three\n",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "1. one\n2. two\n",
+      "width": 30,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": true
+    },
+    {
+      "text": "> quoted line\n> second\n",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 0
+    },
+    {
+      "text": "```py\nx = 1\nprint(x)\n```\n",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 0
+    },
+    {
+      "text": "```\nno lang\n```\n",
+      "width": 30,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    {
+      "text": "inline `code` here",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 0
+    },
+    {
+      "text": "[link](https://example.com)",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 0
+    },
+    {
+      "text": "---\n",
+      "width": 20,
+      "paddingX": 1,
+      "paddingY": 0
+    },
+    {
+      "text": "中文段落应该被正确断行处理",
+      "width": 12,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "mixed 中文 and english in one paragraph that wraps",
+      "width": 20,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "# 标题\n\n- 项目一\n- 项目二\n\n正文段落。\n",
+      "width": 25,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "line one\nline two\nline three",
+      "width": 15,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    {
+      "text": "a\n\nb\n\nc",
+      "width": 10,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    {
+      "text": "| a | b |\n|---|---|\n| 1 | 2 |\n",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 0
+    },
+    {
+      "text": "~~strike~~ text",
+      "width": 30,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    {
+      "text": "  indented text  ",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 1
+    },
+    {
+      "text": "---\n",
+      "width": 100,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    {
+      "text": "---\n",
+      "width": 81,
+      "paddingX": 0,
+      "paddingY": 0
+    }
+  ],
+  "editor": [
+    {
+      "text": "",
+      "keys": [],
+      "width": 20
+    },
+    {
+      "text": "hello",
+      "keys": [],
+      "width": 20
+    },
+    {
+      "text": "hello",
+      "keys": [
+        "!"
+      ],
+      "width": 20
+    },
+    {
+      "text": "abc",
+      "keys": [
+        "\u001b[D",
+        "X"
+      ],
+      "width": 20
+    },
+    {
+      "text": "abc",
+      "keys": [
+        "\u0001",
+        "Z"
+      ],
+      "width": 20
+    },
+    {
+      "text": "abc",
+      "keys": [
+        "\u0005",
+        "Z"
+      ],
+      "width": 20
+    },
+    {
+      "text": "line1\nline2",
+      "keys": [
+        "\u001b[A"
+      ],
+      "width": 20
+    },
+    {
+      "text": "",
+      "keys": [
+        "a",
+        "b",
+        "c",
+        ""
+      ],
+      "width": 20
+    },
+    {
+      "text": "中文输入测试",
+      "keys": [],
+      "width": 20
+    },
+    {
+      "text": "中文",
+      "keys": [
+        "字"
+      ],
+      "width": 20
+    },
+    {
+      "text": "a very long line that will wrap around",
+      "keys": [],
+      "width": 12
+    },
+    {
+      "text": "a very long line that will wrap around",
+      "keys": [],
+      "width": 6
+    },
+    {
+      "text": "hello world",
+      "keys": [
+        "\u000b"
+      ],
+      "width": 20
+    },
+    {
+      "text": "hello world",
+      "keys": [
+        "\u0015"
+      ],
+      "width": 20
+    },
+    {
+      "text": "one\ntwo",
+      "keys": [
+        "\u001b[A",
+        "\u001b[A"
+      ],
+      "width": 20
+    },
+    {
+      "text": "abc def ghi",
+      "keys": [
+        "\u0017"
+      ],
+      "width": 20
+    },
+    {
+      "text": "test",
+      "keys": [
+        "\u001b[Z"
+      ],
+      "width": 8
+    },
+    {
+      "text": "",
+      "keys": [
+        "x",
+        "y",
+        "\u001b[D",
+        "z"
+      ],
+      "width": 10
+    }
+  ]
+}

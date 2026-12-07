@@ -1,4 +1,4 @@
-"""会话资源辅助函数。"""
+"""会话资源辅助函数."""
 
 from collections.abc import Callable
 
@@ -10,7 +10,7 @@ _session_resource_cleanups: set[SessionResourceCleanup] = set()
 def register_session_resource_cleanup(
     cleanup: SessionResourceCleanup,
 ) -> Callable[[], None]:
-    """注册清理回调；返回用于注销它的函数。"""
+    """注册清理回调；返回用于注销它的函数."""
     _session_resource_cleanups.add(cleanup)
 
     def unregister() -> None:

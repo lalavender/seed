@@ -1,4 +1,4 @@
-"""OpenAI completions 适配器的兼容性检测。
+"""OpenAI completions 适配器的兼容性检测.
 
 ``detectCompat()`` / ``getCompat()``。放在独立模块中，因为每个转换 helper 都需要解析后的 compat，而适配器文件本身仍在增长。
 """
@@ -26,7 +26,7 @@ type ThinkingFormat = Literal[
 
 
 class ResolvedOpenAICompletionsCompat(TypedDict):
-    """``OpenAICompletionsCompat`` 中适配器读取的每个字段都已解析。"""
+    """``OpenAICompletionsCompat`` 中适配器读取的每个字段都已解析."""
 
     supportsStore: bool
     supportsDeveloperRole: bool
@@ -63,7 +63,7 @@ class ResolvedOpenAICompletionsCompat(TypedDict):
 def detect_compat(
     model: Model[Literal["openai-completions"]],
 ) -> ResolvedOpenAICompletionsCompat:
-    """根据 provider 名称和 baseUrl 自动检测兼容性设置。
+    """根据 provider 名称和 baseUrl 自动检测兼容性设置.
 
     当未设置 ``model.compat`` 时作为基础；显式 ``model.compat`` 条目会覆盖这些检测值。
     """
@@ -197,7 +197,7 @@ def detect_compat(
 def get_compat(
     model: Model[Literal["openai-completions"]],
 ) -> ResolvedOpenAICompletionsCompat:
-    """解析后的兼容性设置：先自动检测，再由 ``model.compat`` 覆盖。"""
+    """解析后的兼容性设置：先自动检测，再由 ``model.compat`` 覆盖."""
     detected = detect_compat(model)
     explicit = model.get("compat")
     if not explicit:
@@ -270,7 +270,7 @@ def get_compat(
 def resolve_cache_retention(
     cache_retention: CacheRetention | None = None, env: ProviderEnv | None = None
 ) -> CacheRetention:
-    """适配器中的 ``resolveCacheRetention()``：显式值，然后环境变量，然后 "short"。"""
+    """适配器中的 ``resolveCacheRetention()``：显式值，然后环境变量，然后 "short"."""
     if cache_retention:
         return cache_retention
     if get_provider_env_value("SEED_CACHE_RETENTION", env) == "long":
@@ -281,7 +281,7 @@ def resolve_cache_retention(
 def get_client_api_key(
     provider: str, api_key: str | None, headers: Mapping[str, str | None] | None
 ) -> str:
-    """显式 key 优先；已有鉴权头时返回占位 key。"""
+    """显式 key 优先；已有鉴权头时返回占位 key."""
     if api_key:
         return api_key
     if has_header(headers, "authorization") or has_header(

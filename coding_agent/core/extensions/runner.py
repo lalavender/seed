@@ -3,6 +3,7 @@
 import copy
 import inspect
 import sys
+import traceback
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, TypedDict, cast
 
@@ -153,11 +154,7 @@ async def _call(handler: Callable[..., Any], event: Any, ctx: Any) -> Any:
 def _error_parts(error: BaseException) -> tuple[str, str | None]:
     """镜像 ``err instanceof Error ? err.message : String(err)``，加上堆栈。"""
     message = str(error) or type(error).__name__
-    stack = (
-        "".join(__import__("traceback").format_exception(error))
-        if error.__traceback__
-        else None
-    )
+    stack = "".join(traceback.format_exception(error)) if error.__traceback__ else None
     return message, stack
 
 
@@ -233,6 +230,11 @@ class _NoOpUIContext:
         return None
 
     def notify(self, message: str, type: str | None = None) -> None:
+        return None
+
+    def emitCustomEvent(  # noqa: N802 - 扩展 API/协议名
+        self, custom_type: str, payload: dict[str, Any]
+    ) -> None:
         return None
 
     def onTerminalInput(self, handler: Any) -> Callable[[], None]:  # noqa: N802 - 扩展 API/协议名
@@ -425,24 +427,24 @@ class _ExtensionCommandContext(_ExtensionContext):
 
     async def fork(
         self,
-        entryId: str,
-        options: ForkHandlerOptions | None = None,  # noqa: N803
+        entryId: str,  # noqa: N803 - 扩展 API/协议名
+        options: ForkHandlerOptions | None = None,
     ) -> dict[str, bool]:
         self._runner.assert_active()
         return await self._runner.forkHandler(entryId, options)
 
     async def navigateTree(  # noqa: N802 - 扩展 API/协议名
         self,
-        targetId: str,
-        options: NavigateTreeOptions | None = None,  # noqa: N803
+        targetId: str,  # noqa: N803 - 扩展 API/协议名
+        options: NavigateTreeOptions | None = None,
     ) -> dict[str, bool]:
         self._runner.assert_active()
         return await self._runner.navigateTreeHandler(targetId, options)
 
     async def switchSession(  # noqa: N802 - 扩展 API/协议名
         self,
-        sessionPath: str,
-        options: SwitchSessionOptions | None = None,  # noqa: N803
+        sessionPath: str,  # noqa: N803 - 扩展 API/协议名
+        options: SwitchSessionOptions | None = None,
     ) -> dict[str, bool]:
         self._runner.assert_active()
         return await self._runner.switchSessionHandler(sessionPath, options)
@@ -939,6 +941,12 @@ class ExtensionRunner:
         }
 
     async def emit_tool_call(self, event: ToolCallEvent) -> ToolCallEventResult | None:
+        """询问扩展是否拦截本次工具调用。
+
+        与其它 emit_* 不同，这里故意不捕获处理器异常：``tool_call`` 是权限钩子，
+        抛出异常必须让调用失败（fail closed），由 ``agent_loop.prepare_tool_call``
+        编码成工具错误结果。改成吞掉异常会让出错的拦截器放行工具。
+        """
         ctx = self.create_context()
         result: ToolCallEventResult | None = None
 

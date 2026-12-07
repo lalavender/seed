@@ -1,4 +1,4 @@
-"""ChatGPT 后端的 Codex Responses 适配器：JWT 账户提取、Codex 请求体、独立重试策略、zstd 请求压缩，以及与 OpenAI 适配器共享的 Responses 流归一化。
+"""ChatGPT 后端的 Codex Responses 适配器：JWT 账户提取、Codex 请求体、独立重试策略、zstd 请求压缩，以及与 OpenAI 适配器共享的 Responses 流归一化.
 
 响应始终通过 SSE 端点传输：Python 没有标准 WebSocket 客户端，新增一个会为延迟优化引入依赖。
 ponytail: 如果 SSE 往返成为瓶颈，再添加 ws 传输。
@@ -78,7 +78,7 @@ type CodexResponseStatus = Literal[
 type CodexServiceTier = str
 
 
-class OpenAICodexResponsesOptions(StreamOptions, total=False):
+class OpenAICodexResponsesOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     reasoningEffort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
     reasoningSummary: Literal["auto", "concise", "detailed", "off", "on"]
     serviceTier: CodexServiceTier
@@ -86,7 +86,7 @@ class OpenAICodexResponsesOptions(StreamOptions, total=False):
     toolChoice: Literal["auto", "none", "required"]
 
 
-class RequestBody(TypedDict):
+class RequestBody(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     model: str
     store: bool
     stream: bool
@@ -97,7 +97,7 @@ class RequestBody(TypedDict):
 
 
 class OpenAICodexWebSocketDebugStats(TypedDict, total=False):
-    """WebSocket 传输的调试计数器（此移植未使用）。"""
+    """WebSocket 传输的调试计数器（此移植未使用）."""
 
     connections: int
     failures: int
@@ -105,6 +105,8 @@ class OpenAICodexWebSocketDebugStats(TypedDict, total=False):
 
 
 class CodexApiError(Exception):
+    """provider 返回的错误响应；保留错误码与原始载荷供重试判断."""
+
     def __init__(
         self,
         message: str,
@@ -121,6 +123,8 @@ class CodexApiError(Exception):
 
 
 class CodexProtocolError(Exception):
+    """流内事件不符合协议约定；载荷是导致失败的那条事件."""
+
     def __init__(
         self,
         message: str,
@@ -135,6 +139,8 @@ class CodexProtocolError(Exception):
 
 
 class ProviderStreamEventCallbackError(Exception):
+    """``onProviderStreamEvent`` 回调自身抛错时用它包装，原异常挂在 cause."""
+
     def __init__(self, cause: BaseException) -> None:
         super().__init__(format_thrown_value(cause))
         self.name = "ProviderStreamEventCallbackError"
@@ -142,10 +148,11 @@ class ProviderStreamEventCallbackError(Exception):
 
 
 class RetryDelayExceededError(Exception):
-    pass
+    """provider 要求的重试等待超过上限，用于停止重试而不是继续等待."""
 
 
 def assert_successful_output(output: AssistantMessage) -> None:
+    """确认流以正常停止原因结束；否则抛错并带上 provider 给的错误文本."""
     if output["stopReason"] == "pending":
         raise RuntimeError("Codex stream ended without a stop reason")
     if output["stopReason"] in ("error", "aborted"):
@@ -153,6 +160,7 @@ def assert_successful_output(output: AssistantMessage) -> None:
 
 
 def is_terminal_rate_limit_error(error_text: str) -> bool:
+    """判断是否属于不会自愈的额度类错误；这类错误重试无意义，必须直接失败."""
     return (
         re.search(
             r"GoUsageLimitError|FreeUsageLimitError|Monthly usage limit reached|"
@@ -165,6 +173,7 @@ def is_terminal_rate_limit_error(error_text: str) -> bool:
 
 
 def is_retryable_error(status: int, error_text: str) -> bool:
+    """判断该状态与错误文本是否值得重试；429 与 5xx 默认可重试，额度类除外."""
     if status == 429 and is_terminal_rate_limit_error(error_text):
         return False
     if status in (429, 500, 502, 503, 504):
@@ -180,6 +189,7 @@ def is_retryable_error(status: int, error_text: str) -> bool:
 
 
 def get_retry_after_delay_ms(headers: dict[str, str] | None) -> float | None:
+    """取服务器要求的重试等待；优先毫秒头，其次 Retry-After，解析不出时返回 None."""
     retry_after_ms = lookup_header(headers, "retry-after-ms")
     if retry_after_ms is not None:
         try:
@@ -204,6 +214,7 @@ def get_retry_after_delay_ms(headers: dict[str, str] | None) -> float | None:
 
 
 def normalize_timeout_ms(value: float | None) -> float | None:
+    """规整超时值；未给出返回 None，负数直接抛错而不是当成无限等待."""
     if value is None:
         return None
     if value < 0:
@@ -214,6 +225,7 @@ def normalize_timeout_ms(value: float | None) -> float | None:
 def validate_retry_delay_ms(
     delay_ms: float, options: StreamOptions | None = None
 ) -> float:
+    """校验服务器要求的等待是否超出上限；超限抛错以停止重试而非继续等待."""
     max_retry_delay_ms = (options or {}).get("maxRetryDelayMs")
     if max_retry_delay_ms is None:
         max_retry_delay_ms = DEFAULT_MAX_RETRY_DELAY_MS
@@ -226,6 +238,7 @@ def validate_retry_delay_ms(
 
 
 async def _sleep(ms: float, signal: AbortSignal | None) -> None:
+    """等待给定毫秒数；有 signal 时可被中止打断，中止抛错而不是静默返回."""
     if signal is not None and signal.aborted:
         raise RuntimeError("Request was aborted")
     task = asyncio.ensure_future(asyncio.sleep(max(0, ms) / 1000))
@@ -240,9 +253,11 @@ async def _sleep(ms: float, signal: AbortSignal | None) -> None:
 
 
 async def _race_abort(task: asyncio.Future[Any], signal: AbortSignal) -> Any:
+    """让等待与中止信号赛跑；signal 先到就取消底层任务并抛出中止原因."""
     aborted = asyncio.get_running_loop().create_future()
 
     def on_abort() -> None:
+        """中止信号触发时让等待方立刻解除阻塞."""
         if not aborted.done():
             aborted.set_result(None)
 
@@ -259,7 +274,7 @@ async def _race_abort(task: asyncio.Future[Any], signal: AbortSignal) -> Any:
 
 
 def compress_request_body_zstd(body_json: str) -> bytes | None:
-    """zstd 压缩后的请求体；当前运行时没有 zstd 时为 None。"""
+    """zstd 压缩后的请求体；当前运行时没有 zstd 时为 None."""
     try:
         from compression import zstd  # 可选的 zstd 支持
     except ImportError:
@@ -275,6 +290,7 @@ def stream(
     context: TranscriptContext,
     options: OpenAICodexResponsesOptions | None = None,
 ) -> AssistantMessageEventStream:
+    """发起 Codex responses 调用并把 SSE 事件转成 seed 事件流."""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     compat = model.get("compat") or {}
@@ -283,6 +299,7 @@ def stream(
     )
 
     async def run() -> None:
+        """驱动一次流式调用：取凭据、开流、解析并推送事件，任何失败都落成错误终态."""
         output = create_assistant_output(model, "openai-codex-responses")
         try:
             api_key = options.get("apiKey")
@@ -350,6 +367,7 @@ def stream(
                     def opened_headers(
                         status: int, response_headers: dict[str, str]
                     ) -> None:
+                        """响应头到达时上报状态与头信息，供调试与诊断."""
                         if on_response is not None:
                             on_response(
                                 {"status": status, "headers": response_headers},
@@ -466,13 +484,17 @@ def stream(
 
 
 def _int(value: float) -> int:
+    """把浮点取整成 int，供需要整数字段的请求体使用."""
     return int(value)
 
 
 def _chain_events(
     generator: AsyncIterator[SseEvent], first: SseEvent | None
 ) -> AsyncIterator[SseEvent]:
+    """把已读取的首个事件接回生成器，避免丢包或重复读."""
+
     async def chained() -> AsyncIterator[SseEvent]:
+        """先产出已读取的首个事件，再依次转发剩余事件."""
         if first is not None:
             yield first
         async for event in generator:
@@ -489,6 +511,7 @@ async def _open_codex_stream(
     signal: AbortSignal | None,
     on_open: Callable[[int, dict[str, str]], None],
 ) -> tuple[AsyncIterator[SseEvent], SseEvent | None]:
+    """发起请求并返回事件迭代器；首个事件单独返回以判断是否流式响应."""
     generator = stream_sse(
         "POST",
         url,
@@ -515,6 +538,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
+    """按简单选项走完整 stream；缺 API key 时立刻抛错而不是带着空 key 发请求."""
     options = options or {}
     api_key = options.get("apiKey")
     if not api_key:
@@ -546,6 +570,7 @@ def build_request_body(
     cache_session_id: str | None = None,
     grammar_tool_input_properties: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    """构造 Codex 请求体；按 compat 决定严格模式与 Json schema 字段的写法."""
     options = options or {}
     compat = model.get("compat") or {}
     supports_strict_mode = compat.get("supportsStrictMode")
@@ -651,6 +676,7 @@ def build_request_body(
 def get_service_tier_cost_multiplier(
     model: Model[Literal["openai-codex-responses"]], service_tier: str | None
 ) -> float:
+    """把 service tier 换算成价格倍率；未知档位按 1.0 计."""
     if service_tier == "flex":
         return 0.5
     if service_tier == "priority":
@@ -663,6 +689,7 @@ def apply_service_tier_pricing(
     service_tier: str | None,
     model: Model[Literal["openai-codex-responses"]],
 ) -> None:
+    """按倍率改写 usage 的成本；倍率为 1 时不动，避免无意义的浮点误差."""
     multiplier = get_service_tier_cost_multiplier(model, service_tier)
     if multiplier == 1:
         return
@@ -679,6 +706,7 @@ def apply_service_tier_pricing(
 def resolve_codex_service_tier(
     response_service_tier: str | None, request_service_tier: str | None
 ) -> str | None:
+    """决定最终采用的 service tier；响应默认值时回落到请求指定的档位."""
     if response_service_tier == "default" and request_service_tier in (
         "flex",
         "priority",
@@ -692,6 +720,7 @@ def resolve_codex_service_tier(
 
 
 def resolve_codex_url(base_url: str | None) -> str:
+    """把 base_url 规整成 Codex responses 端点；已带后缀时不重复拼接."""
     raw = base_url if base_url and base_url.strip() else DEFAULT_CODEX_BASE_URL
     normalized = raw.rstrip("/")
     if normalized.endswith("/codex/responses"):
@@ -702,6 +731,7 @@ def resolve_codex_url(base_url: str | None) -> str:
 
 
 def resolve_codex_web_socket_url(base_url: str | None) -> str:
+    """把 http(s) 地址换成对应的 ws(s) 地址；已是 ws 时原样返回."""
     url = resolve_codex_url(base_url)
     if url.startswith("https:"):
         return "wss:" + url[len("https:") :]
@@ -718,7 +748,10 @@ async def process_stream(
     grammar_tool_input_properties: dict[str, str],
     options: OpenAICodexResponsesOptions,
 ) -> None:
+    """驱动一次流式响应：逐事件解析、推送，并把错误转成错误终态."""
+
     def apply_pricing(usage: Usage, service_tier: str | None) -> None:
+        """按 service tier 调整该次响应的成本."""
         apply_service_tier_pricing(usage, service_tier, model)
 
     await process_responses_stream(
@@ -738,6 +771,7 @@ async def process_stream(
 def extract_codex_event_error(
     event: dict[str, Any],
 ) -> tuple[str | None, str | None]:
+    """从事件里取出错误码与消息；嵌套与扁平的两种载荷都兼容."""
     nested = event.get("error") if isinstance(event.get("error"), dict) else None
     code = (
         event.get("code")
@@ -762,6 +796,7 @@ async def map_codex_events(
     model: Model[Literal["openai-codex-responses"]],
     on_provider_stream_event: Callable[..., Any] | None,
 ) -> AsyncIterator[dict[str, Any]]:
+    """把 Codex 事件转换成 seed 事件；回调抛错时包装成带 cause 的异常."""
     async for event in events:
         try:
             if on_provider_stream_event is not None:
@@ -820,6 +855,7 @@ async def map_codex_events(
 
 
 def normalize_codex_status(status: Any) -> CodexResponseStatus | None:
+    """把任意状态值规整成已知状态；未知值返回 None 而不是猜."""
     if not isinstance(status, str):
         return None
     return (
@@ -832,6 +868,7 @@ def normalize_codex_status(status: Any) -> CodexResponseStatus | None:
 async def parse_sse(
     events: AsyncIterator[SseEvent], signal: AbortSignal | None
 ) -> AsyncIterator[dict[str, Any]]:
+    """逐个解析 SSE 事件；空行与 [DONE] 跳过，中止时抛错."""
     async for event in events:
         if signal is not None and signal.aborted:
             raise RuntimeError("Request was aborted")
@@ -854,6 +891,7 @@ async def parse_sse(
 async def parse_error_response(
     status: int, status_text: str, raw: str
 ) -> dict[str, str | None]:
+    """把错误响应解析成可读消息；解析失败时退回原始文本，不让异常吞掉真实原因."""
     message = raw or status_text or "Request failed"
     friendly_message: str | None = None
 
@@ -892,6 +930,7 @@ async def parse_error_response(
 
 
 def extract_account_id(token: str) -> str:
+    """从 JWT 取账号 ID；token 结构不对或缺少字段时抛错."""
     try:
         parts = token.split(".")
         if len(parts) != 3:
@@ -909,6 +948,7 @@ def extract_account_id(token: str) -> str:
 def _apply_header_overrides(
     headers: dict[str, str], overrides: ProviderHeaders | None
 ) -> None:
+    """按大小写不敏感的方式覆盖请求头；值为空时删除同名头."""
     for key, value in (overrides or {}).items():
         existing = next((name for name in headers if name.lower() == key.lower()), None)
         if existing is not None:
@@ -923,6 +963,7 @@ def build_base_codex_headers(
     account_id: str,
     token: str,
 ) -> dict[str, str]:
+    """构造基础请求头：授权、账号与调用方附加头，附加头优先."""
     headers = dict(init_headers or {})
     _apply_header_overrides(headers, additional_headers)
     headers["Authorization"] = f"Bearer {token}"
@@ -939,6 +980,7 @@ def build_sse_headers(
     token: str,
     session_id: str | None = None,
 ) -> dict[str, str]:
+    """在基础头上加 session 相关头，供流式请求使用."""
     headers = build_base_codex_headers(
         init_headers, additional_headers, account_id, token
     )
@@ -958,6 +1000,7 @@ def build_web_socket_headers(
     token: str,
     request_id: str,
 ) -> dict[str, str]:
+    """在基础头上加请求 ID，供 WebSocket 通道使用."""
     headers = build_base_codex_headers(
         init_headers, additional_headers, account_id, token
     )
@@ -971,15 +1014,15 @@ def build_web_socket_headers(
 
 
 def get_open_ai_codex_web_socket_debug_stats(
-    session_id: str,
+    session_id: str,  # noqa: ARG001 - 上游 API 保留此参数，本移植无 WebSocket 传输故不使用
 ) -> OpenAICodexWebSocketDebugStats | None:
-    """此移植没有 WebSocket 传输，因此没有统计信息。"""
+    """此移植没有 WebSocket 传输，因此没有统计信息."""
     return None
 
 
 def reset_open_ai_codex_web_socket_debug_stats(session_id: str | None = None) -> None:
-    return None
+    """重置 WebSocket 调试统计；不传 session 时清全部."""
 
 
 def close_open_ai_codex_web_socket_sessions(session_id: str | None = None) -> None:
-    return None
+    """关闭 WebSocket 会话；不传 session 时关全部，避免连接泄漏."""

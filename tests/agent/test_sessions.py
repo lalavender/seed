@@ -11,7 +11,7 @@ from agent.harness.session import SessionManager
 from .helpers import assistant_message, user_message
 
 
-class InMemorySessionTest(unittest.TestCase):
+class TestInMemorySession(unittest.TestCase):
     def test_appends_messages_and_builds_context(self) -> None:
         session = SessionManager.in_memory()
         session.append_message(user_message("one"))
@@ -116,7 +116,7 @@ class InMemorySessionTest(unittest.TestCase):
         self.assertEqual(roots[0]["children"][0].get("label"), "checkpoint")
 
 
-class JsonlSessionTest(unittest.TestCase):
+class TestJsonlSession(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.mkdtemp(prefix="seed-agent-session-")
         self.addCleanup(self._cleanup)

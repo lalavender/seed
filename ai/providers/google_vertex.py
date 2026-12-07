@@ -1,4 +1,4 @@
-"""Google Vertex AI 鉴权：API key 或 Application Default Credentials。"""
+"""Google Vertex AI 鉴权：API key 或 Application Default Credentials."""
 
 from ..auth.types import (
     ApiKeyAuth,
@@ -13,7 +13,7 @@ VERTEX_ADC_PATH = "~/.config/gcloud/application_default_credentials.json"
 
 
 def vertex_auth() -> ApiKeyAuth:
-    """Vertex 接受显式 API key 或 Application Default Credentials。"""
+    """Vertex 接受显式 API key 或 Application Default Credentials."""
 
     async def login(interaction: ProviderAuthInteraction) -> ApiKeyCredential:
         interaction.signal.throw_if_aborted()

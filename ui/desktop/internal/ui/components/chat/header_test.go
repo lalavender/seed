@@ -3,6 +3,7 @@ package chat
 import (
 	"testing"
 
+	"seed-desktop/internal/domain"
 	"seed-desktop/internal/session"
 	"seed-desktop/internal/ui/components"
 
@@ -125,5 +126,99 @@ func TestGoalStateLabel(t *testing.T) {
 		if label != want {
 			t.Fatalf("goalStateLabel(%q) = %q，期望 %q", status, label, want)
 		}
+	}
+}
+
+// subagentModel 构造只关注子agent 徽标的标题栏模型；opened 记录点击打开的子agent ID。
+func subagentModel(subs []components.SubagentView, opened *[]string) components.Model {
+	return components.Model{
+		Palette: components.NewPalette(myui.LightTheme()),
+		Current: components.SessionView{Title: "会话", Subagents: subs},
+		Actions: components.Actions{
+			OpenSubagent: func(id string) { *opened = append(*opened, id) },
+		},
+	}
+}
+
+func TestHeaderSubagentBadge(t *testing.T) {
+	var opened []string
+	m := subagentModel([]components.SubagentView{{
+		ID:          "sub-1",
+		Description: "inspect the auth flow",
+		Status:      domain.SubagentRunning,
+	}}, &opened)
+	tt := myui.NewTester(func(c *myui.Context) {
+		Header(c, m)
+	}, 800, 60)
+	if !tt.HasText("子agent · inspect the auth flow") {
+		t.Fatalf("子agent 徽标文案不符：%v", tt.Texts())
+	}
+	if err := tt.Click("子agent"); err != nil {
+		t.Fatalf("点击子agent 徽标：%v", err)
+	}
+	if len(opened) != 1 || opened[0] != "sub-1" {
+		t.Fatalf("单个子agent 应直接打开：%v", opened)
+	}
+}
+
+func TestHeaderSubagentBadgeStates(t *testing.T) {
+	cases := []struct {
+		name string
+		sub  components.SubagentView
+		want string
+	}{
+		{"已完成", components.SubagentView{ID: "sub-1", Description: "读配置", Status: domain.SubagentCompleted}, "子agent · 读配置 · 已完成"},
+		{"失败", components.SubagentView{ID: "sub-2", Description: "读配置", Status: domain.SubagentFailed}, "子agent · 读配置 · 失败"},
+		{"无描述", components.SubagentView{ID: "sub-3", Status: domain.SubagentRunning}, "子agent"},
+	}
+	for _, tt := range cases {
+		var opened []string
+		m := subagentModel([]components.SubagentView{tt.sub}, &opened)
+		tester := myui.NewTester(func(c *myui.Context) {
+			Header(c, m)
+		}, 800, 60)
+		if !tester.HasText(tt.want) {
+			t.Fatalf("%s 文案 = %q 未显示：%v", tt.name, tt.want, tester.Texts())
+		}
+	}
+}
+
+func TestHeaderSubagentMenuForParallel(t *testing.T) {
+	var opened []string
+	subs := []components.SubagentView{
+		{ID: "sub-1", Description: "读配置", Status: domain.SubagentCompleted},
+		{ID: "sub-2", Description: "跑测试", Status: domain.SubagentRunning},
+	}
+	m := subagentModel(subs, &opened)
+	tt := myui.NewTester(func(c *myui.Context) {
+		Header(c, m)
+	}, 800, 60)
+	if !tt.HasText("子agent · 2") {
+		t.Fatalf("多个子agent 应显示数量：%v", tt.Texts())
+	}
+	if err := tt.Click("子agent"); err != nil {
+		t.Fatalf("点击子agent 徽标：%v", err)
+	}
+	items := tt.Menu()
+	want := []string{"跑测试 · 运行中", "读配置 · 已完成"}
+	if len(items) != len(want) || items[0] != want[0] || items[1] != want[1] {
+		t.Fatalf("菜单顺序不符（运行中优先）：%v", items)
+	}
+	if err := tt.ChooseMenuItem("跑测试 · 运行中"); err != nil {
+		t.Fatalf("选择菜单项：%v", err)
+	}
+	if len(opened) != 1 || opened[0] != "sub-2" {
+		t.Fatalf("菜单选择应打开对应 ID：%v", opened)
+	}
+}
+
+func TestHeaderSubagentBadgeHidden(t *testing.T) {
+	var opened []string
+	m := subagentModel(nil, &opened)
+	tt := myui.NewTester(func(c *myui.Context) {
+		Header(c, m)
+	}, 800, 60)
+	if _, ok := tt.Find("子agent"); ok {
+		t.Fatalf("没有子agent 时不应显示徽标：%v", tt.Texts())
 	}
 }

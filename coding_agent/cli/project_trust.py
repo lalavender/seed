@@ -1,11 +1,11 @@
 """为扩展提供命令行项目信任交互。"""
 
 import sys
-from typing import TypedDict, cast
+from typing import TypedDict
 
 from coding_agent.utils.text import chalk
 
-from ..core.extensions.types import ExtensionMode, ProjectTrustContext
+from ..core.extensions.types import ProjectTrustContext
 from ..core.settings import AppMode, SettingsManager
 from .startup_ui import show_startup_input, show_startup_selector
 
@@ -71,10 +71,7 @@ def create_project_trust_context(
 
     return {
         "cwd": options["cwd"],
-        "mode": cast(
-            "ExtensionMode",
-            "tui" if options["mode"] == "interactive" else options["mode"],
-        ),
+        "mode": "tui" if options["mode"] == "interactive" else options["mode"],
         "hasUI": options["hasUI"],
         "ui": {
             "select": select,

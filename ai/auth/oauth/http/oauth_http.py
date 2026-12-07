@@ -1,4 +1,4 @@
-"""OAuth 流程的 HTTP helper。
+"""OAuth 流程的 HTTP helper.
 
 实现位于 ``ai/utils/http.py``；此模块重新导出它，并保留模块级 transport 钩子，便于测试注入。
 """
@@ -25,7 +25,7 @@ async def request(
     signal: AbortSignal | None = None,
     timeout_ms: float = 30_000,
 ) -> HttpResponse:
-    """通过模块 transport 发送一次 HTTP 请求。"""
+    """通过模块 transport 发送一次 HTTP 请求."""
     return await _request(
         method,
         url,

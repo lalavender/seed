@@ -1,4 +1,4 @@
-"""Anthropic Messages API 共享常量与选项类型。"""
+"""Anthropic Messages API 共享常量与选项类型."""
 
 from typing import Any, Literal, NotRequired, TypedDict
 
@@ -51,7 +51,7 @@ claude_code_tools = [
 cc_tool_lookup = {name.lower(): name for name in claude_code_tools}
 
 
-class AnthropicOptions(StreamOptions, total=False):
+class AnthropicOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     thinkingEnabled: bool
     thinkingBudgetTokens: int
     effort: AnthropicEffort
@@ -61,7 +61,7 @@ class AnthropicOptions(StreamOptions, total=False):
     client: Any
 
 
-class AnthropicCompatResolved(TypedDict):
+class AnthropicCompatResolved(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     supportsEagerToolInputStreaming: bool
     supportsLongCacheRetention: bool
     sendSessionAffinityHeaders: bool

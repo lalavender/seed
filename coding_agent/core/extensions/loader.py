@@ -176,6 +176,7 @@ class _ExtensionAPI:
         self, command: str, args: list[str], options: Any = None
     ) -> Awaitable[Any]:
         self._runtime.assertActive()
+        # 延迟导入：runtime 在导入期依赖 extensions，顶层导入会成环
         from ..runtime import exec_command
 
         cwd_option = (

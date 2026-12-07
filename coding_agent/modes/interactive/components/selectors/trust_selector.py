@@ -3,6 +3,8 @@
 from collections.abc import Callable
 from typing import TypedDict, cast
 
+from coding_agent.keybinding_hints import key_hint, raw_key_hint
+from coding_agent.theme import theme
 from ui.tui import Container, Spacer, Text, get_keybindings
 
 from .....core.settings import (
@@ -10,9 +12,7 @@ from .....core.settings import (
     ProjectTrustStoreEntry,
     get_project_trust_options,
 )
-from ...theme.theme import theme
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import key_hint, raw_key_hint
 
 
 class TrustSelection(TypedDict):

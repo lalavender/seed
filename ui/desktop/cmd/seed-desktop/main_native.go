@@ -34,10 +34,12 @@ func main() {
 		out := make([]session.Entry, 0, len(entries))
 		for _, entry := range entries {
 			out = append(out, session.Entry{
-				ID:       entry.ID,
-				Path:     entry.Path,
-				Title:    entry.DisplayTitle(),
-				Modified: entry.Modified,
+				ID:                entry.ID,
+				Path:              entry.Path,
+				Title:             entry.DisplayTitle(),
+				ParentSessionPath: entry.ParentSessionPath,
+				ParentSessionKind: entry.ParentSessionKind,
+				Modified:          entry.Modified,
 			})
 		}
 		return out, nil

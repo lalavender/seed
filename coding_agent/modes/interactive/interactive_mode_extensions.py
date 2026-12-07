@@ -1,4 +1,13 @@
-"""交互式 TUI 模式：输入、渲染、快捷键与扩展 UI。"""
+"""InteractiveMode 的运行时层：agent 事件、键位、斜杠命令分发。
+
+订阅 agent 事件并把每类事件翻译成聊天区组件（``_handle_*_event``），装配键位
+处理（``setup_key_handlers``），维护扩展提供的 UI（widget、footer、自定义编辑器、
+``ExtensionUIContext`` 实现），并持有 ``_handle_slash_command`` 这条命令分发链。
+进程信号、关闭流程与输入循环也在本文件。
+
+TUI 对象树与 ``run()`` 在 ``interactive_mode_core.py``，选择器在
+``interactive_mode_commands.py``，具体命令在 ``interactive_mode.py``。
+"""
 
 import asyncio
 import math
@@ -42,6 +51,13 @@ from coding_agent.core.workspace import (
     MissingSessionCwdError,
     format_missing_session_cwd_prompt,
 )
+from coding_agent.keybinding_hints import (
+    key_text,
+)
+from coding_agent.theme import (
+    get_editor_theme,
+    theme,
+)
 from coding_agent.utils.clipboard import (
     extension_for_image_mime_type,
     read_clipboard_image,
@@ -73,16 +89,9 @@ from .components.messages.skill_invocation_message import (
 from .components.messages.user_message import UserMessageComponent
 from .components.selectors.extension_selector import ExtensionSelectorComponent
 from .components.tool_ui.bash_execution import BashExecutionComponent
-from .components.tool_ui.keybinding_hints import (
-    key_text,
-)
 from .components.tool_ui.tool_execution import (
     ToolExecutionComponent,
     get_tool_call_display_args,
-)
-from .theme.theme import (
-    get_editor_theme,
-    theme,
 )
 
 if TYPE_CHECKING:
@@ -1157,14 +1166,10 @@ class InteractiveModeExtensions(InteractiveModeCore):
             if content.get("type") != "toolCall":
                 continue
             if content["id"] not in self.pending_tools:
-                component = ToolExecutionComponent(
+                component = self.create_tool_component(
                     content["name"],
                     content["id"],
                     get_tool_call_display_args(content),
-                    self._tool_execution_options(),
-                    self.get_registered_tool_definition(content["name"]),
-                    self.ui,
-                    self.session_manager.get_cwd(),
                 )
                 component.set_expanded(self.tool_output_expanded)
                 self.chat_container.add_child(component)
@@ -1224,14 +1229,10 @@ class InteractiveModeExtensions(InteractiveModeCore):
     def _handle_tool_execution_start_event(self, event: Any) -> None:
         component = self.pending_tools.get(event.get("toolCallId") or "")
         if component is None:
-            component = ToolExecutionComponent(
+            component = self.create_tool_component(
                 event.get("toolName"),
                 event.get("toolCallId"),
                 event.get("args"),
-                self._tool_execution_options(),
-                self.get_registered_tool_definition(event.get("toolName")),
-                self.ui,
-                self.session_manager.get_cwd(),
             )
             component.set_expanded(self.tool_output_expanded)
             self.chat_container.add_child(component)
@@ -1547,14 +1548,10 @@ class InteractiveModeExtensions(InteractiveModeCore):
                 # Render tool call components
                 for content in message.get("content") or []:
                     if content.get("type") == "toolCall":
-                        component = ToolExecutionComponent(
+                        component = self.create_tool_component(
                             content["name"],
                             content["id"],
                             get_tool_call_display_args(content),
-                            self._tool_execution_options(),
-                            self.get_registered_tool_definition(content["name"]),
-                            self.ui,
-                            self.session_manager.get_cwd(),
                         )
                         component.set_expanded(self.tool_output_expanded)
                         self.chat_container.add_child(component)

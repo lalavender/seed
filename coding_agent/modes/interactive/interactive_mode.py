@@ -1,4 +1,13 @@
-"""交互式 TUI 模式：输入、渲染、快捷键与扩展 UI。"""
+"""InteractiveMode 的最外层：具体命令实现。
+
+四条命令在这里落地：OAuth/Bedrock/API key 登录、``/export`` ``/import`` ``/share``
+``/copy`` ``/name`` ``/session`` ``/changelog`` ``/hotkeys`` ``/debug`` 等杂项命令、
+``/bash`` ``/compact`` 以及彩蛋屏幕，最后是同步的 ``stop()``。
+
+对象由四个文件按概念拼接（MRO 自上而下）：本文件 → ``interactive_mode_commands``
+→ ``interactive_mode_extensions`` → ``interactive_mode_core``。入口 ``run()`` 与
+``__init__`` 都在 ``interactive_mode_core.py``。
+"""
 
 import asyncio
 import json
@@ -24,13 +33,21 @@ from coding_agent.app_config import (
     get_docs_path,
     get_share_viewer_url,
 )
+from coding_agent.core.model_resolution import default_model_per_provider
 from coding_agent.core.session import (
     SessionImportFileNotFoundError,
 )
 from coding_agent.core.workspace import (
     AppKeybinding,
     MissingSessionCwdError,
-    default_model_per_provider,
+)
+from coding_agent.keybinding_hints import (
+    format_key_text,
+    key_display_text,
+)
+from coding_agent.theme import (
+    set_registered_themes,
+    theme,
 )
 from coding_agent.utils.clipboard import (
     copy_to_clipboard,
@@ -59,14 +76,6 @@ from .components.selectors.oauth_selector import (
     OAuthSelectorComponent,
 )
 from .components.tool_ui.bash_execution import BashExecutionComponent
-from .components.tool_ui.keybinding_hints import (
-    format_key_text,
-    key_display_text,
-)
-from .theme.theme import (
-    set_registered_themes,
-    theme,
-)
 
 if TYPE_CHECKING:
     pass

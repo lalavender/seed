@@ -1,4 +1,4 @@
-"""基于浏览器的 OAuth 流程使用的本地回环 HTTP 服务器。"""
+"""基于浏览器的 OAuth 流程使用的本地回环 HTTP 服务器."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -14,6 +14,8 @@ from ...types import AuthManualCodePrompt, ProviderAuthInteraction
 
 @dataclass
 class OAuthCallbackServerOptions[T]:
+    """本机回调监听的全部参数，含端口、回调路径与 code 交换函数."""
+
     # 浏览器页面上显示的 provider 名称，例如 `OpenAI`。
     provider_name: str
     # 监听地址。
@@ -34,7 +36,7 @@ class OAuthCallbackServerOptions[T]:
 
 
 class OAuthCallbackServer[T]:
-    """已启动的回调服务器。
+    """已启动的回调服务器.
 
     ``wait()`` 以 ``complete`` 的结果完成，或在 ``cancel()`` 后返回 None。当 provider 重定向带错误、``complete`` 失败、signal 中止或超时时，它会抛出异常。
     """
@@ -57,7 +59,7 @@ class OAuthCallbackServer[T]:
         return await self._wait()
 
     def cancel(self) -> None:
-        """等待浏览器回调，或等待粘贴的 code/重定向 URL。
+        """等待浏览器回调，或等待粘贴的 code/重定向 URL.
 
         没有回调服务器时只使用手动提示。
         """
@@ -257,7 +259,7 @@ async def wait_for_callback_or_manual_input[T](
     callback: OAuthCallbackServer[T] | None,
     prompt: dict[str, str],
 ) -> dict[str, Any]:
-    """停止等待浏览器，除非回调已经在完成中。"""
+    """停止等待浏览器，除非回调已经在完成中."""
     manual_abort = AbortController()
     manual_error: BaseException | None = None
 

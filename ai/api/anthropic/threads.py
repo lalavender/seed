@@ -1,4 +1,4 @@
-"""Anthropic message threads 状态与请求。"""
+"""Anthropic message threads 状态与请求."""
 
 import json
 import time
@@ -18,7 +18,7 @@ from .convert import convert_messages, normalize_tool_call_id
 # ---------------------------------------------------------------------------
 
 
-class ThreadEntry(TypedDict):
+class ThreadEntry(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # 上一次完整请求中的消息数，加上转换后的回复。
     prefixCount: int
     # 请求设置和这些消息的 `hashThreadPrefix()`。
@@ -43,7 +43,7 @@ NEW_THREAD_ERRORS = {
 
 
 def set_thread_state(session_id: str, value: ThreadEntry | str) -> None:
-    """设置会话的 thread 状态，最多保留 ``MAX_THREAD_STATE_ENTRIES`` 条。"""
+    """设置会话的 thread 状态，最多保留 ``MAX_THREAD_STATE_ENTRIES`` 条."""
     thread_state.pop(session_id, None)
     thread_state[session_id] = value
     if len(thread_state) > MAX_THREAD_STATE_ENTRIES:
@@ -90,7 +90,7 @@ def hash_thread_prefix(
     params: dict[str, Any],
     messages: list[Any],
 ) -> str:
-    """对 `continue` 所依赖的内容计算哈希：固定设置加上暂存消息。
+    """对 `continue` 所依赖的内容计算哈希：固定设置加上暂存消息.
 
     结果只与内存中的 ``prefixHash`` 比较，不发给 provider。
     """
@@ -117,6 +117,8 @@ def hash_thread_prefix(
 
 @dataclass
 class PreparedThreadRequest:
+    """已绑定会话的线程请求，请求体里已插入 create 型 thread 字段."""
+
     session_id: str
     body: dict[str, Any]
 
@@ -162,7 +164,7 @@ def prepare_thread_request(
 
 
 def get_thread_error_code(error: BaseException) -> str | None:
-    """Anthropic 放在 thread 拒绝的 ``error.details`` 中的 ``error_code``。"""
+    """Anthropic 放在 thread 拒绝的 ``error.details`` 中的 ``error_code``."""
     body = getattr(error, "body", None)
     if not isinstance(body, str):
         return None
@@ -214,7 +216,7 @@ async def send_thread_request(
     output: dict[str, Any],
     signal: Any = None,
 ) -> dict[str, Any]:
-    """发送 thread 请求；若拒绝与 thread 有关，则重发一次。"""
+    """发送 thread 请求；若拒绝与 thread 有关，则重发一次."""
     try:
         return {"response": await send(thread.body), "thread": thread}
     except HttpStatusError as error:
@@ -258,7 +260,7 @@ def record_thread_reply(
     is_o_auth: bool,
     allow_empty_signature: bool,
 ) -> None:
-    """记录会话下一次请求可以继续的位置。"""
+    """记录会话下一次请求可以继续的位置."""
     # 只有回退模型作答时才会设置 `responseModel`；服务器不会
     # 存储这些回复，因此它们无法续接。
     if output.get("responseId") is None or output.get("responseModel") is not None:
@@ -273,7 +275,7 @@ def record_thread_reply(
     reply = [
         message
         for message in convert_messages(
-            transformed, is_o_auth, None, allow_empty_signature
+            transformed, is_o_auth, allow_empty_signature=allow_empty_signature
         ).messages
         if message.get("role") == "assistant"
     ]

@@ -1,4 +1,4 @@
-"""ai 包的公共 API。
+"""ai 包的公共 API.
 
 运行时按需导入各子模块：``import ai`` 只加载本索引，不加载适配器、
 provider 目录或 jsonschema。首次访问某个导出名时再导入其定义模块并缓存。
@@ -368,7 +368,7 @@ if TYPE_CHECKING:
 
 
 def __getattr__(name: str) -> Any:
-    """按需导入并缓存公共 API 名称。"""
+    """按需导入并缓存公共 API 名称."""
     module_name = _EXPORT_MODULES.get(name)
     if module_name is None:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
@@ -378,7 +378,7 @@ def __getattr__(name: str) -> Any:
 
 
 def __dir__() -> list[str]:
-    """包含全部公共名称，而不只是已经加载的名称。"""
+    """包含全部公共名称，而不只是已经加载的名称."""
     return sorted({*globals(), *__all__})
 
 

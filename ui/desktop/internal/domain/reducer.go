@@ -7,6 +7,7 @@ import (
 
 // Restore 把快照历史消息还原为初始状态；流式状态为 idle。
 // 助手消息里的工具调用参数会回填到对应工具结果卡片；没有结果的调用显示为已中止。
+// 子agent 状态不来自快照，因此还原结果里没有它们（子agent 的历史同样走这里）。
 func Restore(messages []Message) SessionState {
 	s := SessionState{Stream: StreamIdle}
 	calls := map[string]ToolCall{}
@@ -189,6 +190,19 @@ func Reduce(state SessionState, ev Event) SessionState {
 			text += "：" + e.Error
 		}
 		state.appendBlock(Block{Kind: BlockError, Text: text})
+	case SubagentEvent:
+		reduceSubagentEvent(&state, e)
+	case SubagentsDiscovered:
+		mergeSubagents(&state, e.Items)
+	case SubagentHistoryLoaded:
+		// 已经有了 live 块时不覆盖：历史文件是打开前的快照，可能落后于事件流。
+		if i := state.subagentIndex(e.ID); i >= 0 && len(state.Subagents[i].State.Blocks) == 0 {
+			state.Subagents[i].State = Restore(e.Messages)
+		}
+	case SubagentHistoryFailed:
+		if i := state.subagentIndex(e.ID); i >= 0 {
+			state.Subagents[i].Error = e.Error
+		}
 	case Interrupted:
 		finishStreaming(&state)
 		for i := range state.Blocks {
@@ -413,6 +427,85 @@ func (s *SessionState) hasAssistantText(text string) bool {
 		}
 	}
 	return false
+}
+
+// subagentIndex 返回子agent 在列表中的下标；没有时返回 -1。
+func (s *SessionState) subagentIndex(id string) int {
+	for i := range s.Subagents {
+		if s.Subagents[i].ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// upsertSubagent 返回 id 对应的下标，首次出现时追加一项。
+func (s *SessionState) upsertSubagent(id string) int {
+	if i := s.subagentIndex(id); i >= 0 {
+		return i
+	}
+	s.Subagents = append(s.Subagents, SubagentState{ID: id, State: SessionState{Stream: StreamIdle}})
+	return len(s.Subagents) - 1
+}
+
+// reduceSubagentEvent 按 ID 归约子agent：更新元数据，内部事件进入该子agent 自己的状态。
+// 并行时多个 ID 各自独立，互不影响。
+func reduceSubagentEvent(s *SessionState, e SubagentEvent) {
+	if e.ID == "" {
+		return
+	}
+	sub := &s.Subagents[s.upsertSubagent(e.ID)]
+	// 元数据只在事件携带时更新：后续的内部事件不带描述，不能把已有的清空。
+	if e.Description != "" {
+		sub.Description = e.Description
+	}
+	if e.SessionPath != "" {
+		sub.SessionPath = e.SessionPath
+	}
+	if e.Status != "" {
+		sub.Status = e.Status
+	}
+	if e.Error != "" {
+		sub.Error = e.Error
+	}
+	// 模型同样只在事件携带时更新：结束事件与内部事件通常不带 model。
+	if e.Model != nil {
+		if e.Model.Provider != "" {
+			sub.ModelProvider = e.Model.Provider
+		}
+		if e.Model.ID != "" {
+			sub.ModelID = e.Model.ID
+		}
+		if e.Model.Name != "" {
+			sub.ModelName = e.Model.Name
+		}
+	}
+	if e.Event != nil {
+		sub.State = Reduce(sub.State, e.Event)
+	}
+}
+
+// mergeSubagents 合并历史子agent 元数据：只追加缺失的 ID，已有条目保持 live 状态。
+func mergeSubagents(s *SessionState, items []SubagentInfo) {
+	for _, item := range items {
+		if item.ID == "" || s.subagentIndex(item.ID) >= 0 {
+			continue
+		}
+		status := item.Status
+		if status == "" {
+			status = SubagentCompleted
+		}
+		s.Subagents = append(s.Subagents, SubagentState{
+			ID:            item.ID,
+			Description:   item.Name,
+			Status:        status,
+			SessionPath:   item.SessionPath,
+			ModelProvider: item.ModelProvider,
+			ModelID:       item.ModelID,
+			ModelName:     item.ModelName,
+			State:         SessionState{Stream: StreamIdle},
+		})
+	}
 }
 
 // reasonLabel 把压缩原因枚举翻译成中文说明。

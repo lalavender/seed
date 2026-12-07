@@ -14,21 +14,17 @@
 计划模式状态写入会话自定义条目，恢复会话时自动还原。
 """
 
-from __future__ import annotations
-
 import os
 import shlex
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import (
-        BeforeAgentStartEvent,
-        ExtensionAPI,
-        ExtensionCommandContext,
-        ExtensionContext,
-        SessionStartEvent,
-        ToolCallEvent,
-    )
+from coding_agent.core.extensions.types import (
+    BeforeAgentStartEvent,
+    ExtensionAPI,
+    ExtensionCommandContext,
+    ExtensionContext,
+    SessionStartEvent,
+    ToolCallEvent,
+)
 
 PLAN_ENTRY_TYPE = "plan_mode"
 PLAN_STATUS_KEY = "plan"

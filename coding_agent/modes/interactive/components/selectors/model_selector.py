@@ -6,6 +6,8 @@ from functools import cmp_to_key
 from typing import Any, Literal, TypedDict, cast
 
 from ai import Model, models_are_equal
+from coding_agent.keybinding_hints import key_hint
+from coding_agent.theme import theme
 from ui.tui import (
     TUI,
     Container,
@@ -20,9 +22,7 @@ from ui.tui import (
 from .....core.model_access import ModelRegistry
 from .....core.settings import SettingsManager
 from ...model_search import get_model_selector_search_text
-from ...theme.theme import theme
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import key_hint
 
 
 class ModelItem(TypedDict):

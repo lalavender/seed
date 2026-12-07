@@ -1,4 +1,4 @@
-"""文本内容、转录归一化、Unicode 清理与稳定哈希。"""
+"""文本内容、转录归一化、Unicode 清理与稳定哈希."""
 
 import hashlib
 import re
@@ -21,7 +21,7 @@ type Content = TextContent | ImageContent | ThinkingContent | ToolCall
 
 
 def content_text(content: str | Sequence[Content], separator: str = "\n") -> str:
-    """从消息内容中提取并连接文本。"""
+    """从消息内容中提取并连接文本."""
     if isinstance(content, str):
         return content
     texts = [block["text"] for block in content if block["type"] == "text"]
@@ -29,7 +29,7 @@ def content_text(content: str | Sequence[Content], separator: str = "\n") -> str
 
 
 def get_system_message_text(message: Any) -> str:
-    """把 system 消息渲染为完整 prompt：其内容后跟其 sections。"""
+    """把 system 消息渲染为完整 prompt：其内容后跟其 sections."""
     parts = [content_text(message["content"])]
     parts.extend(
         text for text in (message.get("sections") or {}).values() if text is not None
@@ -38,7 +38,7 @@ def get_system_message_text(message: Any) -> str:
 
 
 def render_system_message_update(message: Any) -> str:
-    """为接受会话中途 system 消息的 API 渲染后续 system 消息。
+    """为接受会话中途 system 消息的 API 渲染后续 system 消息.
 
     用名称框定 section 变化，使模型能把它们与开头的 prompt 关联起来。此框定仅在请求时使用，可能随版本变化。
     """
@@ -60,7 +60,7 @@ type TranscriptMessages = Sequence[Any]
 type TranscriptToolSupport = Literal["none", "additions", "changes"]
 
 
-class TranscriptTools(TypedDict):
+class TranscriptTools(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # 顶层请求字段中发送的工具。
     requestTools: list[Tool]
     # 前置 system 消息的数量，其工具变更已由 `requestTools`
@@ -71,7 +71,7 @@ class TranscriptTools(TypedDict):
 def create_initial_system_message(
     system_prompt: str | None, tools: list[Tool] | None
 ) -> SystemMessage | None:
-    """为 prompt 和工具集构建前置 system 消息。
+    """为 prompt 和工具集构建前置 system 消息.
 
     两者都为空时返回 None，使空对话记录保持为空。
     """
@@ -90,7 +90,7 @@ def create_initial_system_message(
 
 
 def normalize_context(context: Context) -> TranscriptContext:
-    """把 ``Context.systemPrompt`` 和 ``Context.tools`` 折叠进前置 system 消息。
+    """把 ``Context.systemPrompt`` 和 ``Context.tools`` 折叠进前置 system 消息.
 
     这是唯一产生 :class:`TranscriptContext` 的入口；所有面向 provider 的函数都期望这个结果。
     """
@@ -110,18 +110,18 @@ def _is_system_message(message: Any) -> bool:
 
 
 def get_initial_system_message(messages: TranscriptMessages) -> SystemMessage | None:
-    """如果对话记录以 system 消息开头，返回该前置 system 消息。"""
+    """如果对话记录以 system 消息开头，返回该前置 system 消息."""
     first = messages[0] if messages else None
     return cast("SystemMessage", first) if first and _is_system_message(first) else None
 
 
 def without_initial_system_message(messages: list[Message]) -> list[Message]:
-    """为把 prompt 放在消息列表之外的 API 丢弃前置 system 消息。"""
+    """为把 prompt 放在消息列表之外的 API 丢弃前置 system 消息."""
     return messages[1:] if get_initial_system_message(messages) else messages
 
 
 def get_current_tools(messages: TranscriptMessages) -> list[Tool]:
-    """按顺序应用每个对话记录增量后，解析可用工具。"""
+    """按顺序应用每个对话记录增量后，解析可用工具."""
     tools: dict[str, Tool] = {}
     for message in messages:
         if not _is_system_message(message):
@@ -134,7 +134,7 @@ def get_current_tools(messages: TranscriptMessages) -> list[Tool]:
 
 
 def get_current_system_message(messages: TranscriptMessages) -> SystemMessage | None:
-    """把所有 system 消息重放为一条带当前 prompt 和工具的前置 system 消息。"""
+    """把所有 system 消息重放为一条带当前 prompt 和工具的前置 system 消息."""
     content: list[str] = []
     sections: dict[str, str | None] = {}
     timestamp: int | None = None
@@ -167,7 +167,7 @@ def get_current_system_message(messages: TranscriptMessages) -> SystemMessage | 
 
 
 def collapse_system_messages(context: TranscriptContext) -> TranscriptContext:
-    """为没有会话中途 system 消息的 API 重建对话记录。"""
+    """为没有会话中途 system 消息的 API 重建对话记录."""
     head = get_current_system_message(context["messages"])
     messages = [
         message for message in context["messages"] if message["role"] != "system"
@@ -181,7 +181,7 @@ def collapse_system_messages(context: TranscriptContext) -> TranscriptContext:
 def resolve_transcript(
     context: TranscriptContext, supports_mid_convo_system_messages: bool | None
 ) -> TranscriptContext:
-    """模型接受时保留后续 system 消息的位置；否则折叠它们。"""
+    """模型接受时保留后续 system 消息的位置；否则折叠它们."""
     return (
         context
         if supports_mid_convo_system_messages
@@ -190,7 +190,7 @@ def resolve_transcript(
 
 
 def get_declared_tools(messages: TranscriptMessages) -> list[Tool]:
-    """对话记录工具状态引用的每个定义，按首次声明顺序。"""
+    """对话记录工具状态引用的每个定义，按首次声明顺序."""
     definitions: dict[str, Tool] = {}
     for message in messages:
         if not _is_system_message(message):
@@ -201,7 +201,7 @@ def get_declared_tools(messages: TranscriptMessages) -> list[Tool]:
 
 
 def _find_last_non_additive_tool_change(system_messages: Sequence[Any]) -> int:
-    """最后一条含移除或同名重定义的 system 消息索引，或 -1。"""
+    """最后一条含移除或同名重定义的 system 消息索引，或 -1."""
     declared: set[str] = set()
     last = -1
     for index, message in enumerate(system_messages):
@@ -217,7 +217,7 @@ def _find_last_non_additive_tool_change(system_messages: Sequence[Any]) -> int:
 def resolve_transcript_tools(
     messages: TranscriptMessages, support: TranscriptToolSupport
 ) -> TranscriptTools:
-    """把工具声明拆分到顶层请求字段和原地变更之间。"""
+    """把工具声明拆分到顶层请求字段和原地变更之间."""
     system_messages = [message for message in messages if _is_system_message(message)]
     if support == "none":
         return {
@@ -242,7 +242,7 @@ _UNPAIRED_SURROGATE = re.compile(
 
 
 def sanitize_surrogates(text: str) -> str:
-    """移除未配对的 Unicode surrogate。
+    """移除未配对的 Unicode surrogate.
 
     未配对的 surrogate 会让许多 provider API 的 JSON 序列化失败。正确配对的 surrogate（emoji 和其他基本多文种平面之外的字符）会保留。
     """
@@ -250,7 +250,7 @@ def sanitize_surrogates(text: str) -> str:
 
 
 def short_hash(string: str) -> str:
-    """跨进程稳定的 64 位哈希，输出 16 个十六进制字符。
+    """跨进程稳定的 64 位哈希，输出 16 个十六进制字符.
 
     BLAKE2b 在 C 中实现，适合长对话；替代原先逐 UTF-16 code unit 的
     cyrb53 移植。它只用于本地生成的 ID 和前缀比较，不参与协议字段格式。

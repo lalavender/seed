@@ -1,6 +1,7 @@
 """目录列表工具。"""
 
 import os
+import stat as stat_module
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from ui.tui import Text
@@ -47,8 +48,6 @@ class LsOperations(TypedDict):
 
 
 def _default_stat(path: str) -> dict[str, Any]:
-    import stat as stat_module
-
     info = os.stat(path)
     return {"isDirectory": lambda: stat_module.S_ISDIR(info.st_mode)}
 
@@ -85,7 +84,9 @@ def format_ls_result(
     theme: Theme,
     show_images: bool,
 ) -> str:
-    from coding_agent.keybinding_hints import expand_hint
+    from coding_agent.keybinding_hints import (
+        expand_hint,  # 延迟导入：提示文案只在渲染时拼接，避免核心层导入期加载键绑定
+    )
 
     output = get_text_output(result, show_images).strip()
     text = ""

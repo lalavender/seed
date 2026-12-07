@@ -4,11 +4,11 @@ from collections.abc import Callable
 from typing import TypedDict
 
 from coding_agent.app_config import APP_NAME
-from coding_agent.modes.interactive.theme.theme import TerminalTheme, theme
+from coding_agent.keybinding_hints import key_hint, raw_key_hint
+from coding_agent.theme import TerminalTheme, theme
 from ui.tui import Container, Spacer, Text, get_keybindings
 
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import key_hint, raw_key_hint
 
 
 class FirstTimeSetupResult(TypedDict):

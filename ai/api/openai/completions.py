@@ -1,10 +1,9 @@
-"""OpenAI Chat Completions 适配器：工具转换、usage 解析、停止原因映射、
-``convertMessages()``、``buildParams()`` 以及流式循环。
-"""
+"""OpenAI Chat Completions 适配器：工具转换、usage 解析、停止原因映射、``convertMessages()``、``buildParams()`` 以及流式循环."""
 
 import asyncio
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
@@ -19,6 +18,7 @@ from ...types import (
     SimpleStreamOptions,
     StreamOptions,
     ThinkingBudgets,
+    ThinkingLevel,
     Tool,
     ToolCall,
     TranscriptContext,
@@ -39,6 +39,7 @@ from ...utils.model_support import (
 )
 from ...utils.streaming import AssistantMessageEventStream, create_assistant_output
 from ...utils.text import (
+    TranscriptTools,
     get_declared_tools,
     get_system_message_text,
     render_system_message_update,
@@ -86,7 +87,7 @@ from .reasoning_details import (
 )
 
 
-class ChatCompletionToolParam(TypedDict, total=False):
+class ChatCompletionToolParam(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["function", "custom"]
     function: dict[str, Any]
     custom: dict[str, Any]
@@ -95,7 +96,7 @@ class ChatCompletionToolParam(TypedDict, total=False):
 def convert_tools(
     tools: list[Tool], compat: ResolvedOpenAICompletionsCompat
 ) -> list[ChatCompletionToolParam]:
-    """把 seed 工具转换为 OpenAI function 工具或 grammar（custom）工具。"""
+    """把 seed 工具转换为 OpenAI function 工具或 grammar（custom）工具."""
     converted: list[ChatCompletionToolParam] = []
     for tool in tools:
         grammar = resolve_grammar_constrained_sampling(
@@ -138,7 +139,7 @@ def convert_tools(
 def parse_chunk_usage(
     raw_usage: dict[str, Any], model: Model[Literal["openai-completions"]]
 ) -> Usage:
-    """把流式/非流式 OpenAI usage 解析为 seed usage，并附带目录成本。
+    """把流式/非流式 OpenAI usage 解析为 seed usage，并附带目录成本.
 
     OpenAI/OpenRouter 把缓存读取放在 ``prompt_tokens_details.cached_tokens``，
     DeepSeek 放在 ``prompt_cache_hit_tokens``，Kimi 放在顶层
@@ -184,7 +185,7 @@ def parse_chunk_usage(
 
 
 def map_stop_reason(reason: str | None) -> dict[str, Any]:
-    """把 OpenAI 的 ``finish_reason`` 映射为停止原因和可选错误消息。"""
+    """把 OpenAI 的 ``finish_reason`` 映射为停止原因和可选错误消息."""
     if reason is None:
         return {"stopReason": "stop"}
     if reason in ("stop", "end"):
@@ -207,7 +208,7 @@ def map_stop_reason(reason: str | None) -> dict[str, Any]:
 
 
 def format_stream_error(error: object) -> str:
-    """格式化 OpenAI 兼容流式块中的错误载荷。
+    """格式化 OpenAI 兼容流式块中的错误载荷.
 
     网关可能用仅含错误的块结束流，而不是提供 ``finish_reason``
     （例如 magpie 发送 ``{"error": {"message": ..., "type": "api_error"}}``）。
@@ -229,25 +230,25 @@ def format_stream_error(error: object) -> str:
 
 
 class OpenAICompletionsOptions(StreamOptions, total=False):
-    """``StreamOptions`` 加上 OpenAI completions 的请求扩展字段。"""
+    """``StreamOptions`` 加上 OpenAI completions 的请求扩展字段."""
 
     toolChoice: str | dict[str, Any]
     reasoningEffort: Literal["minimal", "low", "medium", "high", "xhigh", "max"]
     thinkingBudgets: ThinkingBudgets
 
 
-class ConvertCompletionsMessagesOptions(TypedDict, total=False):
+class ConvertCompletionsMessagesOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     grammarToolInputProperties: dict[str, str]
 
 
-class CacheControl(TypedDict):
+class CacheControl(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["ephemeral"]
     ttl: NotRequired[str]
 
 
 @dataclass
 class HttpClientConfig:
-    """``createClient()`` 交给传输层的配置（替代 OpenAI SDK 客户端）。"""
+    """``createClient()`` 交给传输层的配置（替代 OpenAI SDK 客户端）."""
 
     api_key: str
     base_url: str
@@ -262,7 +263,7 @@ def build_request_headers(
     session_id: str | None = None,
     compat: ResolvedOpenAICompletionsCompat | None = None,
 ) -> dict[str, str]:
-    """身份、Copilot、会话亲和性、模型和请求头，按此顺序排列。"""
+    """身份、Copilot、会话亲和性、模型和请求头，按此顺序排列."""
     compatibility = compat if compat is not None else get_compat(model)
     headers: dict[str, str | None] = {
         **get_identity_headers(model, identity),
@@ -302,6 +303,7 @@ def create_client(
     session_id: str | None = None,
     compat: ResolvedOpenAICompletionsCompat | None = None,
 ) -> HttpClientConfig:
+    """按模型与凭据构造客户端配置；显式传入的头覆盖默认值."""
     return HttpClientConfig(
         api_key=api_key,
         base_url=model["baseUrl"],
@@ -314,6 +316,7 @@ def create_client(
 def resolve_thinking_token_budget_field(
     compat: ResolvedOpenAICompletionsCompat,
 ) -> str | None:
+    """决定思考预算用哪个字段名；该模型没有此约定时返回 None."""
     if thinking_token_budget_field_value := compat.get("thinkingTokenBudgetField"):
         return thinking_token_budget_field_value
     if compat.get("supportsThinkingTokenBudget"):
@@ -326,6 +329,7 @@ def resolve_clamped_thinking_budget(
     options: OpenAICompletionsOptions | None,
     params: dict[str, Any],
 ) -> int | None:
+    """取夹在合法区间内的思考预算；超限时按上限截断而不是直接报错."""
     reasoning_effort = (options or {}).get("reasoningEffort")
     if not reasoning_effort or not model.get("reasoning"):
         return None
@@ -349,6 +353,7 @@ def build_chat_template_values(
     values: dict[str, Any],
     thinking_budget: int | None = None,
 ) -> dict[str, Any] | None:
+    """按选项拼装 chat template 变量；预算变化时写入对应键."""
     resolved_values: dict[str, Any] = {}
     for key, value in values.items():
         resolved = resolve_chat_template_kwarg_value(
@@ -365,6 +370,7 @@ def resolve_chat_template_kwarg_value(
     value: Any,
     thinking_budget: int | None = None,
 ) -> Any:
+    """解析单个 chat template 参数；未设置时用预算推导值."""
     if not isinstance(value, dict):
         return value
 
@@ -388,6 +394,7 @@ def resolve_chat_template_kwarg_value(
 def get_compat_cache_control(
     compat: ResolvedOpenAICompletionsCompat, cache_retention: CacheRetention
 ) -> CacheControl | None:
+    """构造缓存控制字段；该模型不支持或显式关闭时返回 None."""
     if compat.get("cacheControlFormat") != "anthropic" or cache_retention == "none":
         return None
     ttl = (
@@ -403,6 +410,7 @@ def apply_anthropic_cache_control(
     tools: list[dict[str, Any]] | None,
     cache_control: CacheControl,
 ) -> None:
+    """把缓存控制挂到工具列表上，让上游按 Anthropic 的语义缓存."""
     add_cache_control_to_system_prompt(messages, cache_control)
     add_cache_control_to_last_tool(tools, cache_control)
     add_cache_control_to_last_conversation_message(messages, cache_control)
@@ -411,6 +419,7 @@ def apply_anthropic_cache_control(
 def add_cache_control_to_system_prompt(
     messages: list[dict[str, Any]], cache_control: CacheControl
 ) -> None:
+    """在 system 消息上打缓存标记；没有 system 消息时什么都不做."""
     for message in messages:
         if message["role"] in ("system", "developer"):
             add_cache_control_to_instruction_message(message, cache_control)
@@ -420,6 +429,7 @@ def add_cache_control_to_system_prompt(
 def add_cache_control_to_last_conversation_message(
     messages: list[dict[str, Any]], cache_control: CacheControl
 ) -> None:
+    """在最后一条对话消息上打缓存标记，让续接请求命中前缀缓存."""
     for message in reversed(messages):
         if message["role"] in (
             "user",
@@ -432,6 +442,7 @@ def add_cache_control_to_last_conversation_message(
 def add_cache_control_to_last_tool(
     tools: list[dict[str, Any]] | None, cache_control: CacheControl
 ) -> None:
+    """在最后一个工具定义上打缓存标记；无工具时直接返回."""
     if not tools:
         return
     tools[-1]["cache_control"] = cache_control
@@ -440,12 +451,14 @@ def add_cache_control_to_last_tool(
 def add_cache_control_to_instruction_message(
     message: dict[str, Any], cache_control: CacheControl
 ) -> bool:
+    """在指令消息上打缓存标记并返回是否真的加上."""
     return add_cache_control_to_text_content(message, cache_control)
 
 
 def add_cache_control_to_message(
     message: dict[str, Any], cache_control: CacheControl
 ) -> bool:
+    """按角色决定是否给该消息打缓存标记."""
     if message["role"] in ("user", "assistant", "tool"):
         return add_cache_control_to_text_content(message, cache_control)
     return False
@@ -454,6 +467,7 @@ def add_cache_control_to_message(
 def add_cache_control_to_text_content(
     message: dict[str, Any], cache_control: CacheControl
 ) -> bool:
+    """给消息的文本内容打缓存标记；内容形状不支持时返回 False 而不是强改."""
     content = message.get("content")
     if isinstance(content, str):
         if not content:
@@ -474,7 +488,7 @@ def add_cache_control_to_text_content(
 
 
 def has_tool_history(messages: list[Any]) -> bool:
-    """对话记录中是否包含工具调用或工具结果。"""
+    """对话记录中是否包含工具调用或工具结果."""
     for msg in messages:
         if msg["role"] == "toolResult":
             return True
@@ -491,7 +505,7 @@ def convert_messages(
     compat: ResolvedOpenAICompletionsCompat,
     options: ConvertCompletionsMessagesOptions | None = None,
 ) -> list[dict[str, Any]]:
-    """把对话记录转换为 OpenAI chat completion 消息。"""
+    """把对话记录转换为 OpenAI chat completion 消息."""
     options = options or {}
     normalized_context = resolve_transcript(
         context, compat.get("supportsMidConvoSystemMessages")
@@ -499,6 +513,7 @@ def convert_messages(
 
     def normalize_tool_call_id(id: str) -> str:
         # 处理 OpenAI Responses API 的竖线分隔 ID：
+        """把含分隔符的工具调用 ID 拆开并规整，避免超长或非法字符."""
         # `{call_id}|{id}`，其中 `{id}` 可能长达 400+ 字符且包含特殊字符。
         if "|" in id:
             separator_index = id.index("|")
@@ -814,6 +829,255 @@ def convert_messages(
     return params
 
 
+# ---------------------------------------------------------------------------
+# thinkingFormat 各格式的思考参数
+# ---------------------------------------------------------------------------
+# 10 个格式原本挤在 build_params 里（50 分支 / 118 语句），拆成每格式一个
+# 函数。``ThinkingFormat`` 是互斥的 Literal 联合，边界天然存在。
+# 前置条件 ``model.get("reasoning")`` 由 ``apply_thinking_params`` 统一检查，
+# 各函数不再重复；模型不支持推理时这 10 个分支本来也一条都不会命中。
+#
+# 所有格式函数用统一的 ``_ThinkCtx`` 入参，这样分派是纯表驱动查找，
+# 不必再按签名二次分类。
+
+
+@dataclass
+class _ThinkCtx:
+    """一次思考参数写入所需的全部输入."""
+
+    params: dict[str, Any]
+    model: Model[Literal["openai-completions"]]
+    options: OpenAICompletionsOptions | None
+    compatibility: ResolvedOpenAICompletionsCompat
+    thinking_budget: int | None
+    # 来源是 OpenAICompletionsOptions 的 reasoningEffort，已有精确类型；
+    # level_map 保持 Any 是因为 thinkingLevelMap 的 schema 本身宽松。
+    reasoning_effort: ThinkingLevel | None
+    level_map: dict[str, Any]
+
+
+def _apply_zai_thinking(ctx: _ThinkCtx) -> None:
+    ctx.params["thinking"] = (
+        {"type": "enabled", "clear_thinking": False}
+        if ctx.reasoning_effort
+        else {"type": "disabled"}
+    )
+    if ctx.reasoning_effort and ctx.compatibility["supportsReasoningEffort"]:
+        mapped = ctx.level_map.get(ctx.reasoning_effort)
+        effort = ctx.reasoning_effort if mapped is None else mapped
+        if isinstance(effort, str):
+            ctx.params["reasoning_effort"] = effort
+
+
+def _apply_qwen_thinking(ctx: _ThinkCtx) -> None:
+    ctx.params["enable_thinking"] = bool(ctx.reasoning_effort)
+    if ctx.reasoning_effort and ctx.compatibility["supportsReasoningEffort"]:
+        effort = ctx.level_map.get(ctx.reasoning_effort) or ctx.reasoning_effort
+        if isinstance(effort, str):
+            ctx.params["reasoning_effort"] = effort
+
+
+def _apply_qwen_chat_template_thinking(ctx: _ThinkCtx) -> None:
+    ctx.params["chat_template_kwargs"] = {
+        "enable_thinking": bool(ctx.reasoning_effort),
+        "preserve_thinking": True,
+    }
+
+
+def _apply_chat_template_thinking(ctx: _ThinkCtx) -> None:
+    chat_template_kwargs = build_chat_template_values(
+        ctx.model,
+        ctx.options,
+        ctx.compatibility["chatTemplateKwargs"],
+        ctx.thinking_budget,
+    )
+    if chat_template_kwargs:
+        ctx.params["chat_template_kwargs"] = chat_template_kwargs
+
+
+def _apply_baseten_thinking(ctx: _ThinkCtx) -> None:
+    chat_template_args = build_chat_template_values(
+        ctx.model,
+        ctx.options,
+        ctx.compatibility["chatTemplateArgs"],
+        ctx.thinking_budget,
+    )
+    if chat_template_args:
+        ctx.params["chat_template_args"] = chat_template_args
+    if ctx.compatibility["supportsReasoningEffort"]:
+        mapped = (
+            ctx.level_map.get(ctx.reasoning_effort)
+            if ctx.reasoning_effort
+            else ctx.level_map.get("off")
+        )
+        effort = ctx.reasoning_effort if mapped is None else mapped
+        if isinstance(effort, str):
+            ctx.params["reasoning_effort"] = effort
+
+
+def _apply_deepseek_thinking(ctx: _ThinkCtx) -> None:
+    if ctx.reasoning_effort:
+        ctx.params["thinking"] = {"type": "enabled"}
+    elif ctx.level_map.get("off") is not None or "off" not in ctx.level_map:
+        ctx.params["thinking"] = {"type": "disabled"}
+    if ctx.reasoning_effort and ctx.compatibility["supportsReasoningEffort"]:
+        ctx.params["reasoning_effort"] = (
+            ctx.level_map.get(ctx.reasoning_effort) or ctx.reasoning_effort
+        )
+
+
+def _apply_openrouter_thinking(ctx: _ThinkCtx) -> None:
+    if ctx.reasoning_effort:
+        ctx.params["reasoning"] = {
+            "effort": ctx.level_map.get(ctx.reasoning_effort) or ctx.reasoning_effort
+        }
+    elif ctx.level_map.get("off") is not None or "off" not in ctx.level_map:
+        ctx.params["reasoning"] = {"effort": ctx.level_map.get("off") or "none"}
+
+
+def _apply_ant_ling_thinking(ctx: _ThinkCtx) -> None:
+    effort = ctx.level_map.get(ctx.reasoning_effort)
+    if isinstance(effort, str):
+        ctx.params["reasoning"] = {"effort": effort}
+
+
+def _apply_together_thinking(ctx: _ThinkCtx) -> None:
+    ctx.params["reasoning"] = {"enabled": bool(ctx.reasoning_effort)}
+    if ctx.reasoning_effort and ctx.compatibility["supportsReasoningEffort"]:
+        ctx.params["reasoning_effort"] = (
+            ctx.level_map.get(ctx.reasoning_effort) or ctx.reasoning_effort
+        )
+
+
+def _apply_string_thinking(ctx: _ThinkCtx) -> None:
+    if ctx.reasoning_effort:
+        ctx.params["thinking"] = (
+            ctx.level_map.get(ctx.reasoning_effort) or ctx.reasoning_effort
+        )
+    elif ctx.level_map.get("off") is not None or "off" not in ctx.level_map:
+        ctx.params["thinking"] = ctx.level_map.get("off") or "none"
+
+
+def _apply_default_reasoning_effort(ctx: _ThinkCtx) -> None:
+    """没有专属 thinkingFormat 时的通用 ``reasoning_effort`` 写入."""
+    if ctx.reasoning_effort and ctx.compatibility["supportsReasoningEffort"]:
+        ctx.params["reasoning_effort"] = (
+            ctx.level_map.get(ctx.reasoning_effort) or ctx.reasoning_effort
+        )
+    elif not ctx.reasoning_effort and ctx.compatibility["supportsReasoningEffort"]:
+        off_value = ctx.level_map.get("off")
+        if isinstance(off_value, str):
+            ctx.params["reasoning_effort"] = off_value
+
+
+_THINKING_HANDLERS: dict[str, Callable[[_ThinkCtx], None]] = {
+    "zai": _apply_zai_thinking,
+    "qwen": _apply_qwen_thinking,
+    "qwen-chat-template": _apply_qwen_chat_template_thinking,
+    "chat-template": _apply_chat_template_thinking,
+    "baseten": _apply_baseten_thinking,
+    "deepseek": _apply_deepseek_thinking,
+    "openrouter": _apply_openrouter_thinking,
+    "ant-ling": _apply_ant_ling_thinking,
+    "together": _apply_together_thinking,
+    "string-thinking": _apply_string_thinking,
+}
+
+
+def apply_thinking_params(
+    params: dict[str, Any],
+    model: Model[Literal["openai-completions"]],
+    options: OpenAICompletionsOptions | None,
+    compatibility: ResolvedOpenAICompletionsCompat,
+    thinking_budget: int | None,
+) -> None:
+    """按 ``thinkingFormat`` 分派到对应格式的写入函数.
+
+    所有分支原本都带 ``model.get("reasoning")`` 前置条件，这里统一检查一次，
+    因此不支持推理的模型直接跳过，与拆分前等价。
+    """
+    if not model.get("reasoning"):
+        return
+
+    reasoning_effort = (options or {}).get("reasoningEffort")
+    # 基线 10 个分支都写 ``and reasoning_effort``，ant-ling 不满足时落到最后的
+    # ``elif not reasoning_effort and ...`` 兜底，写 ``level_map["off"]``。
+    # 但 ant-ling 的 off 语义与兜底不同：真实 catalog 里 ant-ling 只有
+    # Ring-2.6-1T 是 reasoning 模型，其 off 映射为 None，而兜底要求
+    # ``isinstance(off_value, str)`` 才写入，所以基线在该模型上也什么都不写。
+    # 保留这条 guard 是为了把「ant-ling 没指定 effort 时什么都不做」显式化，
+    # 而不是让它绕道兜底分支。
+    if reasoning_effort is None and compatibility["thinkingFormat"] == "ant-ling":
+        return
+
+    ctx = _ThinkCtx(
+        params=params,
+        model=model,
+        options=options,
+        compatibility=compatibility,
+        thinking_budget=thinking_budget,
+        reasoning_effort=reasoning_effort,
+        level_map=cast("dict[str, Any]", model.get("thinkingLevelMap") or {}),
+    )
+    handler = _THINKING_HANDLERS.get(compatibility["thinkingFormat"])
+    if handler is None:
+        _apply_default_reasoning_effort(ctx)
+    else:
+        handler(ctx)
+
+
+def _apply_output_limits(
+    params: dict[str, Any],
+    options: OpenAICompletionsOptions,
+    compatibility: ResolvedOpenAICompletionsCompat,
+) -> None:
+    """写入输出上限与采样温度；两者都来自请求选项."""
+    if max_tokens_value := options.get("maxTokens"):
+        if compatibility["maxTokensField"] == "max_tokens":
+            # 已被 OpenAI 弃用，但有些 OpenAI 兼容 provider 只接受它。
+            params["max_tokens"] = max_tokens_value
+        else:
+            params["max_completion_tokens"] = max_tokens_value
+
+    if (temperature_value := options.get("temperature")) is not None:
+        params["temperature"] = temperature_value
+
+
+def _apply_request_tools(
+    params: dict[str, Any],
+    transcript_tools: TranscriptTools,
+    context: TranscriptContext,
+    compatibility: ResolvedOpenAICompletionsCompat,
+) -> None:
+    """写入工具声明；带工具历史但本次无工具时按兼容项显式清空."""
+    if transcript_tools["requestTools"]:
+        params["tools"] = convert_tools(transcript_tools["requestTools"], compatibility)
+        if compatibility["zaiToolStream"]:
+            params["tool_stream"] = True
+    elif compatibility["requiresToolsWithToolHistory"] and has_tool_history(
+        context["messages"]
+    ):
+        params["tools"] = []
+
+
+def _apply_routing(
+    params: dict[str, Any], model: Model[Literal["openai-completions"]]
+) -> None:
+    """写入 OpenRouter / Vercel 网关的路由偏好，两者都来自模型 compat."""
+    explicit_compat = model.get("compat") or {}
+    if open_router_routing_value := explicit_compat.get("openRouterRouting"):
+        params["provider"] = open_router_routing_value
+
+    routing = explicit_compat.get("vercelGatewayRouting")
+    if routing and (routing.get("only") or routing.get("order")):
+        gateway_options: dict[str, Any] = {}
+        if only_value := routing.get("only"):
+            gateway_options["only"] = only_value
+        if order_value := routing.get("order"):
+            gateway_options["order"] = order_value
+        params["providerOptions"] = {"gateway": gateway_options}
+
+
 def build_params(
     model: Model[Literal["openai-completions"]],
     context: TranscriptContext,
@@ -822,7 +1086,7 @@ def build_params(
     cache_retention: CacheRetention | None = None,
     grammar_tool_input_properties: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """为一次流式调用构建 chat completions 请求体。"""
+    """为一次流式调用构建 chat completions 请求体."""
     options = options or {}
     compatibility = compat if compat is not None else get_compat(model)
     retention = (
@@ -879,24 +1143,9 @@ def build_params(
     if compatibility["supportsStore"]:
         params["store"] = False
 
-    if max_tokens_value := options.get("maxTokens"):
-        if compatibility["maxTokensField"] == "max_tokens":
-            # 已被 OpenAI 弃用，但有些 OpenAI 兼容 provider 只接受它。
-            params["max_tokens"] = max_tokens_value
-        else:
-            params["max_completion_tokens"] = max_tokens_value
+    _apply_output_limits(params, options, compatibility)
 
-    if (temperature_value := options.get("temperature")) is not None:
-        params["temperature"] = temperature_value
-
-    if transcript_tools["requestTools"]:
-        params["tools"] = convert_tools(transcript_tools["requestTools"], compatibility)
-        if compatibility["zaiToolStream"]:
-            params["tool_stream"] = True
-    elif compatibility["requiresToolsWithToolHistory"] and has_tool_history(
-        context["messages"]
-    ):
-        params["tools"] = []
+    _apply_request_tools(params, transcript_tools, context, compatibility)
 
     if cache_control is not None:
         apply_anthropic_cache_control(messages, params.get("tools"), cache_control)
@@ -910,115 +1159,15 @@ def build_params(
     thinking_token_budget_field = resolve_thinking_token_budget_field(compatibility)
     thinking_budget = resolve_clamped_thinking_budget(model, options, params)
     reasoning_effort = options.get("reasoningEffort")
-    thinking_format = compatibility["thinkingFormat"]
-    level_map = cast("dict[str, Any]", model.get("thinkingLevelMap") or {})
 
-    if thinking_format == "zai" and model.get("reasoning"):
-        params["thinking"] = (
-            {"type": "enabled", "clear_thinking": False}
-            if reasoning_effort
-            else {"type": "disabled"}
-        )
-        if reasoning_effort and compatibility["supportsReasoningEffort"]:
-            mapped = level_map.get(reasoning_effort)
-            effort = reasoning_effort if mapped is None else mapped
-            if isinstance(effort, str):
-                params["reasoning_effort"] = effort
-    elif thinking_format == "qwen" and model.get("reasoning"):
-        params["enable_thinking"] = bool(reasoning_effort)
-        if reasoning_effort and compatibility["supportsReasoningEffort"]:
-            effort = level_map.get(reasoning_effort) or reasoning_effort
-            if isinstance(effort, str):
-                params["reasoning_effort"] = effort
-    elif thinking_format == "qwen-chat-template" and model.get("reasoning"):
-        params["chat_template_kwargs"] = {
-            "enable_thinking": bool(reasoning_effort),
-            "preserve_thinking": True,
-        }
-    elif thinking_format == "chat-template" and model.get("reasoning"):
-        chat_template_kwargs = build_chat_template_values(
-            model, options, compatibility["chatTemplateKwargs"], thinking_budget
-        )
-        if chat_template_kwargs:
-            params["chat_template_kwargs"] = chat_template_kwargs
-    elif thinking_format == "baseten" and model.get("reasoning"):
-        chat_template_args = build_chat_template_values(
-            model, options, compatibility["chatTemplateArgs"], thinking_budget
-        )
-        if chat_template_args:
-            params["chat_template_args"] = chat_template_args
-        if compatibility["supportsReasoningEffort"]:
-            mapped = (
-                level_map.get(reasoning_effort)
-                if reasoning_effort
-                else level_map.get("off")
-            )
-            effort = reasoning_effort if mapped is None else mapped
-            if isinstance(effort, str):
-                params["reasoning_effort"] = effort
-    elif thinking_format == "deepseek" and model.get("reasoning"):
-        if reasoning_effort:
-            params["thinking"] = {"type": "enabled"}
-        elif level_map.get("off") is not None or "off" not in level_map:
-            params["thinking"] = {"type": "disabled"}
-        if reasoning_effort and compatibility["supportsReasoningEffort"]:
-            params["reasoning_effort"] = (
-                level_map.get(reasoning_effort) or reasoning_effort
-            )
-    elif thinking_format == "openrouter" and model.get("reasoning"):
-        if reasoning_effort:
-            params["reasoning"] = {
-                "effort": level_map.get(reasoning_effort) or reasoning_effort
-            }
-        elif level_map.get("off") is not None or "off" not in level_map:
-            params["reasoning"] = {"effort": level_map.get("off") or "none"}
-    elif thinking_format == "ant-ling" and model.get("reasoning") and reasoning_effort:
-        effort = level_map.get(reasoning_effort)
-        if isinstance(effort, str):
-            params["reasoning"] = {"effort": effort}
-    elif thinking_format == "together" and model.get("reasoning"):
-        params["reasoning"] = {"enabled": bool(reasoning_effort)}
-        if reasoning_effort and compatibility["supportsReasoningEffort"]:
-            params["reasoning_effort"] = (
-                level_map.get(reasoning_effort) or reasoning_effort
-            )
-    elif thinking_format == "string-thinking" and model.get("reasoning"):
-        if reasoning_effort:
-            params["thinking"] = level_map.get(reasoning_effort) or reasoning_effort
-        elif level_map.get("off") is not None or "off" not in level_map:
-            params["thinking"] = level_map.get("off") or "none"
-    elif (
-        reasoning_effort
-        and model.get("reasoning")
-        and compatibility["supportsReasoningEffort"]
-    ):
-        params["reasoning_effort"] = level_map.get(reasoning_effort) or reasoning_effort
-    elif (
-        not reasoning_effort
-        and model.get("reasoning")
-        and compatibility["supportsReasoningEffort"]
-    ):
-        off_value = level_map.get("off")
-        if isinstance(off_value, str):
-            params["reasoning_effort"] = off_value
+    apply_thinking_params(params, model, options, compatibility, thinking_budget)
 
     # 用顶层 budget 字段限制 reasoning。与 thinkingFormat 无关：
     # 同一服务器可以服务 zai、qwen 或 chat-template 模型。
     if thinking_token_budget_field and thinking_budget is not None:
         params[thinking_token_budget_field] = thinking_budget
 
-    explicit_compat = model.get("compat") or {}
-    if open_router_routing_value := explicit_compat.get("openRouterRouting"):
-        params["provider"] = open_router_routing_value
-
-    routing = explicit_compat.get("vercelGatewayRouting")
-    if routing and (routing.get("only") or routing.get("order")):
-        gateway_options: dict[str, Any] = {}
-        if only_value := routing.get("only"):
-            gateway_options["only"] = only_value
-        if order_value := routing.get("order"):
-            gateway_options["order"] = order_value
-        params["providerOptions"] = {"gateway": gateway_options}
+    _apply_routing(params, model)
 
     # 放在最后，使模型和请求采样参数覆盖命名的请求字段。
     sampling_params = resolve_sampling_params(
@@ -1040,18 +1189,20 @@ def stream(
     context: TranscriptContext,
     options: OpenAICompletionsOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """流式传输 chat completion，并把块归一化为 seed 事件。"""
+    """流式传输 chat completion，并把块归一化为 seed 事件."""
     options = options or {}
     output = create_assistant_output(model, "openai-completions")
     event_stream = AssistantMessageEventStream()
 
     async def run() -> None:
         # `reasoning_details` 是重放元数据，不是用户可见的流式增量。
+        """驱动一次 chat completions 流式调用，逐块推送并转成错误终态."""
         # 流式期间保留在内存中，等块结束后再序列化一次。
         # （块结束后统一序列化。）
         streamed_reasoning_details: list[dict[str, Any]] | None = None
 
         def apply_streamed_reasoning_details(block: dict[str, Any]) -> None:
+            """把流式累积的 reasoning 细节一次性写进签名块."""
             if streamed_reasoning_details is not None:
                 block["thinkingSignature"] = json.dumps(
                     streamed_reasoning_details,
@@ -1111,6 +1262,7 @@ def stream(
             on_response = options.get("onResponse")
 
             def opened(status: int, response_headers: dict[str, str]) -> None:
+                """响应头到达时上报状态与头，供诊断."""
                 if on_response is not None:
                     on_response(
                         {"status": status, "headers": response_headers},
@@ -1139,12 +1291,14 @@ def stream(
             tool_call_states: dict[int, dict[str, Any]] = {}
 
             def get_content_index(block: dict[str, Any]) -> int:
+                """取该块在内容数组里的下标；不在数组里时返回 -1."""
                 for item_index, candidate in enumerate(blocks):
                     if candidate is block:
                         return item_index
                 return -1
 
             def custom_input(property_: str) -> dict[str, Any]:
+                """构造一个自定义工具输入缓冲，供语法约束的工具参数流式拼接."""
                 return {
                     "kind": "custom",
                     "property": property_,
@@ -1152,6 +1306,7 @@ def stream(
                 }
 
             def finish_block(block: dict[str, Any]) -> None:
+                """收束缓冲中的块并推送结束事件；下标无效时直接返回."""
                 content_index = get_content_index(block)
                 if content_index == -1:
                     return
@@ -1209,6 +1364,7 @@ def stream(
                     )
 
             def ensure_text_block() -> dict[str, Any]:
+                """确保当前有文本块可写；没有就新建一个."""
                 nonlocal text_block
                 if text_block is None:
                     text_block = {"type": "text", "text": ""}
@@ -1223,6 +1379,7 @@ def stream(
                 return text_block
 
             def ensure_thinking_block(thinking_signature: str) -> dict[str, Any]:
+                """确保当前有对应签名的 thinking 块；没有就新建."""
                 nonlocal thinking_block
                 if thinking_block is None:
                     thinking_block = {
@@ -1243,6 +1400,7 @@ def stream(
             def ensure_tool_call_block(
                 tool_call: dict[str, Any],
             ) -> tuple[dict[str, Any], dict[str, Any]]:
+                """确保工具调用块存在并返回它与对应的流下标."""
                 stream_index = (
                     tool_call.get("index")
                     if isinstance(tool_call.get("index"), int)
@@ -1545,7 +1703,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """使用由 seed thinking 级别推导出的 reasoning effort 进行流式传输。"""
+    """使用由 seed thinking 级别推导出的 reasoning effort 进行流式传输."""
     options = options or {}
     get_client_api_key(model["provider"], options.get("apiKey"), options.get("headers"))
 

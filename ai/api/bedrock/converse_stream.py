@@ -1,4 +1,4 @@
-"""Amazon Bedrock Converse 流式传输。REST 请求使用 SigV4 签名（或使用 Bedrock bearer token 发送），直接读取 ``vnd.amazon.eventstream`` 响应，并把事件归一化为 seed 的流。
+"""Amazon Bedrock Converse 流式传输。REST 请求使用 SigV4 签名（或使用 Bedrock bearer token 发送），直接读取 ``vnd.amazon.eventstream`` 响应，并把事件归一化为 seed 的流.
 
 ``httpx`` 自身会遵循 ``HTTP(S)_PROXY``/``NO_PROXY``，因此这里不需要代理层。
 """
@@ -70,7 +70,7 @@ type BedrockEffort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 #: 指定某个具体工具的 ``ToolChoice`` 值。
-class BedrockNamedToolChoice(TypedDict):
+class BedrockNamedToolChoice(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["tool"]
     name: str
 
@@ -78,7 +78,7 @@ class BedrockNamedToolChoice(TypedDict):
 type BedrockToolChoice = Literal["auto", "any", "none"] | BedrockNamedToolChoice
 
 
-class BedrockOptions(StreamOptions, total=False):
+class BedrockOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     region: str
     profile: str
     toolChoice: BedrockToolChoice
@@ -119,7 +119,7 @@ STREAM_ERROR_EVENTS = {
 
 
 class BedrockServiceError(Exception):
-    """作为事件或 HTTP 错误传递的建模 Bedrock 异常。
+    """作为事件或 HTTP 错误传递的建模 Bedrock 异常.
 
     ``name`` 保留 SDK 的异常名，使诊断信息和旧的人类可读前缀保持一致。
     """
@@ -134,12 +134,14 @@ def stream(
     context: TranscriptContext,
     options: BedrockOptions | None = None,
 ) -> AssistantMessageEventStream:
+    """把 seed 的对话上下文与选项转成 Bedrock converse-stream 调用并返回事件流."""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     # Bedrock 没有会话中途 system 消息；把它们折叠进开头的 prompt。
     normalized_context = collapse_system_messages(context)
 
     async def run() -> None:
+        """驱动一次完整的 converse-stream 调用，把每个事件交给对应处理器."""
         output = create_assistant_output_dict(model, "bedrock-converse-stream")
         blocks: list[dict[str, Any]] = cast("list[dict[str, Any]]", output["content"])
 
@@ -239,6 +241,7 @@ def stream(
             on_response = options.get("onResponse")
 
             def opened(status: int, response_headers: dict[str, str]) -> None:
+                """HTTP 响应头到达时的回调；只记录状态码与响应头供诊断用."""
                 response_request_id["value"] = lookup_header(
                     response_headers, "x-amzn-requestid"
                 )
@@ -362,7 +365,7 @@ def _build_command_input(
     inference_max_tokens: int | None,
     initial_system_prompt: str | None,
 ) -> dict[str, Any]:
-    """构建 ``ConverseStream`` 输入，省略缺失的可选字段。"""
+    """构建 ``ConverseStream`` 输入，省略缺失的可选字段."""
     env = options.get("env")
     inference_config: dict[str, Any] = {}
     if inference_max_tokens is not None:
@@ -401,7 +404,7 @@ def _resolve_region(
     has_ambient_configured_profile: bool,
     env: ProviderEnv | None,
 ) -> str:
-    """区域解析：ARN 内嵌 > 显式选项 > 环境变量 > profile > 默认值。"""
+    """区域解析：ARN 内嵌 > 显式选项 > 环境变量 > profile > 默认值."""
     arn_region_match = re.match(
         r"^arn:aws(?:-[a-z0-9-]+)?:bedrock:([a-z0-9-]+):", model["id"]
     )
@@ -427,7 +430,7 @@ async def build_request_headers(
     profile: str | None,
     env: ProviderEnv | None,
 ) -> dict[str, str]:
-    """自定义请求头合并到基础请求头之上，然后进行签名或 bearer 鉴权。"""
+    """自定义请求头合并到基础请求头之上，然后进行签名或 bearer 鉴权."""
     headers = _merge_headers(
         {"content-type": "application/json"},
         provider_headers_to_record(options.get("headers")),
@@ -467,7 +470,7 @@ async def build_request_headers(
 def _merge_headers(
     base: dict[str, str], custom: dict[str, str] | None
 ) -> dict[str, str]:
-    """大小写不敏感地合并调用方请求头；跳过保留的 SigV4 请求头。"""
+    """大小写不敏感地合并调用方请求头；跳过保留的 SigV4 请求头."""
     merged = dict(base)
     by_lower_name = {name.lower(): name for name in merged}
     for name, value in (custom or {}).items():
@@ -485,12 +488,13 @@ RESERVED_HEADER_EXACT = {"authorization", "host"}
 
 
 def is_reserved_header(name: str) -> bool:
+    """判断该请求头是否由 SDK 自行管理，调用方不应覆盖."""
     lowered = name.lower()
     return lowered.startswith("x-amz-") or lowered in RESERVED_HEADER_EXACT
 
 
 def format_bedrock_error(error: BaseException) -> str:
-    """格式化 Bedrock 错误，并加上人类可读前缀。"""
+    """格式化 Bedrock 错误，并加上人类可读前缀."""
     normalized = normalize_provider_error(error)
     status_value = normalized.get("status")
     body_value = normalized.get("body")
@@ -515,6 +519,7 @@ def format_bedrock_error(error: BaseException) -> str:
 
 
 def normalize_diagnostic_value(value: Any) -> str | None:
+    """把 Bedrock 诊断值裁剪成可用形态；空白或超长时返回 None 表示丢弃."""
     if not isinstance(value, str):
         return None
     trimmed = value.strip()
@@ -524,7 +529,7 @@ def normalize_diagnostic_value(value: Any) -> str | None:
 
 
 def extract_bedrock_error_code(error: BaseException) -> str | None:
-    """SDK 把建模代码放在 ``error.name``；Bedrock 代码以 ``Exception`` 结尾。"""
+    """SDK 把建模代码放在 ``error.name``；Bedrock 代码以 ``Exception`` 结尾."""
     name = getattr(error, "name", None)
     if not (isinstance(name, str) and name.endswith("Exception")):
         # HTTP 层错误则把建模名称放在 AWS 响应头中。
@@ -542,6 +547,7 @@ def append_bedrock_failure_diagnostic(
     error: BaseException,
     fallback_request_id: str | None,
 ) -> None:
+    """把失败的请求状态、错误码与请求 ID 记进事件流的诊断区."""
     details: dict[str, Any] = {}
     status = getattr(error, "status", None)
     if isinstance(status, int):
@@ -575,6 +581,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
+    """按 reasoning 设置构造 Bedrock 选项后走完整 stream；未请求 reasoning 时直接透传."""
     options = options or {}
     base = cast(
         "BedrockOptions",
@@ -624,6 +631,7 @@ def handle_content_block_start(
     output: dict[str, Any],
     stream: AssistantMessageEventStream,
 ) -> None:
+    """流开始时按 contentBlockIndex 登记工具调用块并推送 toolcall_start."""
     index = event.get("contentBlockIndex")
     start = event.get("start") or {}
     tool_use = start.get("toolUse")
@@ -655,6 +663,7 @@ def handle_content_block_delta(
     output: dict[str, Any],
     stream: AssistantMessageEventStream,
 ) -> None:
+    """把一段 delta 合并进对应的文本、thinking 或工具参数块并推送增量事件."""
     content_block_index = event.get("contentBlockIndex")
     delta = event.get("delta") or {}
     index = next(
@@ -767,7 +776,7 @@ def handle_content_block_delta(
 
 
 def flush_redacted_content(block: dict[str, Any]) -> None:
-    """把缓冲的加密 reasoning 编码进 ``thinkingSignature``。"""
+    """把缓冲的加密 reasoning 编码进 ``thinkingSignature``."""
     if block.get("type") != "thinking" or "redactedChunks" not in block:
         return
     block["thinkingSignature"] = base64.b64encode(
@@ -777,7 +786,7 @@ def flush_redacted_content(block: dict[str, Any]) -> None:
 
 
 def finalize_streaming_block(block: dict[str, Any]) -> None:
-    """清除所有流式临时字段。"""
+    """清除所有流式临时字段."""
     block.pop("index", None)
     block.pop("partialJson", None)
     flush_redacted_content(block)
@@ -788,6 +797,7 @@ def handle_metadata(
     model: Model[Literal["bedrock-converse-stream"]],
     output: dict[str, Any],
 ) -> None:
+    """把事件里的 usage 写进输出；缺 usage 时保持原值不动."""
     usage = event.get("usage")
     if usage is None:
         return
@@ -813,6 +823,7 @@ def handle_content_block_stop(
     output: dict[str, Any],
     stream: AssistantMessageEventStream,
 ) -> None:
+    """流结束时收束对应块，推送 toolcall_end 或文本结束事件."""
     index = next(
         (
             i
@@ -865,7 +876,7 @@ def handle_content_block_stop(
 def get_model_match_candidates(
     model_id: str, model_name: str | None = None
 ) -> list[str]:
-    """模型 ID 和显示名，各自保留原始形式和标点归一化形式。"""
+    """模型 ID 和显示名，各自保留原始形式和标点归一化形式."""
     values = [model_id, model_name] if model_name else [model_id]
     candidates: list[str] = []
     for value in values:
@@ -876,6 +887,7 @@ def get_model_match_candidates(
 
 
 def supports_adaptive_thinking(model_id: str, model_name: str | None = None) -> bool:
+    """判断该模型是否原生支持 adaptive thinking；只看模型标识，不查目录."""
     return any(
         "opus-4-6" in candidate
         or "opus-4-7" in candidate
@@ -891,6 +903,7 @@ def supports_adaptive_thinking(model_id: str, model_name: str | None = None) -> 
 def supports_native_xhigh_effort(
     model: Model[Literal["bedrock-converse-stream"]],
 ) -> bool:
+    """判断该模型是否原生支持 xhigh effort；不支持的模型上会被降级映射."""
     return any(
         "opus-4-7" in candidate
         or "opus-4-8" in candidate
@@ -904,6 +917,7 @@ def supports_native_xhigh_effort(
 def supports_thinking_block_binding(
     model: Model[Literal["bedrock-converse-stream"]],
 ) -> bool:
+    """判断该模型是否接受 thinking 块与签名绑定；不绑定签名的实现会退回普通 thinking."""
     return any(
         "opus-4-7" in candidate
         or "opus-4-8" in candidate
@@ -918,6 +932,7 @@ def map_thinking_level_to_effort(
     model: Model[Literal["bedrock-converse-stream"]],
     level: ThinkingLevel | None,
 ) -> BedrockEffort:
+    """把 seed 的 thinking 等级映射成 Bedrock 的 effort；映射表优先，其次按等级分档."""
     if level == "xhigh" and supports_native_xhigh_effort(model):
         return "xhigh"
 
@@ -935,7 +950,7 @@ def map_thinking_level_to_effort(
 def resolve_cache_retention(
     cache_retention: CacheRetention | None, env: ProviderEnv | None
 ) -> CacheRetention:
-    """默认 "short"；保留 ``SEED_CACHE_RETENTION`` 以兼容旧配置。"""
+    """默认 "short"；保留 ``SEED_CACHE_RETENTION`` 以兼容旧配置."""
     if cache_retention:
         return cache_retention
     if get_provider_env_value("SEED_CACHE_RETENTION", env) == "long":
@@ -944,7 +959,7 @@ def resolve_cache_retention(
 
 
 def is_anthropic_claude_model(model: Model[Any]) -> bool:
-    """Bedrock 上的 Claude 模型；ID 和名称覆盖推理配置文件 ARN。"""
+    """Bedrock 上的 Claude 模型；ID 和名称覆盖推理配置文件 ARN."""
     id = (model.get("id") or "").lower()
     name = (model.get("name") or "").lower()
     return (
@@ -957,7 +972,7 @@ def is_anthropic_claude_model(model: Model[Any]) -> bool:
 
 
 def supports_prompt_caching(model: Model[Any], env: ProviderEnv | None = None) -> bool:
-    """模型是否接受显式缓存点。"""
+    """模型是否接受显式缓存点."""
     candidates = get_model_match_candidates(model["id"], model.get("name"))
     if not any("claude" in candidate for candidate in candidates):
         # 应用推理配置文件的 ARN 中不包含模型名。
@@ -975,6 +990,7 @@ def supports_prompt_caching(model: Model[Any], env: ProviderEnv | None = None) -
 
 
 def supports_thinking_signature(model: Model[Any]) -> bool:
+    """判断该模型是否需要回传 thinking 签名；仅 Anthropic Claude 系需要."""
     return is_anthropic_claude_model(model)
 
 
@@ -984,6 +1000,7 @@ def build_system_prompt(
     cache_retention: CacheRetention,
     env: ProviderEnv | None = None,
 ) -> list[dict[str, Any]] | None:
+    """构造 system prompt 块；无 prompt 时返回 None，可缓存时为末尾追加 cachePoint."""
     if not system_prompt:
         return None
     blocks: list[dict[str, Any]] = [{"text": sanitize_surrogates(system_prompt)}]
@@ -996,20 +1013,24 @@ def build_system_prompt(
 
 
 def normalize_tool_call_id(id: str) -> str:
+    """把工具调用 ID 规整成 Bedrock 接受的字符集与长度上限."""
     sanitized = re.sub(r"[^a-zA-Z0-9_-]", "_", id)
     return sanitized[:64] if len(sanitized) > 64 else sanitized
 
 
 def create_non_blank_text_block(text: str) -> dict[str, Any] | None:
+    """构造文本块；内容只有空白时返回 None，让调用方跳过而不是发空块."""
     sanitized = sanitize_surrogates(text)
     return {"text": sanitized} if sanitized.strip() else None
 
 
 def create_required_text_block(text: str) -> dict[str, Any]:
+    """构造必需的文本块；空白内容替换成占位文本，避免上游以空块报错."""
     return create_non_blank_text_block(text) or {"text": EMPTY_TEXT_PLACEHOLDER}
 
 
 def sanitize_bedrock_document(value: Any) -> Any:
+    """递归清理文档值：丢掉空键，其余原样深入，用于满足 Bedrock 的字段约束."""
     if isinstance(value, list):
         return [sanitize_bedrock_document(item) for item in value]
     if isinstance(value, dict):
@@ -1022,6 +1043,7 @@ def sanitize_bedrock_document(value: Any) -> Any:
 
 
 def convert_tool_result_content(content: list[Any]) -> list[dict[str, Any]]:
+    """把工具结果内容转成 Bedrock 块；全空结果补一个占位文本，避免空数组."""
     result: list[dict[str, Any]] = []
     for block in content:
         if block["type"] == "image":
@@ -1043,6 +1065,7 @@ def convert_messages(
     cache_retention: CacheRetention,
     env: ProviderEnv | None = None,
 ) -> list[dict[str, Any]]:
+    """把对话上下文转成 Bedrock messages；system 消息折叠进开头，工具 ID 就地规整."""
     result: list[dict[str, Any]] = []
     transformed_messages = transform_messages(
         without_initial_system_message(context["messages"]),
@@ -1200,6 +1223,7 @@ def convert_tool_config(
     tool_choice: BedrockToolChoice | None,
     supports_strict_mode: bool,
 ) -> dict[str, Any] | None:
+    """把 seed 的工具配置转成 Bedrock toolConfig；无工具时返回 None."""
     if not tools:
         return None
     if tool_choice == "none":
@@ -1232,6 +1256,7 @@ def convert_tool_config(
 
 
 def map_stop_reason(reason: str | None) -> dict[str, Any]:
+    """把 Bedrock 的停止原因映射成 seed 的 stopReason；未知原因按错误处理并带上原文."""
     if reason in ("end_turn", "stop_sequence"):
         return {"stopReason": "stop"}
     if reason in ("max_tokens", "model_context_window_exceeded"):
@@ -1247,6 +1272,7 @@ def map_stop_reason(reason: str | None) -> dict[str, Any]:
 
 
 def get_configured_bedrock_region(options: BedrockOptions) -> str | None:
+    """取显式 region，其次 AWS_REGION，再次 AWS_DEFAULT_REGION；都没有时返回 None."""
     return (
         options.get("region")
         or get_provider_env_value("AWS_REGION", options.get("env"))
@@ -1256,6 +1282,7 @@ def get_configured_bedrock_region(options: BedrockOptions) -> str | None:
 
 
 def get_standard_bedrock_endpoint_region(base_url: str | None) -> str | None:
+    """从标准 amazonaws 端点反推 region；非标准端点或解析失败时返回 None."""
     if not base_url:
         return None
     try:
@@ -1274,12 +1301,14 @@ def should_use_explicit_bedrock_endpoint(
     configured_region: str | None,
     has_ambient_configured_profile: bool,
 ) -> bool:
+    """判断是否必须显式指定端点：非标准端点一律显式，标准端点且无 region/profile 时也显式."""
     if get_standard_bedrock_endpoint_region(base_url) is None:
         return True
     return not configured_region and not has_ambient_configured_profile
 
 
 def is_gov_cloud_bedrock_target(model: Model[Any], options: BedrockOptions) -> bool:
+    """判断该目标是否属于 GovCloud；region 前缀或模型 ID 任一命中即算."""
     region = get_configured_bedrock_region(options)
     if region is not None and region.lower().startswith("us-gov-"):
         return True
@@ -1300,6 +1329,7 @@ DEFAULT_REASONING_BUDGETS: dict[str, int] = {
 def build_additional_model_request_fields(
     model: Model[Any], options: BedrockOptions
 ) -> dict[str, Any] | None:
+    """构造模型专属的额外请求字段（thinking 等）；不支持的字段一律不写，避免上游拒绝."""
     reasoning = options.get("reasoning")
     if not reasoning or not model.get("reasoning"):
         return None
@@ -1350,6 +1380,7 @@ def build_additional_model_request_fields(
 
 
 def create_image_block(mime_type: str, data: str) -> dict[str, Any]:
+    """把 seed 图片转成 Bedrock image 块；未知 MIME 类型抛错，不让上游收到非法格式."""
     format = {
         "image/jpeg": "jpeg",
         "image/jpg": "jpeg",
@@ -1363,7 +1394,7 @@ def create_image_block(mime_type: str, data: str) -> dict[str, Any]:
 
 
 def decode_redacted_content(signature: str | None) -> str | None:
-    """存储的 redacted 载荷在线上是 base64；丢弃无法解析的项。"""
+    """存储的 redacted 载荷在线上是 base64；丢弃无法解析的项."""
     if not signature:
         return None
     try:

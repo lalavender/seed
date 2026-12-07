@@ -1,8 +1,17 @@
-"""应用会话：组合 agent 循环、工具、扩展与会话存储。"""
+"""AgentSession 的前一半：会话状态与对话流。
+
+``AgentSession`` 是应用层唯一的会话对象，代码量超过三千行，按行数切成两个文件。
+本文件持有全部状态字段（``__init__``）、prompt 管线、agent 事件扇出、steering 与
+follow-up 队列、模型与思考等级管理；工具注册、扩展绑定、压缩、重试、bash、
+树导航、统计与导出在 ``agent_session.py``。
+
+文件末尾的九个抽象方法由 ``AgentSession`` 实现，``abc`` 会在缺少实现时拒绝实例化。
+"""
 
 import asyncio
 import inspect
 import re
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -328,8 +337,11 @@ def _iso_to_ms(timestamp: str) -> int:
 # ============================================================================
 
 
-class AgentSessionCore:
-    """agent 生命周期与会话管理的核心抽象。"""
+class AgentSessionCore(ABC):
+    """会话状态、prompt 管线、事件扇出与模型管理。
+
+    子类 ``AgentSession`` 补齐工具、扩展、压缩、重试与 bash 等子系统。
+    """
 
     def __init__(self, config: AgentSessionConfig | None = None, **kwargs: Any) -> None:
         """初始化会话状态、订阅 agent 事件并构建运行时。"""
@@ -1361,8 +1373,10 @@ class AgentSessionCore:
         self, text: str, images: list[ImageContent] | None = None
     ) -> None:
         """内部：排队一条 steering 消息（已展开，不做扩展命令检查）。"""
-        self._steering_messages.append(text)
-        self._emit_queue_update()
+        # 显示列表只匹配文本；纯图片消息没有文本可移除，记录空串会让计数永久残留。
+        if text:
+            self._steering_messages.append(text)
+            self._emit_queue_update()
         content: list[TextContent | ImageContent] = [{"type": "text", "text": text}]
         if images:
             content.extend(images)
@@ -1378,8 +1392,10 @@ class AgentSessionCore:
         self, text: str, images: list[ImageContent] | None = None
     ) -> None:
         """内部：排队一条 follow-up 消息（已展开，不做扩展命令检查）。"""
-        self._follow_up_messages.append(text)
-        self._emit_queue_update()
+        # 与 steering 相同：只记录可匹配的文本，避免纯图片消息留下空串。
+        if text:
+            self._follow_up_messages.append(text)
+            self._emit_queue_update()
         content: list[TextContent | ImageContent] = [{"type": "text", "text": text}]
         if images:
             content.extend(images)
@@ -1800,15 +1816,19 @@ class AgentSessionCore:
     # Compaction
     # =========================================================================
 
+    @abstractmethod
     def _build_runtime(self, options: dict[str, Any]) -> None:
         raise NotImplementedError
 
+    @abstractmethod
     def _is_retryable_error(self, message: dict[str, Any]) -> bool:
         raise NotImplementedError
 
+    @abstractmethod
     async def _prepare_retry(self, message: dict[str, Any]) -> bool:
         raise NotImplementedError
 
+    @abstractmethod
     async def _check_compaction(
         self,
         assistant_message: dict[str, Any],
@@ -1816,17 +1836,22 @@ class AgentSessionCore:
     ) -> bool:
         raise NotImplementedError
 
-    def abortCompaction(self) -> None:
+    @abstractmethod
+    def abortCompaction(self) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         raise NotImplementedError
 
-    def abortBranchSummary(self) -> None:
+    @abstractmethod
+    def abortBranchSummary(self) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         raise NotImplementedError
 
-    def abortRetry(self) -> None:
+    @abstractmethod
+    def abortRetry(self) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         raise NotImplementedError
 
-    def abortBash(self) -> None:
+    @abstractmethod
+    def abortBash(self) -> None:  # noqa: N802 - AgentSession 公共 API/待全仓同步
         raise NotImplementedError
 
+    @abstractmethod
     def _flush_pending_bash_messages(self) -> None:
         raise NotImplementedError

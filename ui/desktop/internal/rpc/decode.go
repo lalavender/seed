@@ -1,7 +1,9 @@
 package rpc
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"seed-desktop/internal/domain"
@@ -20,7 +22,7 @@ var requests = map[string]bool{
 	"get_commands": true, "hello": true, "list_sessions": true, "get_auth_status": true,
 	"get_trust": true, "set_trust": true, "extension_ui_response": true,
 	"list_plugins": true, "set_plugin_enabled": true, "delete_plugin": true,
-	"add_skill": true,
+	"add_skill": true, "get_session_messages": true,
 }
 
 // eventTypes 是 schema 中全部会话事件类型。
@@ -233,6 +235,18 @@ func decodeEvent(line []byte, eventType string) (Record, error) {
 		if err := json.Unmarshal(line, &w); err != nil {
 			return Record{}, eventError(eventType, err)
 		}
+		if w.Method == "customEvent" {
+			// customEvent 是扩展广播的结构化事件，不进入待响应请求；
+			// 未知 customType 忽略，保证新版扩展新增事件不会打断旧界面。
+			if w.CustomType != "subagent" {
+				return Record{Kind: KindIgnored}, nil
+			}
+			subagent, err := subagentFromPayload(w.Payload)
+			if err != nil {
+				return Record{}, eventError(eventType, err)
+			}
+			return Record{Kind: KindEvent, Event: subagent}, nil
+		}
 		ev = domain.ExtensionUIRequested{
 			ID:         w.ID,
 			Method:     w.Method,
@@ -272,6 +286,48 @@ func assistantUpdateFromWire(w *assistantEventWire) domain.AssistantUpdate {
 		u.ToolCall = &tc
 	}
 	return u
+}
+
+// subagentFromPayload 把 customEvent 的 subagent payload 解析为领域事件。
+// 内部 event 是子会话的完整会话事件，交给 DecodeLine 走同一套解码；
+// 形状不合法时返回错误，由调用方包装成解码错误，避免界面静默丢掉事件。
+func subagentFromPayload(raw json.RawMessage) (domain.SubagentEvent, error) {
+	var w subagentWire
+	if err := json.Unmarshal(raw, &w); err != nil {
+		return domain.SubagentEvent{}, fmt.Errorf("解码 subagent payload：%w", err)
+	}
+	if w.ID == "" {
+		return domain.SubagentEvent{}, errors.New("subagent payload 缺少 id")
+	}
+	status := domain.SubagentStatus(w.Status)
+	switch status {
+	case domain.SubagentRunning, domain.SubagentCompleted, domain.SubagentFailed:
+	default:
+		return domain.SubagentEvent{}, fmt.Errorf("subagent status 非法：%q", w.Status)
+	}
+	ev := domain.SubagentEvent{
+		ID:          w.ID,
+		Description: w.Description,
+		Status:      status,
+		SessionPath: w.SessionPath,
+		Error:       w.Error,
+	}
+	if w.Model != nil {
+		ev.Model = &domain.SubagentModel{
+			Provider: w.Model.Provider,
+			ID:       w.Model.ID,
+			Name:     w.Model.Name,
+		}
+	}
+	if inner := bytes.TrimSpace(w.Event); len(inner) > 0 && !bytes.Equal(inner, []byte("null")) {
+		rec, err := DecodeLine(inner)
+		if err != nil {
+			return domain.SubagentEvent{}, fmt.Errorf("解码 subagent 内部事件：%w", err)
+		}
+		// 内部记录不是会话事件（如未来的响应形状）时按忽略处理，元数据仍然生效。
+		ev.Event = rec.Event
+	}
+	return ev, nil
 }
 
 // eventError 包装事件解码错误，带上事件类型便于定位。

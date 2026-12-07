@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
 
+	"seed-desktop/internal/domain"
 	"seed-desktop/internal/session"
 )
 
@@ -40,6 +41,7 @@ type SessionView struct {
 	Draft         *string
 	Busy          bool
 	Stopping      bool
+	Compacting    bool
 	Status        string
 	Approval      string
 	Rows          []TranscriptRow
@@ -47,6 +49,8 @@ type SessionView struct {
 	Slash         *SlashView
 	Mention       *MentionView
 	Images        []PendingImage
+	Queued        []QueuedMessage
+	Queue         *myui.ListState
 	Expanded      map[string]bool
 	List          *myui.ListState
 	Turns         []Turn
@@ -56,6 +60,27 @@ type SessionView struct {
 	Goal          string
 	Compact       bool
 	Latest        bool
+	// Subagents 是当前会话的全部子agent；标题栏据此显示徽标与菜单。
+	Subagents []SubagentView
+	// Subagent 是当前打开详情页的子agent；没有打开时为 nil。
+	Subagent *SubagentView
+}
+
+// SubagentView 是一个子agent 的只读视图。Blocks 是子会话自己的转录块，
+// Rows 由详情页用与主会话相同的投影生成；List 与 Expanded 是该子agent 独有的
+// 滚动位置与展开状态。
+type SubagentView struct {
+	ID          string
+	Description string
+	Status      domain.SubagentStatus
+	Error       string
+	// ModelLabel 是子会话使用的模型显示名；为空表示没有模型信息，详情页沿用父会话标签。
+	ModelLabel string
+	// Loading 报告历史子agent 的消息正在加载。
+	Loading  bool
+	Blocks   []domain.Block
+	List     *myui.ListState
+	Expanded map[string]bool
 }
 
 // MentionView 是输入框上方的 @ 文件候选；List 保存滚动位置并由动作滚动。
@@ -77,6 +102,12 @@ type SlashView struct {
 type PendingImage struct {
 	Name   string
 	Source myui.ImageSource
+}
+
+// QueuedMessage 是生成中排队的输入；Text 为空时表示纯图片消息。
+type QueuedMessage struct {
+	Text       string
+	ImageCount int
 }
 
 // MentionRow 是 @ 候选弹层的一行；Name 是末段名称，Detail 是父目录。
@@ -140,6 +171,10 @@ type Actions struct {
 	SelectSession    func(id string)
 	OpenProject      func(index int)
 	Send             func(text string)
+	SteerQueued      func()
+	EditQueued       func(index int)
+	RemoveQueued     func(index int)
+	SendQueued       func(index int)
 	Stop             func()
 	SetModel         func(index int)
 	SetThinking      func(level string)
@@ -166,6 +201,8 @@ type Actions struct {
 	EndSidebarResize func()
 	OpenSettings     func()
 	OpenPlugins      func()
+	OpenSubagent     func(id string)
+	CloseSubagent    func()
 	InstallUpdate    func()
 
 	JumpBlock    func(id string)

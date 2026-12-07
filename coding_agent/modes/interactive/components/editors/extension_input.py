@@ -3,12 +3,12 @@
 from collections.abc import Callable
 from typing import TYPE_CHECKING, NotRequired, TypedDict
 
-from coding_agent.modes.interactive.theme.theme import theme
+from coding_agent.keybinding_hints import key_hint
+from coding_agent.theme import theme
 from ui.tui import Container, Focusable, Input, Spacer, Text, get_keybindings
 
 from ..layout.countdown_timer import CountdownTimer
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import key_hint
 
 if TYPE_CHECKING:
     from ui.tui import TUI

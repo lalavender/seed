@@ -1,4 +1,4 @@
-"""OpenAI Responses 适配器：ChatGPT 登录感知、prompt-cache 字段、用于会话中途 effort 的 ``configuration_update`` 项、service-tier 定价，以及共享的 Responses 流归一化。"""
+"""OpenAI Responses 适配器：ChatGPT 登录感知、prompt-cache 字段、用于会话中途 effort 的 ``configuration_update`` 项、service-tier 定价，以及共享的 Responses 流归一化."""
 
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict, cast
@@ -52,7 +52,7 @@ CHATGPT_WORKSPACE_LIMIT_HINT = (
 CONFIGURATION_UPDATE_REQUEST_EFFORT = "medium"
 
 
-class OpenAIResponsesCompatResolved(TypedDict):
+class OpenAIResponsesCompatResolved(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     supportsDeveloperRole: bool
     supportsMidConvoSystemMessages: bool
     sessionAffinityFormat: Literal["openai", "openai-nosession", "openrouter"]
@@ -67,7 +67,7 @@ class OpenAIResponsesCompatResolved(TypedDict):
     supportsMidConvoEffort: bool
 
 
-class OpenAIResponsesOptions(StreamOptions, total=False):
+class OpenAIResponsesOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     reasoningEffort: Literal["minimal", "low", "medium", "high", "xhigh", "max"]
     reasoningSummary: Literal["auto", "detailed", "concise"] | None
     serviceTier: Literal["auto", "default", "flex", "priority", "fast"]
@@ -76,7 +76,7 @@ class OpenAIResponsesOptions(StreamOptions, total=False):
 
 @dataclass
 class ResponsesClientConfig:
-    """``createClient()`` 交给传输层的配置（替代 OpenAI SDK 客户端）。"""
+    """``createClient()`` 交给传输层的配置（替代 OpenAI SDK 客户端）."""
 
     api_key: str
     base_url: str
@@ -86,7 +86,7 @@ class ResponsesClientConfig:
 def is_chat_gpt_sign_in(
     model: Model[Literal["openai-responses"]], api_key: str | None
 ) -> bool:
-    """直接发送给 OpenAI 的非 ``sk-`` 凭据是 Sign in with ChatGPT token。"""
+    """直接发送给 OpenAI 的非 ``sk-`` 凭据是 Sign in with ChatGPT token."""
     return (
         model["provider"] == "openai"
         and model["baseUrl"] == "https://api.openai.com/v1"
@@ -136,7 +136,7 @@ def get_configuration_update_effort(
     options: OpenAIResponsesOptions | None,
     compat: OpenAIResponsesCompatResolved,
 ) -> str | None:
-    """要在 configuration_update 项中发送的 effort；为 None 时改为发送 reasoning.effort。"""
+    """要在 configuration_update 项中发送的 effort；为 None 时改为发送 reasoning.effort."""
     reasoning_effort = (options or {}).get("reasoningEffort")
     if (
         not compat["supportsMidConvoEffort"]
@@ -385,7 +385,7 @@ def stream(
     context: TranscriptContext,
     options: OpenAIResponsesOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """使用 OpenAI Responses API 生成响应。"""
+    """使用 OpenAI Responses API 生成响应."""
     options = options or {}
     compat = get_compat(model)
     normalized_context = resolve_transcript(

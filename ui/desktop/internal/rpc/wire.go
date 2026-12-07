@@ -182,16 +182,37 @@ type thinkingLevelWire struct {
 	Level string `json:"level"`
 }
 
-// extensionUIWire 覆盖 extension_ui_request。
+// extensionUIWire 覆盖 extension_ui_request；customEvent 额外携带自定义类型与 payload。
 type extensionUIWire struct {
-	ID         string   `json:"id"`
-	Method     string   `json:"method"`
-	Title      string   `json:"title"`
-	Message    string   `json:"message"`
-	Options    []string `json:"options"`
-	StatusKey  string   `json:"statusKey"`
-	StatusText *string  `json:"statusText"`
-	NotifyType string   `json:"notifyType"`
+	ID         string          `json:"id"`
+	Method     string          `json:"method"`
+	Title      string          `json:"title"`
+	Message    string          `json:"message"`
+	Options    []string        `json:"options"`
+	StatusKey  string          `json:"statusKey"`
+	StatusText *string         `json:"statusText"`
+	NotifyType string          `json:"notifyType"`
+	CustomType string          `json:"customType"`
+	Payload    json.RawMessage `json:"payload"`
+}
+
+// subagentWire 覆盖 customEvent 的 subagent payload；event 是子会话的完整会话事件，
+// 由解码器递归解析为 domain.Event；model 只有开始事件会带。
+type subagentWire struct {
+	ID          string             `json:"id"`
+	Description string             `json:"description"`
+	Status      string             `json:"status"`
+	SessionPath string             `json:"sessionPath"`
+	Error       string             `json:"error"`
+	Model       *subagentModelWire `json:"model"`
+	Event       json.RawMessage    `json:"event"`
+}
+
+// subagentModelWire 是子会话模型的线路形状；name 只有 live 事件会带。
+type subagentModelWire struct {
+	Provider string `json:"provider"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
 }
 
 // extensionErrorWire 覆盖 extension_error。

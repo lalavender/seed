@@ -1,4 +1,4 @@
-"""Google Generative AI（Gemini API）适配器。
+"""Google Generative AI（Gemini API）适配器.
 
 协议差异只在端点与鉴权；请求构建、SSE 解析和事件流由
 :mod:`ai.api.google_stream` 统一实现。
@@ -39,19 +39,19 @@ from .stream import (
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 
 
-class GoogleThinkingOptions(TypedDict, total=False):
+class GoogleThinkingOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     enabled: bool
     # -1 表示动态，0 表示禁用。
     budgetTokens: int
     level: GoogleApiThinkingLevel
 
 
-class GoogleOptions(StreamOptions, total=False):
+class GoogleOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     toolChoice: Literal["auto", "none", "any"]
     thinking: GoogleThinkingOptions
 
 
-class GoogleClientConfig(TypedDict):
+class GoogleClientConfig(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     baseUrl: str
     headers: dict[str, str]
 
@@ -85,7 +85,7 @@ def build_params(
     context: TranscriptContext,
     options: GoogleOptions | None = None,
 ) -> dict[str, Any]:
-    """构建 ``GenerateContentParameters`` 形状（包含 ``config``）。"""
+    """构建 ``GenerateContentParameters`` 形状（包含 ``config``）."""
     return _build_params(
         cast("Model[Any]", model),
         context,
@@ -118,7 +118,7 @@ def stream(
     context: TranscriptContext,
     options: GoogleOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """流式传输 Gemini 响应。"""
+    """流式传输 Gemini 响应."""
     return _stream(
         cast("Model[Any]", model),
         context,

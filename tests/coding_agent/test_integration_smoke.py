@@ -26,8 +26,8 @@ from coding_agent.core.tools import create_all_tools
 from coding_agent.modes.interactive.components.selectors.settings_selector import (
     THINKING_DESCRIPTIONS,
 )
-from coding_agent.modes.interactive.theme.theme import get_available_themes, init_theme
 from coding_agent.modes.rpc.jsonl import serialize_json_line
+from coding_agent.theme import get_available_themes, init_theme
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -146,3 +146,41 @@ def test_cli_version_subprocess() -> None:
     )
     assert completed.returncode == 0
     assert completed.stdout.strip()
+
+
+def test_broken_extension_does_not_block_rpc_startup(tmp_path: Path) -> None:
+    extension = tmp_path / "broken_extension.py"
+    extension.write_text("import definitely_missing_module\n", encoding="utf-8")
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "coding_agent",
+            "-ne",
+            "-e",
+            str(extension),
+            "--mode",
+            "rpc",
+        ],
+        input='{"id":"1","type":"hello"}\n',
+        cwd=str(tmp_path),
+        env={
+            **os.environ,
+            "SEED_CODING_AGENT_DIR": str(tmp_path / "agent"),
+            "SEED_OFFLINE": "1",
+            "SEED_SKIP_VERSION_CHECK": "1",
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert completed.returncode == 0
+    responses = [
+        json.loads(line)
+        for line in completed.stdout.splitlines()
+        if line.strip().startswith("{")
+    ]
+    hello = next(resp for resp in responses if resp.get("command") == "hello")
+    assert hello["success"] is True
+    assert "broken_extension.py" in completed.stderr

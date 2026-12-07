@@ -29,6 +29,7 @@ from collections.abc import Callable
 from typing import Any, cast
 
 from agent.harness.session import list_sessions_from_dir
+from coding_agent.theme import Theme, theme
 
 from ...core.extensions import (
     ExtensionUIContext,
@@ -55,11 +56,11 @@ from ...core.runtime import (
 from ...core.session import AgentSessionRuntime
 from ...core.settings import ProjectTrustStore
 from ...utils.shell import kill_tracked_detached_children
-from ..interactive.theme.theme import Theme, theme
 from .desktop_rpc import (
     auth_status_data,
     hello_data,
     list_sessions_data,
+    session_messages_data,
     trust_data,
 )
 from .jsonl import attach_jsonl_line_reader, serialize_json_line
@@ -241,6 +242,22 @@ class _RpcExtensionUIContext:
                     "method": "notify",
                     "message": message,
                     "notifyType": type,
+                }
+            )
+        )
+
+    def emitCustomEvent(  # noqa: N802 - ExtensionUIContext 协议方法名
+        self, custom_type: str, payload: dict[str, Any]
+    ) -> None:
+        """向客户端发送自定义结构化事件，未知 custom_type 由客户端忽略。"""
+        self._output(
+            _compact(
+                {
+                    "type": "extension_ui_request",
+                    "id": str(uuid.uuid4()),
+                    "method": "customEvent",
+                    "customType": custom_type,
+                    "payload": payload,
                 }
             )
         )
@@ -654,6 +671,8 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
             return success(id, "follow_up")
 
         if command_type == "abort":
+            # 先清空排队消息，避免中止后为已取消的消息自动续跑。
+            session.clearQueue()
             await session.abort()
             return success(id, "abort")
 
@@ -700,6 +719,28 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
                 session.sessionManager.get_session_dir()
             )
             return success(id, "list_sessions", list_sessions_data(infos))
+
+        if command_type == "get_session_messages":
+            parent_file = session.sessionManager.get_session_file()
+            if parent_file is None:
+                return error(
+                    id,
+                    "get_session_messages",
+                    "当前会话没有会话文件，无法读取后代会话",
+                )
+            session_path = command.get("sessionPath")
+            if not isinstance(session_path, str) or not session_path:
+                return error(
+                    id,
+                    "get_session_messages",
+                    "sessionPath must be a non-empty string",
+                )
+            data, message = session_messages_data(
+                session.sessionManager.get_session_dir(), parent_file, session_path
+            )
+            if data is None:
+                return error(id, "get_session_messages", message)
+            return success(id, "get_session_messages", data)
 
         if command_type == "get_auth_status":
             return success(

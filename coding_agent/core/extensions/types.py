@@ -159,6 +159,10 @@ class ExtensionUIContext(Protocol):
         """向用户显示通知（``"info" | "warning" | "error"``）。"""
         ...
 
+    def emitCustomEvent(self, custom_type: str, payload: dict[str, Any]) -> None:  # noqa: N802 - 扩展 API/协议名
+        """向客户端发送自定义结构化事件，客户端按 custom_type 渲染，未知类型忽略。"""
+        ...
+
     def onTerminalInput(self, handler: TerminalInputHandler) -> Callable[[], None]:  # noqa: N802 - 扩展 API/协议名
         """监听原始终端输入（仅交互模式）。返回取消订阅函数。"""
         ...
@@ -1626,59 +1630,59 @@ class ExtensionRuntime:
         self._state["pending_provider_registrations"] = []
 
     @property
-    def sendMessage(self) -> Callable[..., Any]:
+    def sendMessage(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["sendMessage"]
 
     @property
-    def sendUserMessage(self) -> Callable[..., Any]:
+    def sendUserMessage(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["sendUserMessage"]
 
     @property
-    def appendEntry(self) -> Callable[..., Any]:
+    def appendEntry(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["appendEntry"]
 
     @property
-    def setSessionName(self) -> Callable[..., Any]:
+    def setSessionName(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["setSessionName"]
 
     @property
-    def getSessionName(self) -> Callable[..., Any]:
+    def getSessionName(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["getSessionName"]
 
     @property
-    def setLabel(self) -> Callable[..., Any]:
+    def setLabel(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["setLabel"]
 
     @property
-    def getActiveTools(self) -> Callable[..., Any]:
+    def getActiveTools(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["getActiveTools"]
 
     @property
-    def getAllTools(self) -> Callable[..., Any]:
+    def getAllTools(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["getAllTools"]
 
     @property
-    def setActiveTools(self) -> Callable[..., Any]:
+    def setActiveTools(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["setActiveTools"]
 
     @property
-    def refreshTools(self) -> Callable[..., Any]:
+    def refreshTools(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["refreshTools"]
 
     @property
-    def getCommands(self) -> Callable[..., Any]:
+    def getCommands(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["getCommands"]
 
     @property
-    def setModel(self) -> Callable[..., Any]:
+    def setModel(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["setModel"]
 
     @property
-    def getThinkingLevel(self) -> Callable[..., Any]:
+    def getThinkingLevel(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["getThinkingLevel"]
 
     @property
-    def setThinkingLevel(self) -> Callable[..., Any]:
+    def setThinkingLevel(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["setThinkingLevel"]
 
     def assertActive(self) -> None:  # noqa: N802 - 扩展 API/协议名

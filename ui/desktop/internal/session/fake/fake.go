@@ -107,6 +107,26 @@ func (c *Client) Prompt(ctx context.Context, p session.Prompt) error {
 	return nil
 }
 
+// Steer 接受生成中的 steering 消息；fake 只回放固定脚本，不改变回放内容。
+func (c *Client) Steer(ctx context.Context, p session.Prompt) error {
+	return c.acceptQueued(ctx)
+}
+
+// acceptQueued 校验连接状态；回放脚本没有表达插队消息的时序。
+func (c *Client) acceptQueued(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return errors.New("fake：客户端已关闭")
+	}
+	return nil
+}
+
 // Abort 停止回放并发出本地中止事件。
 func (c *Client) Abort(ctx context.Context) error {
 	c.mu.Lock()
@@ -188,6 +208,36 @@ func (c *Client) Rename(ctx context.Context, name string) error {
 	}
 	c.snapshot.Meta.Title = name
 	return nil
+}
+
+// ListSessions 返回空列表：回放场景不提供目录里的其它会话。
+func (c *Client) ListSessions(ctx context.Context) ([]session.Entry, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return nil, errors.New("fake：客户端已关闭")
+	}
+	return nil, nil
+}
+
+// SessionMessages 返回空消息：回放场景里的子会话内容只来自 live 事件。
+func (c *Client) SessionMessages(ctx context.Context, sessionPath string) ([]domain.Message, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	default:
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return nil, errors.New("fake：客户端已关闭")
+	}
+	return nil, nil
 }
 
 // Stats 返回内置上下文用量，供预览与测试显示状态行。

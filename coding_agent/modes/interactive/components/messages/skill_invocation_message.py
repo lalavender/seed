@@ -2,11 +2,11 @@
 
 from typing import TYPE_CHECKING
 
-from coding_agent.modes.interactive.theme.theme import get_markdown_theme, theme
+from coding_agent.keybinding_hints import expand_hint
+from coding_agent.theme import get_markdown_theme, theme
 from ui.tui import Box, DefaultTextStyle, Markdown, MarkdownTheme, Text
 
 from .....utils.text import BOLD_OFF, BOLD_ON
-from ..tool_ui.keybinding_hints import expand_hint
 
 if TYPE_CHECKING:
     from coding_agent.core.agent_session import ParsedSkillBlock

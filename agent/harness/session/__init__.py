@@ -11,11 +11,14 @@ from .manager import (
     SessionInfo,
     SessionListProgress,
     SessionManager,
+    SessionModel,
+    SessionStatus,
     SessionTreeNode,
     assert_valid_session_id,
     get_latest_compaction_entry,
     list_sessions_for_cwd,
     list_sessions_from_dir,
+    read_session_header,
 )
 
 __all__ = [
@@ -29,9 +32,12 @@ __all__ = [
     "SessionInfo",
     "SessionListProgress",
     "SessionManager",
+    "SessionModel",
+    "SessionStatus",
     "SessionTreeNode",
     "assert_valid_session_id",
     "get_latest_compaction_entry",
     "list_sessions_for_cwd",
     "list_sessions_from_dir",
+    "read_session_header",
 ]

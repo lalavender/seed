@@ -1,4 +1,4 @@
-"""Anthropic Messages API 适配器。"""
+"""Anthropic Messages API 适配器."""
 
 from .messages import stream, stream_simple
 from .shared import (

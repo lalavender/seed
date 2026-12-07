@@ -54,11 +54,14 @@ class SessionHeader(TypedDict, total=False):
     timestamp: str
     cwd: str
     parentSession: str
+    # 父会话指针的语义：空或缺省表示用户可见分支（fork 等）；非空表示内部子会话。
+    parentSessionKind: str
 
 
 class NewSessionOptions(TypedDict, total=False):
     id: str
     parentSession: str
+    parentSessionKind: str
 
 
 class SessionEntryBase(TypedDict, total=False):
@@ -100,12 +103,26 @@ class SessionContext(TypedDict):
     model: dict[str, str] | None
 
 
+type SessionStatus = Literal["completed", "failed"]
+
+
+class SessionModel(TypedDict):
+    """会话最后一条 assistant 消息使用的模型标识。"""
+
+    provider: str
+    id: str
+
+
 class SessionInfo(TypedDict, total=False):
     path: Required[str]
     id: Required[str]
     cwd: Required[str]
     name: str
     parentSessionPath: str
+    parentSessionKind: str
+    # 由最后一条 assistant 的 stopReason 推断；没有 assistant 时为 failed。
+    status: SessionStatus
+    model: SessionModel
     created: Required[datetime]
     modified: Required[datetime]
     messageCount: Required[int]
@@ -184,6 +201,7 @@ def _new_session_header(
     timestamp: str,
     cwd: str,
     parent_session: str | None = None,
+    parent_session_kind: str | None = None,
 ) -> FileEntry:
     header: FileEntry = {
         "type": "session",
@@ -194,6 +212,8 @@ def _new_session_header(
     }
     if parent_session is not None:
         header["parentSession"] = parent_session
+    if parent_session_kind is not None:
+        header["parentSessionKind"] = parent_session_kind
     return header
 
 
@@ -516,19 +536,29 @@ def get_message_activity_time(entry: FileEntry) -> float | None:
     return _parse_date(entry.get("timestamp", "")).timestamp()
 
 
-type SessionInfoFields = tuple[
-    SessionHeader, int, str, list[str], str | None, float | None
-]
+class SessionInfoFields(TypedDict):
+    """会话文件单次扫描的原始结果，供 :func:`build_session_info` 组装元数据。"""
+
+    header: SessionHeader
+    message_count: int
+    first_message: str
+    all_messages: list[str]
+    name: str | None
+    last_activity_time: float | None
+    status: SessionStatus
+    model: SessionModel | None
 
 
 def _read_session_info_fields(file_path: str) -> SessionInfoFields | None:
-    """读取会话头与消息摘要。"""
+    """读取会话头、消息摘要、状态与模型。没有 assistant 的会话状态为 failed。"""
     header: SessionHeader | None = None
     message_count = 0
     first_message = ""
     all_messages: list[str] = []
     name: str | None = None
     last_activity_time: float | None = None
+    status: SessionStatus = "failed"
+    model: SessionModel | None = None
 
     with open(file_path, encoding="utf-8") as file:
         for line in file:
@@ -557,7 +587,20 @@ def _read_session_info_fields(file_path: str) -> SessionInfoFields | None:
             message = entry.get("message")
             if not is_message_with_content(message):
                 continue
-            if message["role"] != "user" and message["role"] != "assistant":
+            role = message["role"]
+            if role == "assistant":
+                stop_reason = message.get("stopReason")
+                status = (
+                    "failed" if stop_reason in ("error", "aborted") else "completed"
+                )
+                provider = message.get("provider")
+                model_id = message.get("model")
+                model = (
+                    {"provider": provider, "id": model_id}
+                    if isinstance(provider, str) and isinstance(model_id, str)
+                    else None
+                )
+            elif role != "user":
                 continue
 
             text_content = extract_text_content(message)
@@ -570,7 +613,16 @@ def _read_session_info_fields(file_path: str) -> SessionInfoFields | None:
 
     if header is None:
         return None
-    return header, message_count, first_message, all_messages, name, last_activity_time
+    return {
+        "header": header,
+        "message_count": message_count,
+        "first_message": first_message,
+        "all_messages": all_messages,
+        "name": name,
+        "last_activity_time": last_activity_time,
+        "status": status,
+        "model": model,
+    }
 
 
 def _stat_and_read_session_info_fields(
@@ -587,13 +639,12 @@ async def build_session_info(file_path: str) -> SessionInfo | None:
         )
         if fields is None:
             return None
-        header, message_count, first_message, all_messages, name, last_activity_time = (
-            fields
-        )
+        header = fields["header"]
 
         cwd_value = header.get("cwd")
         cwd = cwd_value if isinstance(cwd_value, str) else ""
         parent_session_path = header.get("parentSession")
+        parent_session_kind = header.get("parentSessionKind")
         header_timestamp = header.get("timestamp")
         header_time = (
             _parse_date(header_timestamp) if isinstance(header_timestamp, str) else None
@@ -603,6 +654,7 @@ async def build_session_info(file_path: str) -> SessionInfo | None:
             if header_time is not None
             else datetime.fromtimestamp(stats.st_mtime, UTC)
         )
+        last_activity_time = fields["last_activity_time"]
         if last_activity_time is not None and last_activity_time > 0:
             modified = datetime.fromtimestamp(last_activity_time, UTC)
         elif header_time is not None:
@@ -616,14 +668,21 @@ async def build_session_info(file_path: str) -> SessionInfo | None:
             "cwd": cwd,
             "created": created,
             "modified": modified,
-            "messageCount": message_count,
-            "firstMessage": first_message or "(no messages)",
-            "allMessagesText": " ".join(all_messages),
+            "messageCount": fields["message_count"],
+            "firstMessage": fields["first_message"] or "(no messages)",
+            "allMessagesText": " ".join(fields["all_messages"]),
+            "status": fields["status"],
         }
+        name = fields["name"]
         if name is not None:
             info["name"] = name
         if isinstance(parent_session_path, str):
             info["parentSessionPath"] = parent_session_path
+        if isinstance(parent_session_kind, str):
+            info["parentSessionKind"] = parent_session_kind
+        model = fields["model"]
+        if model is not None:
+            info["model"] = model
         return info
     except OSError:
         return None
@@ -816,8 +875,15 @@ class SessionManager:
         self.session_id = _new_session_id(options)
         timestamp = iso_now()
         parent_session = (options or {}).get("parentSession")
+        parent_session_kind = (options or {}).get("parentSessionKind")
         self.file_entries = [
-            _new_session_header(self.session_id, timestamp, self.cwd, parent_session)
+            _new_session_header(
+                self.session_id,
+                timestamp,
+                self.cwd,
+                parent_session,
+                parent_session_kind,
+            )
         ]
         self.by_id.clear()
         self.labels_by_id.clear()

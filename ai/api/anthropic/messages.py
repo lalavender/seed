@@ -1,4 +1,4 @@
-"""Anthropic Messages API 流式入口。"""
+"""Anthropic Messages API 流式入口."""
 
 import asyncio
 import time
@@ -66,7 +66,7 @@ def stream(
     context: TranscriptContext,
     options: AnthropicOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """通过 Anthropic Messages API 流式传输 Claude 消息。"""
+    """通过 Anthropic Messages API 流式传输 Claude 消息."""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     compat = get_anthropic_compat(model)
@@ -603,7 +603,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """使用映射到 Anthropic thinking 选项的 seed thinking 级别进行流式传输。"""
+    """使用映射到 Anthropic thinking 选项的 seed thinking 级别进行流式传输."""
     options = options or {}
     reasoning_value = options.get("reasoning")
     if (

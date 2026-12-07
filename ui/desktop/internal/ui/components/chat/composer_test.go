@@ -250,6 +250,122 @@ func TestMentionListScrolls(t *testing.T) {
 	}
 }
 
+func TestComposerCmdEnterSteersQueued(t *testing.T) {
+	draft := ""
+	steered := 0
+	sent := ""
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current:     components.SessionView{Draft: &draft, Busy: true},
+		Actions: components.Actions{
+			Send:        func(text string) { sent = text },
+			SteerQueued: func() { steered++ },
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 400)
+	tt.Key(myui.Cmd, myui.KeyEnter)
+	if steered != 1 || sent != "" {
+		t.Fatalf("Cmd/Ctrl+Enter 应插话发送排队消息：steered=%d sent=%q", steered, sent)
+	}
+}
+
+func TestComposerQueuedStrip(t *testing.T) {
+	draft := ""
+	edited, removed, sent := -1, -1, -1
+	steered := 0
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current: components.SessionView{
+			Draft: &draft,
+			Busy:  true,
+			Queued: []components.QueuedMessage{
+				{Text: "第一条", ImageCount: 2},
+				{Text: ""},
+			},
+		},
+		Actions: components.Actions{
+			SteerQueued:  func() { steered++ },
+			EditQueued:   func(index int) { edited = index },
+			RemoveQueued: func(index int) { removed = index },
+			SendQueued:   func(index int) { sent = index },
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	if !tt.HasText("第一条") || !tt.HasText("2 图") || !tt.HasText("图片消息") {
+		t.Fatalf("排队条应显示文本与图片数：%v", tt.Texts())
+	}
+	if err := tt.Click("编辑排队消息"); err != nil {
+		t.Fatalf("点击编辑：%v", err)
+	}
+	if edited != 0 {
+		t.Fatalf("编辑应作用于第一条：%d", edited)
+	}
+	if err := tt.Click("删除排队消息"); err != nil {
+		t.Fatalf("点击删除：%v", err)
+	}
+	if removed != 0 {
+		t.Fatalf("删除应作用于第一条：%d", removed)
+	}
+	if err := tt.Click("立即插话发送"); err != nil {
+		t.Fatalf("点击立即发送：%v", err)
+	}
+	if sent != 0 {
+		t.Fatalf("立即发送应作用于第一条：%d", sent)
+	}
+	if steered != 0 {
+		t.Fatalf("回车提示不应触发发送：%d", steered)
+	}
+}
+
+func TestComposerStoppingKeepsDraft(t *testing.T) {
+	draft := "停止后的补充"
+	sent := ""
+	steered := 0
+	sentQueued := -1
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current: components.SessionView{
+			Draft:    &draft,
+			Busy:     true,
+			Stopping: true,
+			Queued:   []components.QueuedMessage{{Text: "排队中"}},
+		},
+		Actions: components.Actions{
+			Send:        func(text string) { sent = text },
+			SteerQueued: func() { steered++ },
+			SendQueued:  func(index int) { sentQueued = index },
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 400)
+	tt.Key(0, myui.KeyEnter)
+	tt.Key(myui.Cmd, myui.KeyEnter)
+	if sent != "" || steered != 0 {
+		t.Fatalf("停止中不应提交：sent=%q steered=%d", sent, steered)
+	}
+	if draft != "停止后的补充" {
+		t.Fatalf("停止中应保留草稿：%q", draft)
+	}
+	tt.Key(myui.Shift, myui.KeyEnter)
+	if draft != "停止后的补充\n" {
+		t.Fatalf("停止中 Shift+Enter 应换行：%q", draft)
+	}
+	if err := tt.Click("立即插话发送"); err != nil {
+		t.Fatalf("点击立即发送：%v", err)
+	}
+	if sentQueued != -1 {
+		t.Fatalf("停止中排队消息不应发送：%d", sentQueued)
+	}
+}
+
 func TestMentionPaletteRendersRows(t *testing.T) {
 	draft := "@co"
 	m := components.Model{
@@ -529,5 +645,29 @@ func TestComposerLatestButtonAboveInput(t *testing.T) {
 	}, 800, 500)
 	if _, ok := tt.Find("回到最新"); ok {
 		t.Fatalf("已在末尾时不应显示回到最新：%v", tt.Texts())
+	}
+}
+
+func TestComposerQueuedStripHintWhenOverflow(t *testing.T) {
+	draft := ""
+	queued := make([]components.QueuedMessage, 6)
+	for i := range queued {
+		queued[i] = components.QueuedMessage{Text: fmt.Sprintf("第 %d 条", i+1)}
+	}
+	m := components.Model{
+		Palette:     components.NewPalette(myui.LightTheme()),
+		ModelLabels: []string{"模型"},
+		Current: components.SessionView{
+			Draft:  &draft,
+			Busy:   true,
+			Queued: queued,
+			Queue:  &myui.ListState{},
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, m)
+	}, 800, 500)
+	if !tt.HasText("共 6 条 · 滚轮查看") {
+		t.Fatalf("超过一屏时应提示滚动查看：%v", tt.Texts())
 	}
 }

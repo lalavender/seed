@@ -1,4 +1,4 @@
-"""流式传输 ``pi-messages`` 协议：向 ``<baseUrl>/messages`` 发送一次 ``{model, context, options}`` POST，由 SSE 流返回序列化的 assistant 消息事件，以及终止性的 ``done``/``error`` 事件。"""
+"""流式传输 ``pi-messages`` 协议：向 ``<baseUrl>/messages`` 发送一次 ``{model, context, options}`` POST，由 SSE 流返回序列化的 assistant 消息事件，以及终止性的 ``done``/``error`` 事件."""
 
 import asyncio
 import json
@@ -34,7 +34,7 @@ from ..transport import HttpStatusError, open_sse_stream, parse_sse_json
 MAX_DIAGNOSTIC_STRING_CHARS = 8192
 
 
-class PiMessagesNamedToolChoice(TypedDict):
+class PiMessagesNamedToolChoice(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["function"]
     function: dict[str, str]
 
@@ -44,7 +44,7 @@ type PiMessagesToolChoice = (
 )
 
 
-class PiMessagesOptions(StreamOptions, total=False):
+class PiMessagesOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     reasoning: ThinkingLevel
     toolChoice: PiMessagesToolChoice
     # 向后端请求调试元数据（例如路由响应头）。
@@ -52,7 +52,7 @@ class PiMessagesOptions(StreamOptions, total=False):
 
 
 class PiMessagesRewriteImpact(TypedDict):
-    """服务端消息改写（例如网关策略）的影响摘要。"""
+    """服务端消息改写（例如网关策略）的影响摘要."""
 
     policyId: str
     policyVersion: int
@@ -73,15 +73,19 @@ type PiMessagesEvent = dict[str, Any]
 
 
 class PiMessagesResponseError(Exception):
+    """pi 服务端以 ``error`` 事件结束响应；带上错误码与诊断载荷."""
+
     def __init__(
         self, message: str, code: str | None, diagnostic_details: JsonObject
     ) -> None:
+        """记录错误码，供上层按类别处理."""
         super().__init__(message)
         self.code = code
         self.diagnostic_details = diagnostic_details
 
 
 def parse_pi_messages_error_body(body: str) -> dict[str, Any] | None:
+    """尝试解析错误响应体；解析失败返回 None，让调用方回退到原始文本."""
     try:
         parsed = json.loads(body)
     except ValueError:
@@ -95,6 +99,7 @@ def parse_pi_messages_error_body(body: str) -> dict[str, Any] | None:
 
 
 def truncate_diagnostic_string(value: str) -> str:
+    """截断过长的诊断字符串；保留开头并标记为已截断."""
     return (
         f"{value[:MAX_DIAGNOSTIC_STRING_CHARS]}…"
         if len(value) > MAX_DIAGNOSTIC_STRING_CHARS
@@ -108,6 +113,7 @@ def format_pi_messages_response_error(
     body: str,
     error_body: dict[str, Any] | None,
 ) -> str:
+    """把响应错误整理成可读消息；有解析后的错误体时优先用它."""
     error = (error_body or {}).get("error") or {}
     message = error.get("message") if isinstance(error.get("message"), str) else None
     code = error.get("code") if isinstance(error.get("code"), str) else None
@@ -123,6 +129,7 @@ def create_pi_messages_response_error(
     status_text: str,
     body: str,
 ) -> PiMessagesResponseError:
+    """构造一个带 URL 与状态信息的错误异常."""
     error_body = parse_pi_messages_error_body(body)
     error = (error_body or {}).get("error") or {}
     code = error.get("code") if isinstance(error.get("code"), str) else None
@@ -147,6 +154,7 @@ def create_pi_messages_response_error(
 
 
 def append_rewrite_diagnostic(message: Any, rewrite: dict[str, Any] | None) -> None:
+    """在消息上追加改写诊断；无改写记录时什么都不做."""
     if not rewrite:
         return
     append_assistant_message_diagnostic(
@@ -160,6 +168,7 @@ def append_rewrite_diagnostic(message: Any, rewrite: dict[str, Any] | None) -> N
 
 
 def _set_content_block(content: list[Any], index: int, block: dict[str, Any]) -> None:
+    """按索引写入内容块，必要时扩容；避免越界赋值."""
     while len(content) <= index:
         content.append(None)
     content[index] = block
@@ -168,6 +177,7 @@ def _set_content_block(content: list[Any], index: int, block: dict[str, Any]) ->
 def create_event_converter(
     model: Model[Literal["pi-messages"]],
 ) -> Any:
+    """构造把 pi 事件转成 seed 事件的转换器."""
     partial: dict[str, Any] = {
         "role": "assistant",
         "content": [],
@@ -181,10 +191,12 @@ def create_event_converter(
     tool_json: dict[int, str] = {}
 
     def convert(event: dict[str, Any]) -> dict[str, Any]:
+        """把单条 pi 事件转换成 seed 事件."""
         event_type = event.get("type")
         content: list[Any] = partial["content"]
 
         def block_at(index: int) -> dict[str, Any] | None:
+            """按索引取内容块；索引无效时返回 None."""
             return content[index] if 0 <= index < len(content) else None
 
         if event_type == "done":
@@ -294,6 +306,7 @@ def create_event_converter(
 def create_error_event(
     model: Model[Literal["pi-messages"]], error: BaseException, aborted: bool
 ) -> AssistantMessageEvent:
+    """构造错误或中止终态事件；中止与错误用不同 stopReason."""
     reason: Any = "aborted" if aborted else "error"
     assistant_message: AssistantMessage = {
         "role": "assistant",
@@ -321,6 +334,7 @@ def create_error_event(
 def resolve_cache_retention(
     cache_retention: CacheRetention | None, env: ProviderEnv | None = None
 ) -> CacheRetention | None:
+    """决定缓存保留策略；显式设置优先."""
     if cache_retention:
         return cache_retention
     # 未设置时使用后端默认值；只映射旧版环境变量 opt-in。
@@ -332,6 +346,7 @@ def resolve_cache_retention(
 
 
 def _request_url(model: Model[Literal["pi-messages"]], debug: bool) -> str:
+    """按 debug 开关拼出请求地址."""
     base = model["baseUrl"].rstrip("/")
     parts = urlsplit(f"{base}/messages")
     query = "debug=1" if debug else ""
@@ -339,6 +354,7 @@ def _request_url(model: Model[Literal["pi-messages"]], debug: bool) -> str:
 
 
 def _merge_headers(base: dict[str, str], overrides: Any) -> dict[str, str]:
+    """合并请求头；覆盖时按大小写不敏感匹配，避免同名字段并存."""
     merged = dict(base)
     for name, value in (provider_headers_to_record(overrides) or {}).items():
         existing = next((key for key in merged if key.lower() == name.lower()), None)
@@ -353,6 +369,7 @@ def _build_payload(
     context: TranscriptContext,
     options: PiMessagesOptions,
 ) -> dict[str, Any]:
+    """构造请求体；按上下文与选项决定包含哪些字段."""
     request_options: dict[str, Any] = {}
     for key in (
         "temperature",
@@ -377,11 +394,13 @@ def stream(
     context: TranscriptContext,
     options: PiMessagesOptions | None = None,
 ) -> AssistantMessageEventStream:
+    """发起 pi messages 调用并把事件转成 seed 事件流."""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     convert_event = create_event_converter(model)
 
     async def run() -> None:
+        """驱动一次流式调用；缺凭据时立刻抛错而不是带着空 key 发请求."""
         try:
             api_key = options.get("apiKey")
             if not api_key:
@@ -414,6 +433,7 @@ def stream(
             on_response = options.get("onResponse")
 
             def opened(status: int, response_headers: dict[str, str]) -> None:
+                """响应头到达时上报状态与头，供诊断."""
                 if on_response is not None:
                     on_response(
                         {"status": status, "headers": response_headers},
@@ -469,6 +489,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
+    """按简单选项走完整 stream."""
     options = options or {}
     extra = cast("PiMessagesOptions", options)
     merged = cast("PiMessagesOptions", dict(options))

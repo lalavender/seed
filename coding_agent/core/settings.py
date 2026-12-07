@@ -189,7 +189,10 @@ class SettingsStorage(Protocol):
 
 
 def _acquire_lock_file(
-    lock_path: str, max_attempts: int = 10, delay_ms: int = 20
+    lock_path: str,
+    error_message: str,
+    max_attempts: int = 10,
+    delay_ms: int = 20,
 ) -> Callable[[], None]:
     last_error: BaseException | None = None
     for attempt in range(1, max_attempts + 1):
@@ -202,7 +205,7 @@ def _acquire_lock_file(
             if attempt == max_attempts:
                 raise
             time.sleep(delay_ms / 1000)
-    raise RuntimeError("Failed to acquire settings lock") from last_error
+    raise RuntimeError(error_message) from last_error
 
 
 def _release_lock_file(lock_path: str) -> None:
@@ -223,7 +226,7 @@ class FileSettingsStorage:
         dir_name = os.path.dirname(path)
         if dir_name and not os.path.exists(dir_name):
             os.makedirs(dir_name, exist_ok=True)
-        return _acquire_lock_file(f"{path}.lock")
+        return _acquire_lock_file(f"{path}.lock", "Failed to acquire settings lock")
 
     def withLock(self, scope: SettingsScope, fn: SettingsLockFn) -> None:  # noqa: N802 - SettingsStorage 协议方法名
         path = (
@@ -1115,7 +1118,7 @@ class SettingsManager:
         self.save()
 
 
-AppMode = str  # "interactive" | "print" | "json" | "rpc"
+AppMode = Literal["interactive", "print", "json", "rpc"]
 
 
 class ResolveProjectTrustedOptions(TypedDict, total=False):
@@ -1175,6 +1178,7 @@ async def resolve_project_trusted(options: ResolveProjectTrustedOptions) -> bool
 
     extensions_result = options.get("extensionsResult")
     if extensions_result is not None:
+        # 延迟导入：runner 依赖 settings，顶层导入会成环
         from .extensions.runner import emit_project_trust_event
 
         emitted = await emit_project_trust_event(
@@ -1363,32 +1367,10 @@ def write_trust_file(path: str, data: TrustFile) -> None:
         file.write(f"{json.dumps(sorted_data, indent=2, ensure_ascii=False)}\n")
 
 
-def _acquire_lock_file(
-    lock_path: str, max_attempts: int = 10, delay_ms: int = 20
-) -> Callable[[], None]:
-    last_error: BaseException | None = None
-    for attempt in range(1, max_attempts + 1):
-        try:
-            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-            os.close(fd)
-            return lambda: _release_lock_file(lock_path)
-        except FileExistsError as error:
-            last_error = error
-            if attempt == max_attempts:
-                raise
-            time.sleep(delay_ms / 1000)
-    raise RuntimeError("Failed to acquire trust store lock") from last_error
-
-
-def _release_lock_file(lock_path: str) -> None:
-    with suppress(OSError):
-        os.remove(lock_path)
-
-
 def acquire_trust_lock_sync(path: str) -> Callable[[], None]:
     trust_dir = os.path.dirname(path)
     os.makedirs(trust_dir, exist_ok=True)
-    return _acquire_lock_file(f"{path}.lock")
+    return _acquire_lock_file(f"{path}.lock", "Failed to acquire trust store lock")
 
 
 def with_trust_file_lock[T](path: str, fn: Callable[[], T]) -> T:

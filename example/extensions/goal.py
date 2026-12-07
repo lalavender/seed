@@ -30,30 +30,26 @@
 目标状态写入会话自定义条目，恢复会话时自动还原。
 """
 
-from __future__ import annotations
-
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from agent.harness.session import SessionManager
+from coding_agent.core.extensions.types import (
+    AgentEndEvent,
+    AgentStartEvent,
+    BeforeAgentStartEvent,
+    ExtensionAPI,
+    ExtensionCommandContext,
+    ExtensionContext,
+    SessionStartEvent,
+    ToolCallEvent,
+    ToolDefinition,
+)
 from coding_agent.core.resources import DefaultResourceLoader
 from coding_agent.core.session import create_agent_session
 from coding_agent.core.settings import SettingsManager
-
-if TYPE_CHECKING:
-    from coding_agent.core.extensions.types import (
-        AgentEndEvent,
-        AgentStartEvent,
-        BeforeAgentStartEvent,
-        ExtensionAPI,
-        ExtensionCommandContext,
-        ExtensionContext,
-        SessionStartEvent,
-        ToolCallEvent,
-        ToolDefinition,
-    )
 
 GOAL_ENTRY_TYPE = "goal"
 GOAL_TOOL_NAME = "goal_update"

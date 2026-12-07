@@ -1,4 +1,4 @@
-"""带持久化、动态刷新目录的 Radius 网关 provider。"""
+"""带持久化、动态刷新目录的 Radius 网关 provider."""
 
 import time
 from dataclasses import dataclass
@@ -23,6 +23,8 @@ from .radius_config import (
 
 @dataclass
 class RadiusProviderOptions:
+    """radius provider 的注册选项；未给时 id 与网关都取默认值."""
+
     id: str | None = None
     name: str | None = None
     gateway: str | None = None

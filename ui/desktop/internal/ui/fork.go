@@ -174,6 +174,9 @@ func (a *app) applyFork(c *chat, client session.Client, snap session.Snapshot) {
 	c.state = domain.Restore(snap.Messages)
 	c.state.Title = title
 	c.state.ThinkingLevel = snap.Meta.ThinkingLevel
+	// 分叉后的快照没有子agent，旧的打开标记与详情页界面状态随之失效。
+	c.subagentOpenID = ""
+	c.subagentUI = nil
 	c.history = historyFromBlocks(c.state.Blocks)
 	c.historyIndex = -1
 	c.historyDraft = ""

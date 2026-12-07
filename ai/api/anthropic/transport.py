@@ -1,4 +1,4 @@
-"""Anthropic server-sent events 解码。"""
+"""Anthropic server-sent events 解码."""
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -13,6 +13,8 @@ from ...utils.json_parsing import parse_json_with_repair
 
 @dataclass
 class ServerSentEvent:
+    """一条解码后的 SSE 事件：事件名、data 拼接结果与原始行."""
+
     event: str | None
     data: str
     raw: list[str]
@@ -66,7 +68,7 @@ def decode_sse_line(line: str, state: dict[str, Any]) -> ServerSentEvent | None:
 async def iterate_sse_messages(
     lines: AsyncIterator[str], signal: Any = None
 ) -> AsyncIterator[ServerSentEvent]:
-    """把原始响应行解码为 server-sent events。"""
+    """把原始响应行解码为 server-sent events."""
     state: dict[str, Any] = {"event": None, "data": [], "raw": []}
     async for line in lines:
         if signal is not None and signal.aborted:
@@ -82,7 +84,7 @@ async def iterate_sse_messages(
 async def iterate_anthropic_events(
     lines: AsyncIterator[str], signal: Any = None
 ) -> AsyncIterator[dict[str, Any]]:
-    """产出解析后的 Anthropic 消息事件；错误事件会中止流。"""
+    """产出解析后的 Anthropic 消息事件；错误事件会中止流."""
     saw_message_start = False
     saw_message_end = False
 

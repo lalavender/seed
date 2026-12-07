@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="ui/desktop/resources/icon.png" width="128" alt="seed">
+  <img src="ui/desktop/internal/ui/assets/icon.png" width="128" alt="seed">
 </p>
 
 ## seed agent
@@ -14,7 +14,6 @@ runtime/darwin-arm64/python/bin/python3 -m coding_agent
 ```
 
 也可以继续用 `uv run seed`。`runtime/` 是本地构建产物，不提交。
-版本、来源和打包方式见 `docs/desktop-runtime.md`。
 
 ## 发布桌面端
 
@@ -83,9 +82,9 @@ Linux 的包管理器可能要求输入 sudo 密码，这是正常现象。
 ## 开发检查
 
 ```bash
-uv run ty check       # ty 类型检查（配置见 pyproject [tool.ty]）
-uv run pytest tests -q
+./scripts/check.sh
 ```
 
-`ty check` 直接检查 `[tool.ty.src]` 中的目录，任何类型错误都会让命令失败。
+它依次运行 `ruff check`、`ruff format --check`、`ty check`（直接检查 `[tool.ty.src]`
+中的目录）和全量 `pytest tests`；CI 跑同一条命令。
 

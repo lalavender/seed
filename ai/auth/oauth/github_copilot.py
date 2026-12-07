@@ -1,4 +1,4 @@
-"""GitHub 设备流程、Copilot token 交换和按账户的模型策略处理。Copilot token 的 ``proxy-ep`` 选择账户特定的 API host，provider 将其作为 ``baseUrl``。"""
+"""GitHub 设备流程、Copilot token 交换和按账户的模型策略处理。Copilot token 的 ``proxy-ep`` 选择账户特定的 API host，provider 将其作为 ``baseUrl``."""
 
 import base64
 import math
@@ -36,7 +36,7 @@ COPILOT_API_VERSION = "2026-06-01"
 _PROXY_EP = re.compile(r"proxy-ep=([^;]+)")
 
 
-class DeviceCodeResponse(TypedDict, total=False):
+class DeviceCodeResponse(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     device_code: Required[str]
     user_code: Required[str]
     verification_uri: Required[str]
@@ -45,24 +45,27 @@ class DeviceCodeResponse(TypedDict, total=False):
 
 
 class CopilotCredential(OAuthCredential, total=False):
-    """GitHub Copilot 保存其企业 host 和账户的模型列表。"""
+    """GitHub Copilot 保存其企业 host 和账户的模型列表."""
 
     enterpriseUrl: str
     availableModelIds: list[str]
 
 
-class ModelCatalogResult(TypedDict):
+class ModelCatalogResult(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     availableModelIds: list[str]
     policyModelIds: list[str]
 
 
 @dataclass
 class RetryPolicy:
+    """重试预算：最多重试次数与总耗时上限，二者先到即停."""
+
     max_retries: int
     max_elapsed_ms: float
 
 
 def normalize_domain(input: str) -> str | None:
+    """把输入的域名规整成纯主机名；空值或非法 URL 返回 None."""
     trimmed = input.strip()
     if not trimmed:
         return None
@@ -82,6 +85,7 @@ def normalize_domain(input: str) -> str | None:
 
 
 def get_urls(domain: str) -> dict[str, str]:
+    """按域名派生设备码、token 与 copilot token 三个端点."""
     return {
         "deviceCodeUrl": f"https://{domain}/login/device/code",
         "accessTokenUrl": f"https://{domain}/login/oauth/access_token",
@@ -90,7 +94,7 @@ def get_urls(domain: str) -> dict[str, str]:
 
 
 def get_base_url_from_token(token: str) -> str | None:
-    """从 Copilot token 解析 ``proxy-ep`` 并转换为 API base URL。
+    """从 Copilot token 解析 ``proxy-ep`` 并转换为 API base URL.
 
     Token 格式：``tid=...;exp=...;proxy-ep=proxy.individual.githubcopilot.com;...``
     """
@@ -105,6 +109,7 @@ def get_base_url_from_token(token: str) -> str | None:
 def get_git_hub_copilot_base_url(
     token: str | None = None, enterprise_domain: str | None = None
 ) -> str:
+    """决定 Copilot API 的基础地址；token 里带地址时优先."""
     if token:
         url_from_token = get_base_url_from_token(token)
         if url_from_token:
@@ -115,12 +120,14 @@ def get_git_hub_copilot_base_url(
 
 
 def as_record(value: Any) -> dict[str, Any] | None:
+    """把值收敛成字典；不是字典时返回 None，避免上层反复做类型判断."""
     return value if isinstance(value, dict) else None
 
 
 def parse_git_hub_copilot_model_catalog(
     raw: Any, allow_policy_fallback: bool
 ) -> ModelCatalogResult:
+    """解析模型目录；结构不符时返回空结果而不是抛错."""
     data = (as_record(raw) or {}).get("data")
     if not isinstance(data, list):
         raise RuntimeError("Invalid Copilot models response")  # noqa: TRY004 - 响应校验，不是 Python 类型错误
@@ -179,6 +186,7 @@ async def fetch_with_rate_limit_retry(
     signal: AbortSignal,
     retry_policy: RetryPolicy,
 ) -> HttpResponse:
+    """发请求并在限流时按策略重试；耗尽重试后抛错."""
     retry_deadline = (
         now_ms() + retry_policy.max_elapsed_ms
         if retry_policy.max_retries > 0 and retry_policy.max_elapsed_ms > 0
@@ -223,6 +231,7 @@ async def fetch_git_hub_copilot_models(
     signal: AbortSignal,
     retry_policy: RetryPolicy,
 ) -> ModelCatalogResult:
+    """拉取该实例的模型目录，限流时重试."""
     base_url = get_git_hub_copilot_base_url(copilot_token, enterprise_domain)
     # 有些 Individual 账户即使显式启用了策略，所有 picker 标志仍返回 false。
     # 把回退限制在该端点。
@@ -251,6 +260,7 @@ async def fetch_json(
     form: dict[str, str] | None = None,
     signal: AbortSignal,
 ) -> Any:
+    """发请求并解析 JSON；非 2xx 时抛错并带上响应文本."""
     response = await request(
         method, url, headers=headers, form=form, signal=signal, timeout_ms=30_000
     )
@@ -260,6 +270,7 @@ async def fetch_json(
 
 
 async def start_device_flow(domain: str, signal: AbortSignal) -> DeviceCodeResponse:
+    """发起设备码流程并返回设备码与验证地址."""
     urls = get_urls(domain)
     data = await fetch_json(
         urls["deviceCodeUrl"],
@@ -309,9 +320,11 @@ async def start_device_flow(domain: str, signal: AbortSignal) -> DeviceCodeRespo
 async def poll_for_git_hub_access_token(
     domain: str, device: DeviceCodeResponse, signal: AbortSignal
 ) -> str:
+    """轮询直到拿到 GitHub 访问 token；过期与拒绝分别报错."""
     urls = get_urls(domain)
 
     async def poll() -> Any:
+        """执行一次设备码轮询请求."""
         raw = await fetch_json(
             urls["accessTokenUrl"],
             method="POST",
@@ -364,6 +377,7 @@ async def poll_for_git_hub_access_token(
 async def refresh_git_hub_copilot_access_token(
     refresh_token: str, enterprise_domain: str | None, signal: AbortSignal
 ) -> CopilotCredential:
+    """刷新 Copilot 访问 token 并整理成凭据."""
     domain = enterprise_domain or "github.com"
     urls = get_urls(domain)
 
@@ -400,6 +414,7 @@ async def refresh_git_hub_copilot_access_token(
 async def refresh_git_hub_copilot_token(
     refresh_token: str, enterprise_domain: str | None, signal: AbortSignal
 ) -> CopilotCredential:
+    """刷新整条 Copilot 凭据链."""
     credentials = await refresh_git_hub_copilot_access_token(
         refresh_token, enterprise_domain, signal
     )
@@ -416,7 +431,7 @@ async def refresh_git_hub_copilot_token(
 async def enable_git_hub_copilot_model(
     token: str, model_id: str, enterprise_domain: str | None, signal: AbortSignal
 ) -> bool:
-    """为用户的 GitHub Copilot 账户启用模型。
+    """为用户的 GitHub Copilot 账户启用模型.
 
     有些模型（如 Claude、Grok）需要先启用才能使用。
     """
@@ -450,7 +465,7 @@ async def enable_git_hub_copilot_model(
 async def enable_git_hub_copilot_models(
     token: str, model_ids: list[str], enterprise_domain: str | None, signal: AbortSignal
 ) -> list[str]:
-    """启用请求的模型；策略更新是尽力而为。
+    """启用请求的模型；策略更新是尽力而为.
 
     速率限制耗尽会停止批次。
     """
@@ -471,6 +486,7 @@ async def enable_git_hub_copilot_models(
 async def login_git_hub_copilot(
     interaction: ProviderAuthInteraction, _options: LoginOptions | None = None
 ) -> CopilotCredential:
+    """按企业域或公有 GitHub 执行设备码登录."""
     input = await interaction.prompt(
         {
             "type": "text",
@@ -527,6 +543,7 @@ async def login_git_hub_copilot(
 
 
 def copilot_enterprise_domain(credential: OAuthCredential) -> str | None:
+    """从凭据里取出企业域名；没有或非法时返回 None."""
     enterprise_url = cast("CopilotCredential", credential).get("enterpriseUrl")
     if not isinstance(enterprise_url, str) or not enterprise_url:
         return None
@@ -534,13 +551,14 @@ def copilot_enterprise_domain(credential: OAuthCredential) -> str | None:
 
 
 async def _refresh(credential: OAuthCredential, signal: AbortSignal) -> OAuthCredential:
+    """刷新凭据链，供上层统一入口复用."""
     return await refresh_git_hub_copilot_token(
         credential["refresh"], copilot_enterprise_domain(credential), signal
     )
 
 
 async def _to_auth(credential: OAuthCredential) -> ModelAuth:
-    """为每次请求推导凭据对应的 proxy 端点。"""
+    """为每次请求推导凭据对应的 proxy 端点."""
     return {
         "apiKey": credential["access"],
         "baseUrl": get_git_hub_copilot_base_url(
@@ -559,6 +577,7 @@ github_copilot_o_auth = OAuthAuth(
 
 
 def _parse_http_date_ms(value: str) -> float:
+    """解析 HTTP 日期头成毫秒；解析失败返回 NaN 而不是抛错."""
     try:
         return parsedate_to_datetime(value).timestamp() * 1000
     except TypeError, ValueError, IndexError:

@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from coding_agent.core.extensions.types import MessageRenderer
-from coding_agent.modes.interactive.theme.theme import get_markdown_theme, theme
+from coding_agent.theme import get_markdown_theme, theme
 from ui.tui import (
     Box,
     Component,

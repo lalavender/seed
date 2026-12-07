@@ -1,4 +1,4 @@
-"""注册内置图片 API provider，并为 OpenRouter 图片暴露延迟加载的 ``generateImages`` 包装器。"""
+"""注册内置图片 API provider，并为 OpenRouter 图片暴露延迟加载的 ``generateImages`` 包装器."""
 
 import asyncio
 import time
@@ -62,7 +62,7 @@ def register_built_in_images_api_providers() -> None:
 
 
 class _Provider:
-    """最小的 ``ImagesApiProvider`` 值对象。"""
+    """最小的 ``ImagesApiProvider`` 值对象."""
 
     __slots__ = ("api", "generate_images")
 

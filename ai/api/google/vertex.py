@@ -1,4 +1,4 @@
-"""Google Vertex AI 适配器。通过 ``httpx`` SSE 构建 Vertex REST 请求，并使用 Vertex API key（Express 模式）或 Application Default Credentials 鉴权。"""
+"""Google Vertex AI 适配器。通过 ``httpx`` SSE 构建 Vertex REST 请求，并使用 Vertex API key（Express 模式）或 Application Default Credentials 鉴权."""
 
 import re
 from typing import Any, Literal, TypedDict, cast
@@ -50,14 +50,14 @@ DEFAULT_BASE_URL = "https://aiplatform.googleapis.com"
 MULTI_REGIONAL_LOCATIONS = ("us", "eu")
 
 
-class GoogleVertexThinkingOptions(TypedDict, total=False):
+class GoogleVertexThinkingOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     enabled: bool
     # -1 表示动态，0 表示禁用。
     budgetTokens: int
     level: GoogleApiThinkingLevel
 
 
-class GoogleVertexOptions(StreamOptions, total=False):
+class GoogleVertexOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     toolChoice: Literal["auto", "none", "any"]
     thinking: GoogleVertexThinkingOptions
     project: str
@@ -65,7 +65,7 @@ class GoogleVertexOptions(StreamOptions, total=False):
 
 
 class GoogleVertexClient(TypedDict):
-    """一次请求解析后的端点和请求头。"""
+    """一次请求解析后的端点和请求头."""
 
     baseUrl: str
     # 当自定义 base URL 已包含版本段时为空。
@@ -100,7 +100,7 @@ async def create_client(
     env: ProviderEnv | None = None,
     identity: ClientIdentity | None = None,
 ) -> GoogleVertexClient:
-    """使用 Application Default Credentials 鉴权的 Vertex 客户端。"""
+    """使用 Application Default Credentials 鉴权的 Vertex 客户端."""
     access_token = await get_google_access_token(env)
     base_url, api_version, project_path = _resolve_endpoint(model, project, location)
     headers = _build_headers(model, options_headers, identity)
@@ -121,7 +121,7 @@ def create_client_with_api_key(
     options_headers: ProviderHeaders | None = None,
     identity: ClientIdentity | None = None,
 ) -> GoogleVertexClient:
-    """Express 模式下使用 API key 鉴权的 Vertex 客户端。"""
+    """Express 模式下使用 API key 鉴权的 Vertex 客户端."""
     base_url, api_version, project_path = _resolve_endpoint(model, None, None)
     headers = _build_headers(model, options_headers, identity)
     if not _has_header(headers, "x-goog-api-key"):
@@ -139,7 +139,7 @@ def _resolve_endpoint(
     project: str | None,
     location: str | None,
 ) -> tuple[str, str, str]:
-    """请求的 ``(baseUrl, apiVersion, projectPath)``，与 SDK 构建方式一致。"""
+    """请求的 ``(baseUrl, apiVersion, projectPath)``，与 SDK 构建方式一致."""
     base_url = resolve_custom_base_url(model.get("baseUrl") or "")
     api_version = API_VERSION
     if base_url is not None:
@@ -184,7 +184,7 @@ def base_url_includes_api_version(base_url: str) -> bool:
 
 
 def build_request_url(client: GoogleVertexClient, model_id: str) -> str:
-    """一次请求的 ``streamGenerateContent`` URL。"""
+    """一次请求的 ``streamGenerateContent`` URL."""
     model_path = to_vertex_model_path(model_id)
     segments = [client["baseUrl"]]
     if client["apiVersion"]:
@@ -196,7 +196,7 @@ def build_request_url(client: GoogleVertexClient, model_id: str) -> str:
 
 
 def to_vertex_model_path(model_id: str) -> str:
-    """SDK 从模型 ID 推导出的模型资源路径。"""
+    """SDK 从模型 ID 推导出的模型资源路径."""
     if not model_id or ".." in model_id or "?" in model_id or "&" in model_id:
         raise RuntimeError("invalid model parameter")
     if model_id.startswith(("publishers/", "projects/", "models/")):
@@ -263,7 +263,7 @@ def build_params(
     context: TranscriptContext,
     options: GoogleVertexOptions | None = None,
 ) -> dict[str, Any]:
-    """构建 ``GenerateContentParameters`` 形状（包含 ``config``）。"""
+    """构建 ``GenerateContentParameters`` 形状（包含 ``config``）."""
     return _build_params(
         cast("Model[Any]", model),
         context,
@@ -303,7 +303,7 @@ def stream(
     context: TranscriptContext,
     options: GoogleVertexOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """流式传输 Vertex AI 响应。"""
+    """流式传输 Vertex AI 响应."""
     return _stream(
         cast("Model[Any]", model),
         context,

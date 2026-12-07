@@ -1,4 +1,4 @@
-"""TypeSafe System One 分类器协议：每次分类一次 POST，由传输描述服务特定的 URL、信封和输出形状。"""
+"""TypeSafe System One 分类器协议：每次分类一次 POST，由传输描述服务特定的 URL、信封和输出形状."""
 
 import time
 from collections.abc import Callable
@@ -32,14 +32,14 @@ DEFAULT_MAX_RETRIES = 2
 
 
 class SystemOneWireRequest(TypedDict):
-    """不含传输特定信封的 TypeSafe System One 请求体。"""
+    """不含传输特定信封的 TypeSafe System One 请求体."""
 
     state: dict[str, Any]
     questions: dict[str, Any]
 
 
 class SystemOneTransport(TypedDict):
-    """提供 System One 模型的服务之间的差异。"""
+    """提供 System One 模型的服务之间的差异."""
 
     # 此传输实现的 Classifier API。
     api: ClassifierApi
@@ -126,7 +126,7 @@ def _token_count(value: Any) -> int:
 
 
 def parse_usage(value: Any, model: ClassifierModel[ClassifierApi]) -> Usage | None:
-    """来自 System One ``{input_tokens, output_tokens}`` 的 usage，按 chat usage 的方式计价。"""
+    """来自 System One ``{input_tokens, output_tokens}`` 的 usage，按 chat usage 的方式计价."""
     if not is_record(value) or (
         value.get("input_tokens") is None and value.get("output_tokens") is None
     ):
@@ -152,7 +152,7 @@ def parse_usage(value: Any, model: ClassifierModel[ClassifierApi]) -> Usage | No
 
 
 def wire_request(context: ClassifierContext) -> SystemOneWireRequest:
-    """把公开的 ``bool`` 问题映射为 TypeSafe 线格式的 ``noul`` 类型。"""
+    """把公开的 ``bool`` 问题映射为 TypeSafe 线格式的 ``noul`` 类型."""
     questions: dict[str, Any] = {}
     for id, question in context["questions"].items():
         if question["type"] == "bool":
@@ -183,7 +183,7 @@ async def classify_system_one(
     context: ClassifierContext,
     options: ClassifierOptions | None,
 ) -> ClassifierResult:
-    """通过 ``transport`` 运行一次 System One 分类。"""
+    """通过 ``transport`` 运行一次 System One 分类."""
     options = options or {}
     output: ClassifierResult = {
         "api": model["api"],

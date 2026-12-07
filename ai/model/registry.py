@@ -1,4 +1,4 @@
-"""模型目录、provider 构建与刷新协调。"""
+"""模型目录、provider 构建与刷新协调."""
 
 import asyncio
 import copy
@@ -91,7 +91,7 @@ SUPPORTED_MODEL_TYPES: tuple[ModelType, ...] = ("chat", "image", "classifier")
 
 
 class ModelsPublication(TypedDict, total=False):
-    """provider 选择的持久化目录及其同步状态更新。"""
+    """provider 选择的持久化目录及其同步状态更新."""
 
     # 省略表示不改变存储；显式 None 表示删除。
     persist: ModelsStoreEntry | None
@@ -99,7 +99,7 @@ class ModelsPublication(TypedDict, total=False):
 
 
 class RefreshModelsContext(TypedDict, total=False):
-    """传给 provider ``refreshModels`` 的上下文。"""
+    """传给 provider ``refreshModels`` 的上下文."""
 
     credential: Credential
     stored: ModelsStoreEntry
@@ -109,7 +109,7 @@ class RefreshModelsContext(TypedDict, total=False):
     signal: Required[AbortSignal]
 
 
-class ModelsRefreshOptions(TypedDict, total=False):
+class ModelsRefreshOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     allowNetwork: bool
     # 将刷新限制在这些 provider ID。未知和静态 provider 会被忽略。
     providers: Sequence[str]
@@ -118,13 +118,13 @@ class ModelsRefreshOptions(TypedDict, total=False):
     signal: AbortSignal
 
 
-class ModelsRefreshResult(TypedDict):
+class ModelsRefreshResult(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     aborted: bool
     errors: dict[str, BaseException]
 
 
 class ModelsRequestTransforms(TypedDict, total=False):
-    """在 provider 分发前转换完全组装好的 model/auth/请求头。"""
+    """在 provider 分发前转换完全组装好的 model/auth/请求头."""
 
     transformHeaders: Callable[
         [ProviderHeaders], ProviderHeaders | Awaitable[ProviderHeaders]
@@ -140,7 +140,7 @@ type ModelsClassifierOptions = ClassifierOptions  # 加上 ModelsRequestTransfor
 
 
 def has_known_model_type(model: AnyModel) -> bool:
-    """存储的模型可能带有只有较新版本才知道的类型。"""
+    """存储的模型可能带有只有较新版本才知道的类型."""
     return get_model_type(model) in SUPPORTED_MODEL_TYPES
 
 
@@ -153,7 +153,7 @@ def with_known_model_types(entry: ModelsStoreEntry) -> ModelsStoreEntry:
 
 @dataclass
 class Provider:
-    """具体运行时单元：元数据、鉴权、模型列表和操作。"""
+    """具体运行时单元：元数据、鉴权、模型列表和操作."""
 
     id: str
     name: str
@@ -185,6 +185,8 @@ class Provider:
 
 @dataclass
 class CreateModelsOptions:
+    """构造模型集合时可注入依赖；缺省时各字段由调用方按需创建."""
+
     credentials: CredentialStore | None = None
     models_store: ModelsStore | None = None
     auth_context: AuthContext | None = None
@@ -205,9 +207,10 @@ def merge_headers(
 
 
 class Models:
-    """provider 的运行时集合，外加鉴权应用和请求便捷方法。"""
+    """provider 的运行时集合，外加鉴权应用和请求便捷方法."""
 
     def __init__(self, options: CreateModelsOptions | None = None) -> None:
+        """建立空的 provider 表与凭据存储."""
         options = options or CreateModelsOptions()
         self._providers: dict[str, Provider] = {}
         self._credentials: CredentialStore = (
@@ -224,28 +227,33 @@ class Models:
     # -- provider 集合 ------------------------------------------------
 
     def set_provider(self, provider: Provider) -> None:
+        """登记一个 provider，同 id 的旧条目会被替换."""
         self._supersede_provider_refresh(provider.id)
         self._providers[provider.id] = provider
 
     def delete_provider(self, id: str) -> None:
+        """移除指定 provider；不存在时静默返回."""
         self._supersede_provider_refresh(id)
         self._providers.pop(id, None)
 
     def clear_providers(self) -> None:
+        """清空全部 provider，并让进行中的刷新失效."""
         for id in {*self._providers, *self._refresh_controllers}:
             self._supersede_provider_refresh(id)
         self._providers.clear()
 
     def get_providers(self) -> list[Provider]:
+        """返回当前已登记的 provider 列表."""
         return list(self._providers.values())
 
     def get_provider(self, id: str) -> Provider | None:
+        """按 id 取 provider；不存在返回 None."""
         return self._providers.get(id)
 
     # -- 模型读取 --------------------------------------------------------
 
     def get_models(self, provider: str | None = None) -> list[Model[Api]]:
-        """按模型类型、ID 和 provider 判断相等。任一侧缺失时为 False。"""
+        """按模型类型、ID 和 provider 判断相等。任一侧缺失时为 False."""
         if provider is not None:
             entry = self._providers.get(provider)
             if entry is None:
@@ -264,6 +272,7 @@ class Models:
         return models
 
     def get_all_models(self, provider: str | None = None) -> list[AnyModel]:
+        """返回全部模型；给定 provider 时只返回它的."""
         if provider is not None:
             entry = self._providers.get(provider)
             if entry is None:
@@ -292,6 +301,7 @@ class Models:
     def get_models_of_type(
         self, type: ModelType, provider: str | None = None
     ) -> list[AnyModel]:
+        """按模型类型筛选，返回该类型下的所有模型."""
         return [
             model
             for model in self.get_all_models(provider)
@@ -299,6 +309,7 @@ class Models:
         ]
 
     def get_model(self, provider: str, id: str) -> Model[Api] | None:
+        """按 provider 与 id 精确取模型；没有时返回 None."""
         return next(
             (model for model in self.get_models(provider) if model["id"] == id), None
         )
@@ -306,6 +317,7 @@ class Models:
     def get_model_of_type(
         self, type: ModelType, provider: str, id: str
     ) -> AnyModel | None:
+        """按类型取模型，命中第一个即返回."""
         return next(
             (
                 model
@@ -419,6 +431,7 @@ class Models:
     async def refresh(
         self, options: ModelsRefreshOptions | None = None
     ) -> ModelsRefreshResult:
+        """刷新全部或指定 provider 的模型列表，逐个发布结果."""
         options = options or {}
         allow_network = options.get("allowNetwork")
         if allow_network is None:
@@ -450,7 +463,12 @@ class Models:
 
                 # 在鉴权解析或网络访问前恢复缓存的 provider 状态。
                 await self._run_provider_refresh_phase(
-                    provider, stored_credential, False, None, generation, signal
+                    provider,
+                    stored_credential,
+                    allow_network=False,
+                    force=None,
+                    generation=generation,
+                    signal=signal,
                 )
                 if credential_error is not None:
                     raise credential_error
@@ -463,7 +481,12 @@ class Models:
                 if credential is None:
                     return
                 await self._run_provider_refresh_phase(
-                    provider, credential, True, options.get("force"), generation, signal
+                    provider,
+                    credential,
+                    allow_network=True,
+                    force=options.get("force"),
+                    generation=generation,
+                    signal=signal,
                 )
 
             try:
@@ -602,6 +625,7 @@ class Models:
     async def check_auth(
         self, provider_id: str, options: AuthOperationOptions | None = None
     ) -> AuthCheck | None:
+        """检查指定 provider 的鉴权状态."""
         signal = operation_signal((options or {}).get("signal"))
 
         async def check() -> AuthCheck | None:
@@ -642,6 +666,7 @@ class Models:
         provider_id: str | None = None,
         options: AuthOperationOptions | None = None,
     ) -> list[Model[Api]]:
+        """取当前可用模型；未指定 provider 时遍历全部已鉴权的."""
         signal = operation_signal((options or {}).get("signal"))
 
         async def available() -> list[Model[Api]]:
@@ -664,6 +689,7 @@ class Models:
         provider_id: str | None = None,
         options: AuthOperationOptions | None = None,
     ) -> list[AnyModel]:
+        """按类型取可用模型."""
         return [
             model
             for model in await self.get_all_available(provider_id, options)
@@ -675,6 +701,7 @@ class Models:
         provider_id: str | None = None,
         options: AuthOperationOptions | None = None,
     ) -> list[AnyModel]:
+        """汇总所有 provider 的可用模型."""
         signal = operation_signal((options or {}).get("signal"))
 
         async def available() -> list[AnyModel]:
@@ -715,6 +742,7 @@ class Models:
         provider_or_model: str | AnyModel,
         overrides: AuthResolutionOverrides | None = None,
     ) -> AuthResult | None:
+        """解析该模型或 provider 的鉴权信息，供请求使用."""
         overrides = overrides or {}
         signal = operation_signal(overrides.get("signal"))
         provider_id = (
@@ -761,6 +789,7 @@ class Models:
         interaction: AuthInteraction,
         options: LoginOptions | None = None,
     ) -> Credential:
+        """执行指定方式的登录."""
         signal = operation_signal(interaction.signal)
         signal.throw_if_aborted()
         provider = self._providers.get(provider_id)
@@ -818,6 +847,7 @@ class Models:
     async def logout(
         self, provider_id: str, options: AuthOperationOptions | None = None
     ) -> None:
+        """退出登录并清掉该 provider 的凭据."""
         signal = operation_signal((options or {}).get("signal"))
         signal.throw_if_aborted()
         try:
@@ -895,6 +925,7 @@ class Models:
         context: Context,
         options: ModelsApiStreamOptions | dict[str, Any] | None = None,
     ) -> AssistantMessageEventStream:
+        """发起流式调用，内部先解析鉴权再交给实现模块."""
         transcript = normalize_context(context)
         stream_options = cast("dict[str, Any] | None", options)
 
@@ -917,6 +948,7 @@ class Models:
         context: Context,
         options: ModelsApiStreamOptions | dict[str, Any] | None = None,
     ) -> AssistantMessage:
+        """发起非流式调用，拿到完整结果."""
         return await self.stream(model, context, options).result()
 
     def stream_simple(
@@ -925,6 +957,7 @@ class Models:
         context: Context,
         options: ModelsSimpleStreamOptions | dict[str, Any] | None = None,
     ) -> AssistantMessageEventStream:
+        """按简单选项发起流式调用."""
         transcript = normalize_context(context)
         stream_options = cast("dict[str, Any] | None", options)
 
@@ -947,6 +980,7 @@ class Models:
         context: Context,
         options: ModelsSimpleStreamOptions | dict[str, Any] | None = None,
     ) -> AssistantMessage:
+        """按简单选项发起非流式调用."""
         return await self.stream_simple(model, context, options).result()
 
     def dispatch_stream(
@@ -955,7 +989,7 @@ class Models:
         context: Context,
         options: ModelsApiStreamOptions | dict[str, Any] | None = None,
     ) -> AssistantMessageEventStream:
-        """不做 auth 解析，直接把请求交给 provider。
+        """不做 auth 解析，直接把请求交给 provider.
 
         调用方已在 ``options`` 中提供 ``apiKey``/``headers``/``env``（例如
         coding_agent 自己的 ``AuthStorage``）；provider 未知时同步抛
@@ -971,7 +1005,7 @@ class Models:
         context: Context,
         options: ModelsSimpleStreamOptions | dict[str, Any] | None = None,
     ) -> AssistantMessageEventStream:
-        """``stream_simple`` 的免 auth 版本；鉴权选项由调用方提供。"""
+        """``stream_simple`` 的免 auth 版本；鉴权选项由调用方提供."""
         transcript = normalize_context(context)
         provider = self._require_chat_provider(model)
         return provider.stream_simple(
@@ -984,6 +1018,7 @@ class Models:
         handle: DeferredHandle,
         options: ModelsDeferredFetchOptions | dict[str, Any] | None = None,
     ) -> AssistantMessageEventStream:
+        """发起延迟流式调用，返回可稍后取回的句柄."""
         def_options = cast("dict[str, Any] | None", options)
 
         async def setup() -> Any:
@@ -1006,6 +1041,7 @@ class Models:
         handle: DeferredHandle,
         options: ModelsDeferredFetchOptions | dict[str, Any] | None = None,
     ) -> AssistantMessage:
+        """取回延迟调用的结果."""
         return await self.stream_deferred(model, handle, options).result()
 
     async def cancel_deferred(
@@ -1014,6 +1050,7 @@ class Models:
         handle: DeferredHandle,
         options: ModelsDeferredCancelOptions | dict[str, Any] | None = None,
     ) -> None:
+        """取消延迟调用."""
         provider = self._require_chat_provider(model)
         if provider.cancel_deferred is None:
             raise ModelsError(
@@ -1033,6 +1070,7 @@ class Models:
         context: ImagesContext,
         options: ModelsImagesOptions | dict[str, Any] | None = None,
     ) -> AssistantImages:
+        """调用图像生成实现."""
         try:
             assert_image_model(model)
             provider = self._require_provider(model)
@@ -1048,7 +1086,7 @@ class Models:
         except Exception as error:  # noqa: BLE001 - 操作结果会携带失败信息
             signal = (options or {}).get("signal")
             return image_error_result(
-                model, error, bool(signal is not None and signal.aborted)
+                model, error, aborted=bool(signal is not None and signal.aborted)
             )
 
     async def classify(
@@ -1057,6 +1095,7 @@ class Models:
         context: ClassifierContext,
         options: ModelsClassifierOptions | dict[str, Any] | None = None,
     ) -> ClassifierResult:
+        """调用分类器实现."""
         try:
             assert_classifier_model(model)
             provider = self._require_provider(model)
@@ -1074,7 +1113,7 @@ class Models:
         except Exception as error:  # noqa: BLE001 - 操作结果会携带失败信息
             signal = (options or {}).get("signal")
             return classifier_error_result(
-                model, error, bool(signal is not None and signal.aborted)
+                model, error, aborted=bool(signal is not None and signal.aborted)
             )
 
 
@@ -1105,7 +1144,7 @@ def create_models(options: CreateModelsOptions | None = None) -> Models:
 
 @dataclass
 class CreateProviderOptions:
-    """最近已知的 chat 模型。抛异常的 provider 返回空模型列表。"""
+    """最近已知的 chat 模型。抛异常的 provider 返回空模型列表."""
 
     id: str
     auth: ProviderAuth
@@ -1129,7 +1168,7 @@ class CreateProviderOptions:
 
 
 def create_provider(input: CreateProviderOptions) -> Provider:
-    """provider 工厂的组成部分。"""
+    """provider 工厂的组成部分."""
     api_module = input.api
     single: ProviderStreams | None = (
         api_module
@@ -1343,5 +1382,5 @@ def create_provider(input: CreateProviderOptions) -> Provider:
 
 
 def has_api(model: AnyModel, api: Api) -> bool:
-    """从各部分构建 provider，按 ``model.api`` 分发操作。"""
+    """从各部分构建 provider，按 ``model.api`` 分发操作."""
     return is_model_type(model, "chat") and model["api"] == api

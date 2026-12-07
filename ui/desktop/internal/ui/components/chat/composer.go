@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -32,14 +33,18 @@ func Composer(c *myui.Context, m components.Model) {
 		if m.Current.Latest {
 			latestButton(c, m)
 		}
+		if len(m.Current.Queued) > 0 {
+			queuedStrip(c, m)
+		}
 		card := components.ContentColumn(c).Background(p.Surface()).Radius(12).
 			Border(1, p.Border())
 		card.Children(func() {
 			if len(m.Current.Images) > 0 {
 				imageStrip(c, m)
 			}
-			in := myui.TextAreaBase(c, m.Current.Draft).Placeholder("给 seed 发消息…").
-				Lines(2, 8).Padding(12, 12, 0, 12).AutoFocus().
+			in := myui.TextAreaBase(c, m.Current.Draft).
+				Placeholder(composerPlaceholder(m)).Lines(2, 8).
+				Padding(12, 12, 0, 12).AutoFocus().
 				PlaceholderColor(p.Muted()).CaretColor(p.AccentInk()).
 				SelectionColor(p.Selection())
 			in.OnPaste(func(text string) bool {
@@ -51,6 +56,10 @@ func Composer(c *myui.Context, m components.Model) {
 			start, end := in.TextSelection()
 			atStart := start == 0 && end == 0
 			in.OnTextKey(func(k myui.TextKey) bool {
+				// 停止中不提交 Enter 或 Cmd/Ctrl+Enter，草稿留在输入框；Shift+Enter 仍可换行。
+				if m.Current.Stopping && k.Key == myui.KeyEnter && k.Mods&myui.Shift == 0 {
+					return true
+				}
 				if slash := m.Current.Slash; slash != nil && slash.Selected != nil {
 					if matches := slashMatches(m); len(matches) > 0 {
 						switch {
@@ -122,6 +131,10 @@ func Composer(c *myui.Context, m components.Model) {
 						m.Actions.JumpLatest()
 						return true
 					}
+				}
+				if k.Key == myui.KeyEnter && k.Mods == myui.Cmd {
+					m.Actions.SteerQueued()
+					return true
 				}
 				if k.Key == myui.KeyEnter && k.Mods == 0 {
 					m.Actions.Send(k.Text())
@@ -546,6 +559,82 @@ func formatTokens(count int) string {
 	default:
 		return strconv.Itoa((count+500000)/1000000) + "M"
 	}
+}
+
+// composerPlaceholder 在生成中提示排队与插话快捷键。
+func composerPlaceholder(m components.Model) string {
+	if m.Current.Busy {
+		return "Enter 排队 · " + steerHint()
+	}
+	return "给 seed 发消息…"
+}
+
+// steerHint 是插话发送全部排队消息的快捷键提示，按平台显示修饰键。
+func steerHint() string {
+	key := "Ctrl+Enter"
+	if runtime.GOOS == "darwin" {
+		key = "Cmd+Enter"
+	}
+	return key + " 插话发送全部排队消息"
+}
+
+// queuedStrip 在输入框上方显示待发送的排队消息，超过一屏时可滚动。
+func queuedStrip(c *myui.Context, m components.Model) {
+	p := m.Palette
+	state := m.Current.Queue
+	if state == nil {
+		state = &myui.ListState{}
+	}
+	panel := components.ContentColumn(c).Background(p.Surface()).Radius(10).
+		Border(1, p.Border()).Padding(4).Clip()
+	panel.Children(func() {
+		state.Key = func(i int) any { return i }
+		visible := min(len(m.Current.Queued), queueVisibleRows)
+		myui.List(c, state, len(m.Current.Queued), func(i int) {
+			queuedRow(c, m, i, m.Current.Queued[i])
+		}).Height(float32(visible) * queueRowHeight).Clip()
+		if len(m.Current.Queued) > queueVisibleRows {
+			myui.Row(c).FillWidth().Padding(2, 8).Children(func() {
+				components.Micro(c, fmt.Sprintf("共 %d 条 · 滚轮查看", len(m.Current.Queued)), p.Muted())
+			})
+		}
+	})
+}
+
+// queueVisibleRows 是排队条一屏显示的行数，其余用滚轮查看。
+const queueVisibleRows = 4
+
+// queueRowHeight 是排队条一行的固定高度。
+const queueRowHeight float32 = 26
+
+// queuedRow 是排队消息的一行：文本、图片数，以及编辑、删除、立即发送。
+func queuedRow(c *myui.Context, m components.Model, index int, message components.QueuedMessage) {
+	p := m.Palette
+	row := myui.Row(c).FillWidth().Height(queueRowHeight).
+		Gap(6).AlignItems(myui.Center).Padding(0, 6)
+	row.Children(func() {
+		text := message.Text
+		if text == "" {
+			text = "图片消息"
+		}
+		myui.Text(c, text).FontSize(12).TextColor(p.Text()).SingleLine().Grow(1)
+		if message.ImageCount > 0 {
+			components.Micro(c, fmt.Sprintf("%d 图", message.ImageCount), p.Muted())
+		}
+		edit := components.IconButton(c, p, components.IconPencil, "编辑排队消息", 22)
+		if edit.Clicked() {
+			m.Actions.EditQueued(index)
+		}
+		remove := components.IconButton(c, p, components.IconTrash, "删除排队消息", 22)
+		if remove.Clicked() {
+			m.Actions.RemoveQueued(index)
+		}
+		send := components.IconButton(c, p, components.IconSend, "立即插话发送", 22)
+		send.Disabled(m.Current.Stopping || m.Current.Compacting)
+		if send.Clicked() {
+			m.Actions.SendQueued(index)
+		}
+	})
 }
 
 // sendButton 在空白/可发送/生成中三种状态间切换。

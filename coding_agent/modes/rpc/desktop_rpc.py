@@ -1,9 +1,14 @@
 """桌面端 RPC 的命令表与响应数据构造。"""
 
 import importlib.metadata
+import os
 from typing import Protocol
 
-from agent.harness.session import SessionInfo
+from agent.harness.session import (
+    SessionInfo,
+    SessionManager,
+    read_session_header,
+)
 from ai.providers.all import get_builtin_providers
 
 from ...app_config import VERSION
@@ -15,6 +20,7 @@ from .rpc_types import (
     RpcHelloData,
     RpcListSessionsData,
     RpcSessionEntry,
+    RpcSessionMessagesData,
     RpcTrustData,
 )
 
@@ -61,6 +67,7 @@ RPC_COMMANDS: tuple[str, ...] = (
     "set_plugin_enabled",
     "delete_plugin",
     "add_skill",
+    "get_session_messages",
 )
 
 
@@ -97,6 +104,7 @@ def session_entry(info: SessionInfo) -> RpcSessionEntry:
         "created": info["created"].isoformat(),
         "modified": info["modified"].isoformat(),
         "messageCount": info["messageCount"],
+        "status": info["status"],
     }
     name = info.get("name")
     if name:
@@ -104,15 +112,72 @@ def session_entry(info: SessionInfo) -> RpcSessionEntry:
     parent = info.get("parentSessionPath")
     if parent:
         entry["parentSessionPath"] = parent
+    parent_kind = info.get("parentSessionKind")
+    if parent_kind:
+        entry["parentSessionKind"] = parent_kind
     first_message = info.get("firstMessage")
     if first_message:
         entry["firstMessage"] = first_message
+    model = info.get("model")
+    if model is not None:
+        entry["model"] = model
     return entry
 
 
 def list_sessions_data(infos: list[SessionInfo]) -> RpcListSessionsData:
     ordered = sorted(infos, key=lambda info: info["modified"], reverse=True)
     return {"sessions": [session_entry(info) for info in ordered]}
+
+
+MAX_PARENT_DEPTH = 32
+
+
+def _reaches_ancestor(start: str, ancestor: str) -> bool:
+    """沿 ``parentSession`` 从 ``start`` 向上走，判断能否到达 ``ancestor``。
+
+    深度上限与 visited 集合同时防住损坏的父指针（自指或环）。
+    """
+    target = os.path.realpath(ancestor)
+    visited: set[str] = set()
+    current = os.path.realpath(start)
+    for _ in range(MAX_PARENT_DEPTH):
+        if current == target:
+            return True
+        if current in visited:
+            return False
+        visited.add(current)
+        header = read_session_header(current)
+        parent = header.get("parentSession") if header is not None else None
+        if not isinstance(parent, str) or not parent:
+            return False
+        current = os.path.realpath(parent)
+    return False
+
+
+def session_messages_data(
+    session_dir: str, parent_file: str, session_path: str
+) -> tuple[RpcSessionMessagesData | None, str]:
+    """读取一个后代会话的消息；越界、缺失或非后代时返回错误文本。
+
+    fork 与内部子会话都算后代。先校验路径与文件再 ``SessionManager.open``，
+    避免对缺失路径顺手创建空会话。
+    """
+    child_path = os.path.realpath(session_path)
+    if os.path.dirname(child_path) != os.path.realpath(session_dir):
+        return None, "sessionPath 不在父会话的 session 目录中"
+    if not os.path.isfile(child_path):
+        return None, "sessionPath 指向的会话文件不存在"
+    # 必须是严格后代：请求父会话自己用 get_messages。
+    if child_path == os.path.realpath(parent_file) or not _reaches_ancestor(
+        child_path, parent_file
+    ):
+        return None, "sessionPath 不是当前会话的后代会话"
+    child = SessionManager.open(child_path)
+    context = child.build_session_context()
+    return {
+        "messages": context["messages"],
+        "name": child.get_session_name() or "",
+    }, ""
 
 
 def auth_status_data(source: ProviderAuthSource) -> RpcAuthStatusData:

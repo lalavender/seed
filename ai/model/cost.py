@@ -1,4 +1,4 @@
-"""成本计算 helper。
+"""成本计算 helper.
 
 它们放在这里，``ai.models`` 存在后会重新导出。
 """
@@ -7,7 +7,7 @@ from ..types import AnyModel, Cost, ModelCostRates, Usage
 
 
 def calculate_cost(model: AnyModel, usage: Usage) -> Cost:
-    """根据模型目录费率填充 ``usage.cost``。
+    """根据模型目录费率填充 ``usage.cost``.
 
     当请求总输入超过阈值时应用请求级定价层级。Anthropic 对 1 小时缓存写入按基础输入价格的 2 倍收费。
     """

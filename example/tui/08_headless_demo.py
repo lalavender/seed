@@ -6,8 +6,6 @@
 
 import asyncio
 
-from ui.tui.terminal_bases.virtual import VirtualTerminal
-
 from ui.tui import (
     TUI,
     Box,
@@ -16,6 +14,7 @@ from ui.tui import (
     SelectList,
     Text,
 )
+from ui.tui.terminals.virtual import VirtualTerminal
 
 
 class PlainSelectTheme:

@@ -6,7 +6,8 @@ import pathlib
 import time
 
 from ai import CreateProviderOptions, ProviderAuth, create_models, create_provider
-from ai.api import as_streams, openai_completions
+from ai.api import as_streams
+from ai.api.openai import completions as openai_completions
 
 cfg = json.loads((pathlib.Path.home() / ".seed/agent/models.json").read_text())[
     "providers"

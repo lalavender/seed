@@ -19,6 +19,10 @@ type renameStub struct {
 	forked       chan string
 	cloned       chan struct{}
 	prompts      chan string
+	steers       chan string
+	childPath    chan string
+	sessions     []session.Entry
+	childMsgs    []domain.Message
 	forkMessages []session.ForkMessage
 	snapshot     session.Snapshot
 	aborted      chan struct{}
@@ -32,6 +36,12 @@ func (r *renameStub) Attach(context.Context) (session.Snapshot, error) {
 func (r *renameStub) Prompt(_ context.Context, p session.Prompt) error {
 	if r.prompts != nil {
 		r.prompts <- p.Text
+	}
+	return r.err
+}
+func (r *renameStub) Steer(_ context.Context, p session.Prompt) error {
+	if r.steers != nil {
+		r.steers <- p.Text
 	}
 	return r.err
 }
@@ -63,6 +73,15 @@ func (r *renameStub) SetThinking(_ context.Context, level string) error {
 	return r.err
 }
 func (r *renameStub) Commands(context.Context) ([]session.Command, error) { return nil, nil }
+func (r *renameStub) ListSessions(context.Context) ([]session.Entry, error) {
+	return r.sessions, r.err
+}
+func (r *renameStub) SessionMessages(_ context.Context, sessionPath string) ([]domain.Message, error) {
+	if r.childPath != nil {
+		r.childPath <- sessionPath
+	}
+	return r.childMsgs, r.err
+}
 func (r *renameStub) Stats(context.Context) (session.ContextUsage, error) {
 	return session.ContextUsage{}, nil
 }

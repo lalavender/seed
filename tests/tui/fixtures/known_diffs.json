@@ -1,0 +1,11 @@
+{
+  "entries": [
+    {
+      "fixture": "markdown.json",
+      "case": 21,
+      "field": "line 1",
+      "input": "  indented text  ",
+      "reason": "段落首行的前导空格：上游用 marked，token.text 保留 '  indented text  ' 的两个前导空格；Python 侧用 mistune，其 AST 按 CommonMark 已剥掉段落首尾空白。这是 Markdown 解析器差异，不是布局算法差异。改 parser 的空白归一化会影响所有段落用例，超出本 issue 范围，单独开 issue。"
+    }
+  ]
+}

@@ -31,7 +31,9 @@ func assistantMessage(c *myui.Context, m components.Model, b domain.Block) {
 	components.ContentColumn(c).Gap(10).Children(func() {
 		myui.Row(c).FillWidth().Gap(8).AlignItems(myui.Center).Children(func() {
 			components.Micro(c, "seed", p.AccentInk())
-			components.Mono(c, m.ModelLabels[m.Current.ModelIndex], 9, p.Muted())
+			if label := modelLabel(m); label != "" {
+				components.Mono(c, label, 9, p.Muted())
+			}
 			if b.Streaming {
 				components.StatusInline(c, "streaming", p.Accent(), p)
 			}
@@ -44,6 +46,10 @@ func assistantMessage(c *myui.Context, m components.Model, b domain.Block) {
 				markdown.View(c, b.Text, m.Markdown)
 			}
 		})
+		// 子agent 详情页只读：复制整轮与分叉绑定主会话的块 ID，那里不显示。
+		if m.Current.Subagent != nil {
+			return
+		}
 		actions := myui.Row(c).Gap(4).AlignItems(myui.Center).AlignSelf(myui.Start)
 		actions.Children(func() {
 			components.CopyReplyButton(c, m, b.ID, "复制回答", p)
@@ -53,6 +59,14 @@ func assistantMessage(c *myui.Context, m components.Model, b domain.Block) {
 			}
 		})
 	})
+}
+
+// modelLabel 返回当前模型的展示标签；标签缺失或下标越界时返回空串。
+func modelLabel(m components.Model) string {
+	if m.Current.ModelIndex < 0 || m.Current.ModelIndex >= len(m.ModelLabels) {
+		return ""
+	}
+	return m.ModelLabels[m.Current.ModelIndex]
 }
 
 // noticeMessage 是居中的低强调系统提示。

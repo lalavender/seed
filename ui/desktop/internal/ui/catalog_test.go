@@ -109,6 +109,57 @@ func TestMergeSessionsLeadsWithLocalAndKeepsRenamed(t *testing.T) {
 	}
 }
 
+func TestApplySessionsSkipsSubagentEntries(t *testing.T) {
+	a := newDraftApp("~/x")
+	a.applySessions("~/x", []session.Entry{
+		{ID: "s1", Path: "/tmp/s1.jsonl", Title: "主会话"},
+		{ID: "sub-1", Path: "/tmp/s1-sub.jsonl", Title: "子会话",
+			ParentSessionPath: "/tmp/s1.jsonl", ParentSessionKind: "subagent"},
+		{ID: "child-2", Path: "/tmp/s1-child.jsonl", Title: "插件子会话",
+			ParentSessionPath: "/tmp/s1.jsonl", ParentSessionKind: "plugin-x"},
+	}, true)
+	if len(a.chats) != 1 || a.chats[0].id != "s1" {
+		t.Fatalf("子会话不应出现在侧栏：%+v", a.chats)
+	}
+}
+
+func TestMergeSessionsSkipsSubagentEntries(t *testing.T) {
+	a := newDraftApp("~/x")
+	a.mergeSessions("~/x", []session.Entry{
+		{ID: "s1", Path: "/tmp/s1.jsonl", Title: "主会话"},
+		{ID: "sub-1", Path: "/tmp/s1-sub.jsonl", Title: "子会话",
+			ParentSessionPath: "/tmp/s1.jsonl", ParentSessionKind: "subagent"},
+		{ID: "child-2", Path: "/tmp/s1-child.jsonl", Title: "插件子会话",
+			ParentSessionPath: "/tmp/s1.jsonl", ParentSessionKind: "plugin-x"},
+	})
+	if len(a.chats) != 1 || a.chats[0].id != "s1" {
+		t.Fatalf("合并时也应跳过子会话：%+v", a.chats)
+	}
+}
+
+// TestApplySessionsKeepsForkEntries 确认 fork 分支只带 parentSession、没有 kind，照常出现在侧栏。
+func TestApplySessionsKeepsForkEntries(t *testing.T) {
+	a := newDraftApp("~/x")
+	a.applySessions("~/x", []session.Entry{
+		{ID: "s1", Path: "/tmp/s1.jsonl", Title: "主会话"},
+		{ID: "f1", Path: "/tmp/s1-fork.jsonl", Title: "分叉会话", ParentSessionPath: "/tmp/s1.jsonl"},
+	}, true)
+	if len(a.chats) != 2 || a.chats[1].id != "f1" {
+		t.Fatalf("fork 分支应保留在侧栏：%+v", a.chats)
+	}
+}
+
+// TestMergeSessionsKeepsForkEntries 确认合并路径同样保留 fork 分支。
+func TestMergeSessionsKeepsForkEntries(t *testing.T) {
+	a := newDraftApp("~/x")
+	a.mergeSessions("~/x", []session.Entry{
+		{ID: "f1", Path: "/tmp/s1-fork.jsonl", Title: "分叉会话", ParentSessionPath: "/tmp/s1.jsonl"},
+	})
+	if len(a.chats) != 1 || a.chats[0].id != "f1" {
+		t.Fatalf("合并时 fork 分支不应被隐藏：%+v", a.chats)
+	}
+}
+
 func TestApplySessionsIgnoresRemovedWorkspace(t *testing.T) {
 	a := newDraftApp("~/x")
 	a.side.Workspaces = []string{"~/y"}

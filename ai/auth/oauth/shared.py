@@ -1,4 +1,4 @@
-"""多个 OAuth 流程共用的输入解析与环境读取。"""
+"""多个 OAuth 流程共用的输入解析与环境读取."""
 
 from urllib.parse import parse_qs, urlsplit
 
@@ -6,12 +6,12 @@ from ...utils.model_support import get_provider_env_value
 
 
 def get_callback_host() -> str:
-    """OAuth 回调服务器绑定地址。"""
+    """OAuth 回调服务器绑定地址."""
     return get_provider_env_value("SEED_OAUTH_CALLBACK_HOST") or "127.0.0.1"
 
 
 def parse_authorization_input(input: str) -> dict[str, str]:
-    """解析粘贴的重定向 URL、``code#state`` 对、查询字符串或裸 code。"""
+    """解析粘贴的重定向 URL、``code#state`` 对、查询字符串或裸 code."""
     value = input.strip()
     if not value:
         return {}

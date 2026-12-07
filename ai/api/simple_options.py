@@ -1,4 +1,4 @@
-"""与 provider 无关的 token 与思考预算计算。"""
+"""与 provider 无关的 token 与思考预算计算."""
 
 import math
 from typing import Any, cast
@@ -40,7 +40,7 @@ DEFAULT_THINKING_BUDGETS: ThinkingBudgets = {
 def clamp_max_tokens_to_context(
     model: Model[Any], context: TranscriptContext, max_tokens: int
 ) -> int:
-    """把 ``maxTokens`` 调整到上下文窗口内，为被高估的输入留出空间。"""
+    """把 ``maxTokens`` 调整到上下文窗口内，为被高估的输入留出空间."""
     if model["contextWindow"] <= 0:
         return max(MIN_MAX_TOKENS, max_tokens)
     input_tokens = estimate_context_tokens(context)["tokens"]
@@ -134,7 +134,7 @@ def thinking_budget_for_level(
 
 
 def clamp_thinking_budget_to_answer_room(thinking_budget: int, ceiling: int) -> int:
-    """限制 thinking budget，使共享上限下至少保留 ``MIN_ANSWER_TOKENS``。"""
+    """限制 thinking budget，使共享上限下至少保留 ``MIN_ANSWER_TOKENS``."""
     return min(thinking_budget, max(0, ceiling - MIN_ANSWER_TOKENS))
 
 
@@ -144,7 +144,7 @@ def adjust_max_tokens_for_thinking(
     reasoning_level: ThinkingLevel,
     custom_budgets: ThinkingBudgets | None = None,
 ) -> dict[str, int]:
-    """在 thinking 和答案之间分配响应上限。
+    """在 thinking 和答案之间分配响应上限.
 
     ``baseMaxTokens`` 为 None 表示调用方没有设置显式上限；此时模型上限同时覆盖 thinking 和答案。
     """

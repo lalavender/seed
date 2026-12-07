@@ -1,0 +1,9 @@
+{
+  "name": "seed-tui-oracle",
+  "private": true,
+  "type": "module",
+  "description": "上游 @earendil-works/pi-tui 的差分 oracle，为 ui/tui 生成对照 fixture",
+  "dependencies": {
+    "@earendil-works/pi-tui": "0.80.2"
+  }
+}

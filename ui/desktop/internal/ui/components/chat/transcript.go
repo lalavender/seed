@@ -9,12 +9,18 @@ import (
 	myui "github.com/egoist/mygo/ui"
 )
 
-// Transcript 渲染投影后的转录行，并保持滚动跟随末尾。
+// Transcript 渲染主会话转录：空列表显示欢迎页，否则渲染转录列表。
 func Transcript(c *myui.Context, m components.Model) {
 	if len(m.Current.Rows) == 0 {
 		welcome(c, m)
 		return
 	}
+	TranscriptList(c, m)
+}
+
+// TranscriptList 渲染已投影的转录行并保持滚动跟随末尾；子agent 详情页复用同一条
+// 渲染路径，因此工具卡、思考块、Markdown 与展开行为与主会话一致。
+func TranscriptList(c *myui.Context, m components.Model) {
 	m.Current.List.Key = func(i int) any { return m.Current.Rows[i].ID }
 	m.Current.List.FollowEnd = true
 	// 跟随用短时缓出曲线而不是弹簧：工具输出每 100ms 一批到达，弹簧在换目标时

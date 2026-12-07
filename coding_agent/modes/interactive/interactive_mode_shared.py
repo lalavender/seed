@@ -1,4 +1,4 @@
-"""交互式 TUI 模式：输入、渲染、快捷键与扩展 UI。"""
+"""四个 InteractiveMode 文件共用的词汇，不含任何模式逻辑。"""
 
 import os
 import re
@@ -21,8 +21,8 @@ from coding_agent.app_config import (
     APP_NAME,
 )
 from coding_agent.core.model_access import BUILT_IN_PROVIDER_DISPLAY_NAMES
+from coding_agent.core.model_resolution import default_model_per_provider
 from coding_agent.core.workspace import (
-    default_model_per_provider,
     uses_default_session_dir,
 )
 from ui.tui import (

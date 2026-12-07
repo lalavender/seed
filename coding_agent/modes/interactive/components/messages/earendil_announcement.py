@@ -3,7 +3,7 @@
 import base64
 
 from coding_agent.app_config import get_bundled_interactive_asset_path
-from coding_agent.modes.interactive.theme.theme import theme
+from coding_agent.theme import theme
 from ui.tui import Container, Image, ImageOptions, ImageTheme, Spacer, Text
 
 from ..layout.dynamic_border import DynamicBorder

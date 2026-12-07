@@ -1,4 +1,4 @@
-"""Azure 模型出厂时没有 ``baseUrl``：每个用户一个资源，按请求从 options、环境变量或模型中解析。"""
+"""Azure 模型出厂时没有 ``baseUrl``：每个用户一个资源，按请求从 options、环境变量或模型中解析."""
 
 from urllib.parse import urlsplit, urlunsplit
 
@@ -8,7 +8,7 @@ from ...utils.model_support import get_provider_env_value
 DEFAULT_AZURE_API_VERSION = "v1"
 
 
-class AzureEndpointOptions(StreamOptions, total=False):
+class AzureEndpointOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     azureApiVersion: str
     azureResourceName: str
     azureBaseUrl: str

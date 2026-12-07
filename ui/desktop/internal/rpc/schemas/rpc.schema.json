@@ -53,7 +53,8 @@
             "list_plugins",
             "set_plugin_enabled",
             "delete_plugin",
-            "add_skill"
+            "add_skill",
+            "get_session_messages"
           ]
         },
         "id": { "type": "string" }
@@ -290,6 +291,8 @@
         "type": { "const": "extension_ui_request" },
         "id": { "type": "string" },
         "method": { "type": "string" },
+        "customType": { "type": "string" },
+        "payload": {},
         "title": { "type": "string" },
         "message": { "type": "string" },
         "options": { "type": "array", "items": { "type": "string" } },
@@ -303,6 +306,44 @@
         "widgetLines": { "type": "array", "items": { "type": "string" } },
         "widgetPlacement": { "enum": ["aboveEditor", "belowEditor"] },
         "text": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "customType": { "const": "subagent" } },
+            "required": ["customType"]
+          },
+          "then": {
+            "properties": { "payload": { "$ref": "#/$defs/subagentPayload" } }
+          },
+          "else": {
+            "properties": { "payload": { "type": "object" } }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "subagentPayload": {
+      "type": "object",
+      "description": "customType 为 subagent 时的 payload：id 是子会话 id，event 是子会话的完整会话事件，model 只有开始事件会带。",
+      "required": ["id", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "enum": ["running", "completed", "failed"] },
+        "sessionPath": { "type": ["string", "null"] },
+        "error": { "type": "string" },
+        "model": {
+          "type": "object",
+          "required": ["provider", "id"],
+          "properties": {
+            "provider": { "type": "string" },
+            "id": { "type": "string" },
+            "name": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        "event": {}
       },
       "additionalProperties": false
     },

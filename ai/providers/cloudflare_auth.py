@@ -1,4 +1,4 @@
-"""Cloudflare provider 认证辅助函数。"""
+"""Cloudflare provider 认证辅助函数."""
 
 from typing import Any, Literal
 
@@ -25,7 +25,7 @@ async def resolve_value(
     credential: ApiKeyCredential | None,
     signal: Any,
 ) -> str | None:
-    """按字段合并：优先凭据值，回退到环境 env。"""
+    """按字段合并：优先凭据值，回退到环境 env."""
     from_credential: str | None = None
     if credential is not None:
         from_credential = (

@@ -1,4 +1,4 @@
-"""Pi Messages 协议适配器。"""
+"""Pi Messages 协议适配器."""
 
 from .messages import (
     PiMessagesEvent,

@@ -22,6 +22,7 @@ from .render_utils import (
     invalid_arg_text,
     shorten_path,
 )
+from .support.text_output import read_stream_text
 from .support.tool_definition_wrapper import wrap_tool_definition
 from .support.tool_paths import resolve_to_cwd
 from .support.truncate import (
@@ -133,7 +134,9 @@ def format_grep_result(
     theme: Theme,
     show_images: bool,
 ) -> str:
-    from coding_agent.keybinding_hints import expand_hint
+    from coding_agent.keybinding_hints import (
+        expand_hint,  # 延迟导入：提示文案只在渲染时拼接，避免核心层导入期加载键绑定
+    )
 
     output = get_text_output(result, show_images).strip()
     text = ""
@@ -167,15 +170,6 @@ def format_grep_result(
             warnings.append("some lines truncated")
         text += "\n" + theme.fg("warning", f"[Truncated: {', '.join(warnings)}]")
     return text
-
-
-async def _read_stream(stream: Any) -> str:
-    chunks: list[bytes] = []
-    while True:
-        chunk = await stream.read(64 * 1024)
-        if not chunk:
-            return b"".join(chunks).decode("utf-8", "replace")
-        chunks.append(chunk)
 
 
 def create_grep_tool_definition(
@@ -254,7 +248,7 @@ def create_grep_tool_definition(
             stderr=asyncio.subprocess.PIPE,
         )
         stdout = cast("asyncio.StreamReader", proc.stdout)
-        stderr_task = asyncio.create_task(_read_stream(proc.stderr))
+        stderr_task = asyncio.create_task(read_stream_text(proc.stderr))
         match_count = 0
         match_limit_reached = False
         lines_truncated = False

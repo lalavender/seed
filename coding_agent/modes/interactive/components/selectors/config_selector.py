@@ -4,6 +4,8 @@ import os
 from collections.abc import Callable
 from typing import Any, Literal, cast
 
+from coding_agent.keybinding_hints import raw_key_hint
+from coding_agent.theme import theme
 from ui.tui import (
     Component,
     Container,
@@ -19,9 +21,7 @@ from ui.tui import (
 from .....app_config import CONFIG_DIR_NAME
 from .....core.package_manager import PathMetadata, ResolvedPaths, ResolvedResource
 from .....core.settings import PackageSource, SettingsManager
-from ...theme.theme import theme
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import raw_key_hint
 
 ResourceType = Literal["extensions", "skills", "prompts", "themes"]
 

@@ -54,6 +54,11 @@ class ExtensionUIContextImpl:
     def notify(self, message: str, type: str | None = None) -> None:
         self._mode.show_extension_notify(message, type)
 
+    def emitCustomEvent(  # noqa: N802 - ExtensionUIContext 协议方法
+        self, custom_type: str, payload: dict[str, Any]
+    ) -> None:
+        """接收扩展的自定义事件；TUI 当前不展示，事件在此丢弃。"""
+
     def onTerminalInput(self, handler: Callable[[str], Any]) -> Callable[[], None]:  # noqa: N802 - ExtensionUIContext 协议方法
         return self._mode.add_extension_terminal_input_listener(handler)
 

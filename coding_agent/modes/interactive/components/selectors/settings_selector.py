@@ -5,6 +5,14 @@ from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from agent import ThinkingLevel
 from ai import Transport
+from coding_agent.keybinding_hints import key_display_text
+from coding_agent.theme import (
+    TerminalTheme,
+    get_select_list_theme,
+    get_settings_list_theme,
+    parse_auto_theme_setting,
+    theme,
+)
 from ui.tui import (
     Component,
     Container,
@@ -25,15 +33,7 @@ from .....core.settings import (
     WarningSettings,
     format_http_idle_timeout_ms,
 )
-from ...theme.theme import (
-    TerminalTheme,
-    get_select_list_theme,
-    get_settings_list_theme,
-    parse_auto_theme_setting,
-    theme,
-)
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import key_display_text
 
 SteeringMode = Literal["all", "one-at-a-time"]
 DoubleEscapeAction = Literal["fork", "tree", "none"]

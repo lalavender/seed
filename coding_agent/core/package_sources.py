@@ -38,10 +38,10 @@ NETWORK_TIMEOUT_MS = 10000
 UPDATE_CHECK_CONCURRENCY = 4
 GIT_UPDATE_CONCURRENCY = 4
 
-SourceScope = str  # "user" | "project" | "temporary"
-InstalledSourceScope = str  # "user" | "project"
-MissingSourceAction = str  # "install" | "skip" | "error"
-SkillDiscoveryMode = str  # "seed" | "agents"
+SourceScope = Literal["user", "project", "temporary"]
+InstalledSourceScope = Literal["user", "project"]
+MissingSourceAction = Literal["install", "skip", "error"]
+SkillDiscoveryMode = Literal["seed", "agents"]
 
 
 class PathMetadata(TypedDict, total=False):
@@ -127,7 +127,7 @@ class PackageManager(Protocol):
 
     def set_progress_callback(self, callback: ProgressCallback | None) -> None: ...
 
-    def get_installed_path(self, source: str, scope: str) -> str | None: ...
+    def get_installed_path(self, source: str, scope: SourceScope) -> str | None: ...
 
 
 class PackageManagerOptions(TypedDict, total=False):
@@ -180,7 +180,7 @@ class PackageFilter(TypedDict, total=False):
     themes: list[str]
 
 
-ResourceType = str  # "extensions" | "skills" | "prompts" | "themes"
+ResourceType = Literal["extensions", "skills", "prompts", "themes"]
 
 RESOURCE_TYPES: list[ResourceType] = ["extensions", "skills", "prompts", "themes"]
 

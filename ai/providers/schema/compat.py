@@ -1,4 +1,4 @@
-"""provider 兼容性 schema 定义。"""
+"""provider 兼容性 schema 定义."""
 
 from typing import Any
 
@@ -1127,7 +1127,7 @@ ProviderCompatPropertyOverrides: Properties = {
 def merge_compat_properties(
     property_groups: list[Properties], overrides: Properties
 ) -> Properties:
-    """把所有 API 的 compat 属性合并成一个与 API 无关的超集。
+    """把所有 API 的 compat 属性合并成一个与 API 无关的超集.
 
     每个重复属性都需要显式的通用元数据，而 API 特定 schema 保留自己的默认值和描述。
     """

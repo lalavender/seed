@@ -14,6 +14,7 @@ from agent.harness.session import (
 )
 from ai import models_are_equal
 from ai.types import Model
+from coding_agent.theme import init_theme, stop_theme_watcher
 
 from .app_config import ENV_SESSION_DIR, VERSION, expand_tilde_path, get_agent_dir
 from .cli import package_manager_cli
@@ -32,6 +33,11 @@ from .cli.startup_ui import (
 from .core.export_html import export_from_file
 from .core.extensions.types import ExtensionFactory
 from .core.model_access import ModelRegistry, format_no_models_available_message
+from .core.model_resolution import (
+    ScopedModel,
+    resolve_cli_model,
+    resolve_model_scope,
+)
 from .core.resources import ResourceLoaderReloadOptions
 from .core.runtime import restore_stdout, take_over_stdout
 from .core.session import (
@@ -54,14 +60,11 @@ from .core.settings import (
 )
 from .core.workspace import (
     MissingSessionCwdError,
-    ScopedModel,
     SessionCwdIssue,
     format_missing_session_cwd_prompt,
     get_default_session_dir,
     get_missing_session_cwd_issue,
     get_sessions_dir,
-    resolve_cli_model,
-    resolve_model_scope,
 )
 from .env import (
     SEED_OFFLINE,
@@ -69,13 +72,10 @@ from .env import (
     offline_mode_enabled,
 )
 from .modes.interactive.interactive_mode import InteractiveMode
-from .modes.interactive.theme.theme import init_theme, stop_theme_watcher
 from .modes.print_mode import run_print_mode
 from .modes.rpc.rpc_mode import run_rpc_mode
 from .utils.paths import is_local_path, normalize_path, resolve_path
 from .utils.text import chalk
-
-EXTENSION_LOAD_FAILURE_HINT = 'Hint: Start without extensions using "seed -ne".'
 
 
 async def read_piped_stdin() -> str | None:
@@ -642,7 +642,6 @@ def _print_seed_env_vars() -> None:
             "Base URL for /share command (default: https://github.com/lalavender/seed/)",
         ),
     ]
-    import os
 
     for name, desc in env_vars:
         value = os.environ.get(name)
@@ -652,9 +651,6 @@ def _print_seed_env_vars() -> None:
 
 async def main(args: list[str], options: MainOptions | None = None) -> None:
     options = options or {}
-    if args and args[0] == "env":
-        _print_seed_env_vars()
-        return
     offline_mode = "--offline" in args or offline_mode_enabled()
     if offline_mode:
         os.environ[SEED_OFFLINE] = "1"
@@ -926,7 +922,9 @@ async def main(args: list[str], options: MainOptions | None = None) -> None:
         resource_loader = services["resourceLoader"]
         extension_diagnostics: list[AgentSessionRuntimeDiagnostic] = [
             {
-                "type": "error",
+                # 坏扩展只跳过自身，不阻断会话启动；桌面端依赖这一行为才能在
+                # 扩展与宿主版本不匹配时继续列出和附着会话。
+                "type": "warning",
                 "message": f'Failed to load extension "{error["path"]}": {error["error"]}',
             }
             for error in (resource_loader.get_extensions().get("errors") or [])
@@ -1046,11 +1044,6 @@ async def main(args: list[str], options: MainOptions | None = None) -> None:
 
     report_diagnostics(runtime.diagnostics)
     if any(diagnostic["type"] == "error" for diagnostic in runtime.diagnostics):
-        if any(
-            "Failed to load extension" in diagnostic["message"]
-            for diagnostic in runtime.diagnostics
-        ):
-            print(chalk.yellow(EXTENSION_LOAD_FAILURE_HINT), file=sys.stderr)
         sys.exit(1)
 
     if app_mode != "interactive" and session.model is None:

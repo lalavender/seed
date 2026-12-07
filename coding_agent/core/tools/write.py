@@ -5,9 +5,7 @@ groups port (``modes.interactive.*``); they are imported lazily inside the
 renderers so this module stays importable before those land.
 """
 
-import asyncio
 import os
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from ui.tui import Container, Text
@@ -21,6 +19,8 @@ from .render_utils import (
     render_tool_path,
     replace_tabs,
 )
+from .support.file_operations import write_file_text
+from .support.text_output import trim_trailing_empty_lines
 from .support.tool_definition_wrapper import wrap_tool_definition
 from .support.tool_paths import resolve_to_cwd
 from .tool_types import WriteToolInput as WriteToolInput
@@ -53,18 +53,12 @@ class WriteOperations(TypedDict, total=False):
     mkdir: Any
 
 
-async def _default_write_file(absolute_path: str, content: str) -> None:
-    await asyncio.to_thread(
-        Path(absolute_path).write_text, content, encoding="utf-8", newline=""
-    )
-
-
 async def _default_mkdir(dir: str) -> None:
     os.makedirs(dir, exist_ok=True)
 
 
 DEFAULT_WRITE_OPERATIONS: WriteOperations = {
-    "writeFile": _default_write_file,
+    "writeFile": write_file_text,
     "mkdir": _default_mkdir,
 }
 
@@ -93,13 +87,17 @@ WRITE_PARTIAL_FULL_HIGHLIGHT_LINES = 50
 
 
 def _highlight_code() -> Any:
-    from coding_agent.theme import highlight_code
+    from coding_agent.theme import (
+        highlight_code,  # 延迟导入：高亮只在渲染期需要，避免 core 在导入期依赖表现层
+    )
 
     return highlight_code
 
 
 def _get_language_from_path() -> Any:
-    from coding_agent.theme import get_language_from_path
+    from coding_agent.theme import (
+        get_language_from_path,  # 延迟导入：语言判定只在渲染期需要，避免导入期依赖表现层
+    )
 
     return get_language_from_path
 
@@ -187,13 +185,6 @@ def update_write_highlight_cache_incremental(
     return cache
 
 
-def trim_trailing_empty_lines(lines: list[str]) -> list[str]:
-    end = len(lines)
-    while end > 0 and lines[end - 1] == "":
-        end -= 1
-    return lines[:end]
-
-
 def format_write_call(
     args: Any,
     options: ToolRenderResultOptions,
@@ -201,7 +192,9 @@ def format_write_call(
     cache: WriteHighlightCache | None,
     cwd: str,
 ) -> str:
-    from coding_agent.keybinding_hints import expand_hint
+    from coding_agent.keybinding_hints import (
+        expand_hint,  # 延迟导入：提示文案只在渲染时拼接，避免核心层导入期加载键绑定
+    )
 
     raw_path = get_field(args, "file_path")
     if raw_path is None:

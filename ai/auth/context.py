@@ -1,4 +1,4 @@
-"""默认的 provider 认证上下文。"""
+"""默认的 provider 认证上下文."""
 
 import os
 from pathlib import Path
@@ -7,7 +7,7 @@ from .types import AuthContext
 
 
 def default_provider_auth_context() -> AuthContext:
-    """默认 auth context：环境变量来自进程，文件通过 ``pathlib`` 访问。
+    """默认 auth context：环境变量来自进程，文件通过 ``pathlib`` 访问.
 
     上游动态加载 ``node:fs/promises`` 以保持浏览器安全；浏览器构建会替换此 context。
     """

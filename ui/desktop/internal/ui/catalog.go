@@ -31,6 +31,7 @@ func (a *app) applySessions(workspace string, entries []session.Entry, selectLat
 	if !a.side.HasWorkspace(workspace) {
 		return
 	}
+	entries = parentEntries(entries)
 	others := make([]*chat, 0, len(a.chats))
 	for _, c := range a.chats {
 		if c.workspace != workspace {
@@ -71,6 +72,7 @@ func (a *app) mergeSessions(workspace string, entries []session.Entry) {
 	if !a.side.HasWorkspace(workspace) {
 		return
 	}
+	entries = parentEntries(entries)
 	byPath := map[string]*chat{}
 	byID := map[string]*chat{}
 	for _, c := range a.chats {
@@ -120,6 +122,19 @@ func (a *app) mergeSessions(workspace string, entries []session.Entry) {
 	}
 	a.chats = merged
 	a.refresh()
+}
+
+// parentEntries 只保留用户可见的会话：parentSessionKind 非空的是内部子会话，
+// 只出现在父会话的标题栏里；fork 与旧数据的 kind 为空，照常显示。
+func parentEntries(entries []session.Entry) []session.Entry {
+	kept := make([]session.Entry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.ParentSessionKind != "" {
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	return kept
 }
 
 // showCatalogError 把加载失败显示在当前转录里。

@@ -1,4 +1,4 @@
-"""客户端身份、User-Agent 与版本。"""
+"""客户端身份、User-Agent 与版本."""
 
 import platform
 import sys
@@ -9,7 +9,7 @@ from ..types import ClientIdentity
 
 
 class ClientIdentityTarget(TypedDict):
-    """请求发往的 provider 和端点。"""
+    """请求发往的 provider 和端点."""
 
     provider: str
     baseUrl: str
@@ -20,12 +20,12 @@ OPENCODE_HOST = "opencode.ai"
 
 
 def get_client_version(identity: ClientIdentity | None = None) -> str:
-    """detailed ``User-Agent`` 中的版本。"""
+    """detailed ``User-Agent`` 中的版本."""
     return (identity or {}).get("version") or SEED_AI_VERSION
 
 
 def _runtime_description() -> str | None:
-    """detailed ``User-Agent`` 的 runtime 部分。
+    """detailed ``User-Agent`` 的 runtime 部分.
 
     上游报告 ``node/<version>`` 或 ``bun/<version>``；此移植运行在 Python runtime 上，因此改为报告它。
     """
@@ -33,7 +33,7 @@ def _runtime_description() -> str | None:
 
 
 def format_user_agent(identity: ClientIdentity | None = None) -> str:
-    """身份的 ``User-Agent`` 值。"""
+    """身份的 ``User-Agent`` 值."""
     mode: Any = (identity or {}).get("userAgent") or "detailed"
     if isinstance(mode, dict):
         return str(mode["custom"])
@@ -72,7 +72,7 @@ def _is_open_code(target: ClientIdentityTarget) -> bool:
 def get_attribution_headers(
     target: ClientIdentityTarget, identity: ClientIdentity | None = None
 ) -> dict[str, str]:
-    """身份对请求目标的 provider 署名请求头；署名为关闭时为空。"""
+    """身份对请求目标的 provider 署名请求头；署名为关闭时为空."""
     attribution = (identity or {}).get("attribution")
     if not attribution:
         return {}
@@ -95,7 +95,7 @@ def get_attribution_headers(
 def get_identity_headers(
     target: ClientIdentityTarget, identity: ClientIdentity | None = None
 ) -> dict[str, str]:
-    """身份为请求添加的默认请求头：``User-Agent`` 和 provider 署名。
+    """身份为请求添加的默认请求头：``User-Agent`` 和 provider 署名.
 
     API 会把它们应用在模型、provider 和请求头之下，因此配置的请求头会覆盖它们，``None`` 请求头会移除它们。
     """
@@ -119,7 +119,7 @@ def _machine() -> str:
 
 
 def get_seed_user_agent() -> str:
-    """生成 ``seed (<platform> <release>; <arch>)`` 形式的 User-Agent。"""
+    """生成 ``seed (<platform> <release>; <arch>)`` 形式的 User-Agent."""
     return (
         f"seed ({platform.system().lower()} {platform.release()}; {platform.machine()})"
     )

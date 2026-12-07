@@ -1,4 +1,4 @@
-"""Anthropic 鉴权：API key、OAuth token 与工作负载身份联合。"""
+"""Anthropic 鉴权：API key、OAuth token 与工作负载身份联合."""
 
 from ..auth.types import (
     ApiKeyAuth,

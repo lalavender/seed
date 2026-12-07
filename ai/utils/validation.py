@@ -1,4 +1,4 @@
-"""参数校验辅助函数。"""
+"""参数校验辅助函数."""
 
 import copy
 import json
@@ -38,7 +38,7 @@ def get_validator(schema: dict[str, Any]) -> Validator:
 
 
 def format_validation_path(path: Sequence[str | int] | str) -> str:
-    """把 JSON Pointer（或错误路径）转换为模型看到的点分路径。
+    """把 JSON Pointer（或错误路径）转换为模型看到的点分路径.
 
     ``/edits/0/oldText`` -> ``edits.0.oldText``。
     """
@@ -56,7 +56,7 @@ def format_validation_path(path: Sequence[str | int] | str) -> str:
 
 
 def validate_tool_arguments(tool: Tool, tool_call: ToolCall) -> Any:
-    """根据工具的 JSON Schema 校验（并强制转换）工具调用参数。
+    """根据工具的 JSON Schema 校验（并强制转换）工具调用参数.
 
     校验失败时抛出带格式化消息的 ``ValueError``。
     """
@@ -85,7 +85,7 @@ def validate_tool_arguments(tool: Tool, tool_call: ToolCall) -> Any:
 def _validate(
     validator: Validator, value: Any, schema: dict[str, Any]
 ) -> list[tuple[str, str]]:
-    """格式化后的 ``(path, message)`` 对；悬空 ``$ref`` 只拒绝其位置上的值。"""
+    """格式化后的 ``(path, message)`` 对；悬空 ``$ref`` 只拒绝其位置上的值."""
     dangling = list(_dangling_ref_paths(schema, schema))
     if dangling:
         return [(path, "Unresolvable $ref") for path in dangling]
@@ -323,7 +323,7 @@ def _item_schema(index: int, prefix_items: Any, items: Any) -> Any:
 
 
 def _convert_scalar(types: list[str], value: Any) -> Any:
-    """按 ``type`` 的 Ajv 风格原始类型强制转换；值保持不变时为 ``_OMIT``。"""
+    """按 ``type`` 的 Ajv 风格原始类型强制转换；值保持不变时为 ``_OMIT``."""
     if not types:
         return _OMIT
 

@@ -199,7 +199,9 @@ def format_duration(ms: float) -> str:
 
 
 def format_bash_call(args: Any) -> str:
-    from coding_agent.theme import theme
+    from coding_agent.theme import (
+        theme,  # 延迟导入：渲染期才需要主题，避免 core 在导入期依赖表现层
+    )
 
     command = coerce_str(get_field(args, "command"))
     timeout = get_field(args, "timeout")
@@ -220,11 +222,13 @@ class _PreviewLineComponent:
         self._styled_output = styled_output
 
     def render(self, width: int) -> list[str]:
-        from coding_agent.keybinding_hints import (
+        from coding_agent.keybinding_hints import (  # 延迟导入：提示文案只在渲染时拼接，避免核心层导入期加载键绑定
             expand_hint,
         )
-        from coding_agent.theme import theme
-        from coding_agent.utils.visual_truncate import (
+        from coding_agent.theme import (
+            theme,  # 延迟导入：渲染期才需要主题，避免 core 在导入期依赖表现层
+        )
+        from coding_agent.utils.visual_truncate import (  # 延迟导入：可视截断只在渲染期需要，避免 core 导入期依赖表现层
             truncate_to_visual_lines,
         )
 
@@ -271,7 +275,9 @@ def rebuild_bash_result_render_component(
     started_at: float | None,
     ended_at: float | None,
 ) -> None:
-    from coding_agent.theme import theme
+    from coding_agent.theme import (
+        theme,  # 延迟导入：渲染期才需要主题，避免 core 在导入期依赖表现层
+    )
 
     state = component.state
     component.clear()

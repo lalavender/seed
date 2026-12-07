@@ -76,14 +76,21 @@ are marshalled onto the loop when one is running.
   pass `probe_tmux_hyperlinks` to opt in.
 - Pygments colors differ from highlight.js; layout and SGR semantics match.
 
+## Environment
+
+- `SEED_TUI_MOUSE=1` — opt into SGR mouse reporting.
+- `SEED_HARDWARE_CURSOR=1` — show the hardware cursor (IME positioning).
+- `SEED_CLEAR_ON_SHRINK=1` — clear lines that fall outside the shrunken terminal.
+- `SEED_TUI_WRITE_LOG=<file|dir>` — log every terminal write; a directory gets one file per run.
+- `SEED_DEBUG_REDRAW=1` — include the redraw reason in the render log.
+
 ## Tests
 
 ```bash
-uv run pytest tests/tui -q
-uvx ruff check ui/tui tests/tui
+./scripts/check.sh tests/tui
 ```
 
-The suite (740 tests) covers text measurement/wrapping, ANSI parsing, stdin
+The suite (749 tests) covers text measurement/wrapping, ANSI parsing, stdin
 buffering, key matching, terminal drivers (pty), differential rendering,
 overlays and focus restoration, all components, the editor with autocomplete,
 markdown, images, packaging imports, Hypothesis fuzzing and upstream API

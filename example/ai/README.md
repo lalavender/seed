@@ -91,7 +91,7 @@ handle.setResponses(
 )
 ```
 
-`tests/ai/test_faux.py` 展示了文本、工具、usage 估算等用法。
+`tests/ai/adapters/test_faux.py` 展示了文本、工具、usage 估算等用法。
 
 ### 7. 其他能力（按需）
 

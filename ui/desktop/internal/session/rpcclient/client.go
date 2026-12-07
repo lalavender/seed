@@ -140,14 +140,27 @@ func New(opts Options) (*Client, error) {
 
 // SessionEntry 是 list_sessions 返回的一条会话元数据。
 type SessionEntry struct {
-	Path         string
-	ID           string
-	Cwd          string
-	Name         string
+	Path string
+	ID   string
+	Cwd  string
+	Name string
+	// ParentSessionPath 指向父会话文件；fork 分支也有它。
+	ParentSessionPath string
+	// ParentSessionKind 是父会话关系种类的自由字符串；空表示用户可见分支（fork）。
+	ParentSessionKind string
+	// Status 与 Model 是会话的通用属性，由服务端从会话内容推断。
+	Status       string
+	Model        *SessionModel
 	FirstMessage string
 	MessageCount int
 	Created      time.Time
 	Modified     time.Time
+}
+
+// SessionModel 是会话最后使用的模型标识。
+type SessionModel struct {
+	Provider string
+	ID       string
 }
 
 // ListSessions 启动一次 seed 子进程拉取会话列表后关闭。
@@ -161,16 +174,59 @@ func ListSessions(ctx context.Context, opts Options) ([]SessionEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	return decodeSessionEntries(resp)
+}
+
+// ListSessions 返回当前会话目录下的会话元数据；界面据此投影出内部子会话。
+func (c *Client) ListSessions(ctx context.Context) ([]session.Entry, error) {
+	resp, err := c.request(ctx, map[string]any{"type": "list_sessions"})
+	if err != nil {
+		return nil, err
+	}
+	entries, err := decodeSessionEntries(resp)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]session.Entry, 0, len(entries))
+	for _, entry := range entries {
+		modelProvider, modelID := "", ""
+		if entry.Model != nil {
+			modelProvider, modelID = entry.Model.Provider, entry.Model.ID
+		}
+		out = append(out, session.Entry{
+			ID:                entry.ID,
+			Path:              entry.Path,
+			Title:             entry.DisplayTitle(),
+			ParentSessionPath: entry.ParentSessionPath,
+			ParentSessionKind: entry.ParentSessionKind,
+			Status:            entry.Status,
+			ModelProvider:     modelProvider,
+			ModelID:           modelID,
+			Modified:          entry.Modified,
+		})
+	}
+	return out, nil
+}
+
+// decodeSessionEntries 解码 list_sessions 响应数据。
+func decodeSessionEntries(resp rpc.Response) ([]SessionEntry, error) {
 	var data struct {
 		Sessions []struct {
-			Path         string `json:"path"`
-			ID           string `json:"id"`
-			Cwd          string `json:"cwd"`
-			Created      string `json:"created"`
-			Modified     string `json:"modified"`
-			MessageCount int    `json:"messageCount"`
-			Name         string `json:"name"`
-			FirstMessage string `json:"firstMessage"`
+			Path              string `json:"path"`
+			ID                string `json:"id"`
+			Cwd               string `json:"cwd"`
+			Created           string `json:"created"`
+			Modified          string `json:"modified"`
+			MessageCount      int    `json:"messageCount"`
+			Name              string `json:"name"`
+			FirstMessage      string `json:"firstMessage"`
+			ParentSessionPath string `json:"parentSessionPath"`
+			ParentSessionKind string `json:"parentSessionKind"`
+			Status            string `json:"status"`
+			Model             *struct {
+				Provider string `json:"provider"`
+				ID       string `json:"id"`
+			} `json:"model"`
 		} `json:"sessions"`
 	}
 	if err := json.Unmarshal(resp.Data, &data); err != nil {
@@ -179,12 +235,18 @@ func ListSessions(ctx context.Context, opts Options) ([]SessionEntry, error) {
 	entries := make([]SessionEntry, 0, len(data.Sessions))
 	for _, w := range data.Sessions {
 		entry := SessionEntry{
-			Path:         w.Path,
-			ID:           w.ID,
-			Cwd:          w.Cwd,
-			Name:         w.Name,
-			FirstMessage: w.FirstMessage,
-			MessageCount: w.MessageCount,
+			Path:              w.Path,
+			ID:                w.ID,
+			Cwd:               w.Cwd,
+			Name:              w.Name,
+			FirstMessage:      w.FirstMessage,
+			MessageCount:      w.MessageCount,
+			ParentSessionPath: w.ParentSessionPath,
+			ParentSessionKind: w.ParentSessionKind,
+			Status:            w.Status,
+		}
+		if w.Model != nil {
+			entry.Model = &SessionModel{Provider: w.Model.Provider, ID: w.Model.ID}
 		}
 		entry.Created, _ = time.Parse(time.RFC3339, w.Created)
 		entry.Modified, _ = time.Parse(time.RFC3339, w.Modified)
@@ -287,7 +349,19 @@ func (c *Client) availableModels(ctx context.Context) []session.Model {
 
 // Prompt 发送一条用户消息；流式回复经 Events 下发。
 func (c *Client) Prompt(ctx context.Context, p session.Prompt) error {
-	command := map[string]any{"type": "prompt", "message": p.Text}
+	_, err := c.request(ctx, promptCommand("prompt", p))
+	return err
+}
+
+// Steer 在生成中插入一条 steering 消息：当前回合结束后、下次模型请求前投递。
+func (c *Client) Steer(ctx context.Context, p session.Prompt) error {
+	_, err := c.request(ctx, promptCommand("steer", p))
+	return err
+}
+
+// promptCommand 把用户消息编码为线路命令；prompt 与 steer 共用相同形状。
+func promptCommand(kind string, p session.Prompt) map[string]any {
+	command := map[string]any{"type": kind, "message": p.Text}
 	if len(p.Images) > 0 {
 		images := make([]map[string]string, len(p.Images))
 		for i, image := range p.Images {
@@ -299,8 +373,7 @@ func (c *Client) Prompt(ctx context.Context, p session.Prompt) error {
 		}
 		command["images"] = images
 	}
-	_, err := c.request(ctx, command)
-	return err
+	return command
 }
 
 // Abort 中止当前生成。
@@ -323,6 +396,18 @@ func (c *Client) SetModel(ctx context.Context, provider, modelID string) error {
 func (c *Client) Rename(ctx context.Context, name string) error {
 	_, err := c.request(ctx, map[string]any{"type": "set_session_name", "name": name})
 	return err
+}
+
+// SessionMessages 读取另一个会话的完整消息，形状与 get_messages 相同。
+func (c *Client) SessionMessages(ctx context.Context, sessionPath string) ([]domain.Message, error) {
+	resp, err := c.request(ctx, map[string]any{
+		"type":        "get_session_messages",
+		"sessionPath": sessionPath,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return rpc.DecodeMessages(resp.Data)
 }
 
 // Stats 拉取上下文用量；压缩后 tokens/percent 为 null，界面显示未知。

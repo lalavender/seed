@@ -4,7 +4,6 @@ import asyncio
 import builtins
 import json
 import os
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from ui.tui import Box, Container, Spacer, Text
@@ -26,6 +25,7 @@ from .edit_diff import (
 )
 from .file_mutation_queue import with_file_mutation_queue
 from .render_utils import coerce_str, get_field, render_tool_path
+from .support.file_operations import access_path, read_file_bytes, write_file_text
 from .support.tool_definition_wrapper import wrap_tool_definition
 from .support.tool_paths import resolve_to_cwd
 from .tool_types import EditToolDetails as EditToolDetails
@@ -86,26 +86,10 @@ class EditOperations(TypedDict, total=False):
     access: Any
 
 
-async def _default_read_file(absolute_path: str) -> bytes:
-    return await asyncio.to_thread(Path(absolute_path).read_bytes)
-
-
-async def _default_write_file(absolute_path: str, content: str) -> None:
-    await asyncio.to_thread(
-        Path(absolute_path).write_text, content, encoding="utf-8", newline=""
-    )
-
-
-async def _default_access(absolute_path: str) -> None:
-    os.stat(absolute_path)  # raises FileNotFoundError with an errno when missing
-    if not (os.access(absolute_path, os.R_OK) and os.access(absolute_path, os.W_OK)):
-        raise PermissionError(13, "EACCES: permission denied", absolute_path)
-
-
 DEFAULT_EDIT_OPERATIONS: EditOperations = {
-    "readFile": _default_read_file,
-    "writeFile": _default_write_file,
-    "access": _default_access,
+    "readFile": read_file_bytes,
+    "writeFile": write_file_text,
+    "access": lambda absolute_path: access_path(absolute_path, os.R_OK | os.W_OK),
 }
 
 
@@ -253,7 +237,9 @@ def format_edit_result(
 
     result_diff = get_field(get_field(result, "details"), "diff")
     if result_diff and result_diff != preview_diff:
-        from coding_agent.diff import render_diff
+        from coding_agent.diff import (
+            render_diff,  # 延迟导入：仅 diff 分支需要渲染层，避免导入期依赖表现层
+        )
 
         return render_diff(
             result_diff, {"filePath": raw_path if raw_path is not None else None}
@@ -294,7 +280,9 @@ def build_edit_call_component(
     if "error" in component.preview:
         body = theme.fg("error", component.preview["error"])
     else:
-        from coding_agent.diff import render_diff
+        from coding_agent.diff import (
+            render_diff,  # 延迟导入：仅 diff 分支需要渲染层，避免导入期依赖表现层
+        )
 
         body = render_diff(component.preview["diff"])
     component.add_child(Spacer(1))

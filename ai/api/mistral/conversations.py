@@ -1,4 +1,4 @@
-"""Mistral 原生 Chat Completions 端点。通过 ``httpx`` SSE 处理请求/响应，包括 camelCase 到 snake_case 的线格式映射。"""
+"""Mistral 原生 Chat Completions 端点。通过 ``httpx`` SSE 处理请求/响应，包括 camelCase 到 snake_case 的线格式映射."""
 
 import asyncio
 import json
@@ -45,7 +45,7 @@ MAX_MISTRAL_ERROR_BODY_CHARS = MAX_PROVIDER_ERROR_BODY_CHARS
 type MistralReasoningEffort = Literal["none", "low", "medium", "high", "max"]
 
 
-class MistralNamedToolChoice(TypedDict):
+class MistralNamedToolChoice(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["function"]
     function: dict[str, str]
 
@@ -55,20 +55,20 @@ type MistralToolChoice = (
 )
 
 
-class MistralOptions(StreamOptions, total=False):
+class MistralOptions(StreamOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     toolChoice: MistralToolChoice
     promptMode: Literal["reasoning"]
     reasoningEffort: MistralReasoningEffort
 
 
-class MistralRequestToolCall(TypedDict):
+class MistralRequestToolCall(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     id: str
     type: Literal["function"]
     function: dict[str, str]
     index: int
 
 
-class MistralChatMessage(TypedDict, total=False):
+class MistralChatMessage(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     role: Literal["system", "user", "assistant", "tool"]
     content: str | list[Any]
     toolCalls: list[MistralRequestToolCall]
@@ -77,7 +77,7 @@ class MistralChatMessage(TypedDict, total=False):
     prefix: bool
 
 
-class MistralChatPayload(TypedDict, total=False):
+class MistralChatPayload(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     model: str
     stream: bool
     messages: list[MistralChatMessage]
@@ -95,6 +95,7 @@ def stream(
     context: TranscriptContext,
     options: MistralOptions | None = None,
 ) -> AssistantMessageEventStream:
+    """发起 Mistral chat 调用并把流式块转成 seed 事件."""
     options = options or {}
     event_stream = AssistantMessageEventStream()
     compat = model.get("compat") or {}
@@ -103,6 +104,7 @@ def stream(
     )
 
     async def run() -> None:
+        """驱动一次流式调用：取凭据、发请求、消费流，失败落成错误终态."""
         output = create_assistant_output(model, "mistral-conversations")
         try:
             api_key = options.get("apiKey")
@@ -186,6 +188,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
+    """按简单选项走完整 stream；基础选项里带上工具选择."""
     options = options or {}
     api_key = options.get("apiKey")
     if not api_key:
@@ -228,10 +231,12 @@ def stream_simple(
 
 
 def create_mistral_tool_call_id_normalizer() -> Any:
+    """构造工具调用 ID 的双向映射器；同一原始 ID 总映射到同一值."""
     id_map: dict[str, str] = {}
     reverse_map: dict[str, str] = {}
 
     def normalize(id: str) -> str:
+        """把外部传入的工具调用 ID 映射成等长且稳定的内部 ID."""
         existing = id_map.get(id)
         if existing:
             return existing
@@ -249,6 +254,7 @@ def create_mistral_tool_call_id_normalizer() -> Any:
 
 
 def derive_mistral_tool_call_id(id: str, attempt: int) -> str:
+    """按尝试次数派生等长工具调用 ID；冲突时改变输入再哈希，不靠截断碰运气."""
     normalized = "".join(char for char in id if char.isalnum() and char.isascii())
     if attempt == 0 and len(normalized) == MISTRAL_TOOL_CALL_ID_LENGTH:
         return normalized
@@ -260,6 +266,7 @@ def derive_mistral_tool_call_id(id: str, attempt: int) -> str:
 
 
 def format_mistral_error(error: BaseException) -> str:
+    """格式化 Mistral 错误；有状态码与响应体时一并带上，便于定位."""
     status_code = getattr(error, "status", None)
     body = getattr(error, "body", None)
     body_text = body.strip() if isinstance(body, str) else None
@@ -279,11 +286,13 @@ async def request_mistral_stream(
     api_key: str,
     options: MistralOptions,
 ) -> Any:
+    """发起流式请求并返回上游响应；调用方负责读取与关闭."""
     url = _chat_completions_url(model["baseUrl"])
     headers = build_mistral_headers(model, api_key, options)
     on_response = options.get("onResponse")
 
     def opened(status: int, response_headers: dict[str, str]) -> None:
+        """响应头到达时上报状态与头，供诊断."""
         if on_response is not None:
             on_response(
                 {"status": status, "headers": response_headers},
@@ -319,6 +328,7 @@ async def request_mistral_stream(
 
 
 def _chat_completions_url(base_url: str) -> str:
+    """把 base_url 规整成 chat completions 端点；已带路径时不重复拼接."""
     parts = urlsplit(base_url)
     path = parts.path.rstrip("/")
     return urlunsplit(
@@ -331,6 +341,7 @@ def build_mistral_headers(
     api_key: str,
     options: MistralOptions | None = None,
 ) -> dict[str, str]:
+    """构造请求头；显式传入的头覆盖默认值."""
     headers: dict[str, str] = {
         "User-Agent": format_user_agent(),
         "accept": "text/event-stream",
@@ -358,7 +369,7 @@ def build_mistral_headers(
 def apply_mistral_header_overrides(
     headers: dict[str, str], overrides: Any = None
 ) -> None:
-    """大小写不敏感地设置或移除请求头（值为 None 时移除）。"""
+    """大小写不敏感地设置或移除请求头（值为 None 时移除）."""
     for name, value in (overrides or {}).items():
         existing = next((key for key in headers if key.lower() == name.lower()), None)
         if existing is not None:
@@ -368,10 +379,12 @@ def apply_mistral_header_overrides(
 
 
 def has_mistral_header_override(overrides: Any, target: str) -> bool:
+    """判断调用方是否已显式设置该头，避免重复写入."""
     return bool(overrides) and any(name.lower() == target for name in overrides)
 
 
 def to_mistral_wire_payload(payload: MistralChatPayload) -> dict[str, Any]:
+    """把内部载荷的 camelCase 字段转成 Mistral 的 snake_case 线上格式."""
     wire_payload: dict[str, Any] = dict(payload)
     for source, target in (
         ("topP", "top_p"),
@@ -407,6 +420,7 @@ def to_mistral_wire_payload(payload: MistralChatPayload) -> dict[str, Any]:
 
 
 def to_mistral_wire_message(message: MistralChatMessage) -> dict[str, Any]:
+    """把单条消息转成线上格式，嵌套的工具调用字段一并重映射."""
     wire_message: dict[str, Any] = dict(message)
     remap_mistral_property(wire_message, "toolCalls", "tool_calls")
     remap_mistral_property(wire_message, "toolCallId", "tool_call_id")
@@ -419,6 +433,7 @@ def to_mistral_wire_message(message: MistralChatMessage) -> dict[str, Any]:
 
 
 def to_mistral_wire_content_chunk(chunk: Any) -> dict[str, Any]:
+    """把内容块里的媒体字段转成线上格式."""
     wire_chunk: dict[str, Any] = dict(chunk)
     for source, target in (
         ("imageUrl", "image_url"),
@@ -433,6 +448,7 @@ def to_mistral_wire_content_chunk(chunk: Any) -> dict[str, Any]:
 
 
 def remap_mistral_property(record: dict[str, Any], source: str, target: str) -> None:
+    """就地重命名字段；源字段不存在时什么都不做."""
     if source not in record:
         return
     record[target] = record[source]
@@ -440,6 +456,7 @@ def remap_mistral_property(record: dict[str, Any], source: str, target: str) -> 
 
 
 def is_mistral_record(value: Any) -> bool:
+    """判断该值是否为可映射的字典记录."""
     return isinstance(value, dict)
 
 
@@ -450,14 +467,17 @@ async def consume_chat_stream(
     mistral_stream: Any,
     on_provider_stream_event: Any = None,
 ) -> None:
+    """消费上游流式块：累积内容、推送增量事件，并把异常转成错误终态."""
     current_block: dict[str, Any] | None = None
     blocks: list[Any] = output["content"]
     tool_blocks_by_key: dict[Any, int] = {}
 
     def block_index() -> int:
+        """取当前内容块的下标，供增量事件定位."""
         return len(blocks) - 1
 
     def finish_current_block(block: dict[str, Any] | None = None) -> None:
+        """收束当前内容块并推送结束事件；没有活动块时直接返回."""
         if block is None:
             return
         if block["type"] == "text":
@@ -699,6 +719,7 @@ async def consume_chat_stream(
 
 
 def get_mistral_cached_prompt_tokens(usage: dict[str, Any], prompt_tokens: int) -> int:
+    """取缓存命中的 prompt token 数；没有该字段时返回 0."""
     raw_cached_tokens = (
         (usage.get("promptTokensDetails") or {}).get("cachedTokens")
         if isinstance(usage.get("promptTokensDetails"), dict)
@@ -741,6 +762,7 @@ def build_chat_payload(
     messages: list[Message],
     options: MistralOptions | None = None,
 ) -> MistralChatPayload:
+    """构造 chat 请求体；按选项决定是否开启提示缓存."""
     options = options or {}
     payload: MistralChatPayload = {
         "model": model["id"],
@@ -772,6 +794,7 @@ def build_chat_payload(
 
 
 def should_use_prompt_caching(options: MistralOptions | None) -> bool:
+    """判断是否值得开提示缓存；缺 session 或显式关闭时不加缓存标记."""
     return bool(
         options is not None
         and options.get("cacheRetention") != "none"
@@ -780,9 +803,10 @@ def should_use_prompt_caching(options: MistralOptions | None) -> bool:
 
 
 def to_function_tools(tools: list[Tool]) -> list[dict[str, Any]]:
+    """把 seed 工具转成 function 工具定义；严格模式按 schema 支持情况决定."""
     result: list[dict[str, Any]] = []
     for tool in tools:
-        strict = resolve_json_schema_strict_sampling(tool, True)
+        strict = resolve_json_schema_strict_sampling(tool, supports_strict_mode=True)
         result.append(
             {
                 "type": "function",
@@ -800,6 +824,7 @@ def to_function_tools(tools: list[Tool]) -> list[dict[str, Any]]:
 def to_chat_messages(
     messages: list[Message], supports_images: bool
 ) -> list[MistralChatMessage]:
+    """把对话上下文转成 Mistral 消息；工具结果合并进前一条 assistant 消息."""
     result: list[MistralChatMessage] = []
 
     for index, message in enumerate(messages):
@@ -940,6 +965,7 @@ def to_chat_messages(
 def build_tool_result_text(
     text: str, has_images: bool, supports_images: bool, is_error: bool
 ) -> str:
+    """拼装工具结果文本；失败时加前缀，让模型能区分成功与错误."""
     trimmed = text.strip()
     error_prefix = "[tool error] " if is_error else ""
 
@@ -968,12 +994,14 @@ def build_tool_result_text(
 
 
 def map_tool_choice(choice: MistralToolChoice) -> MistralToolChoice | None:
+    """规整工具选择；已经是函数形式的原样返回."""
     if isinstance(choice, str):
         return choice
     return {"type": "function", "function": {"name": choice["function"]["name"]}}
 
 
 def map_chat_stop_reason(reason: str | None) -> dict[str, Any]:
+    """把 Mistral 停止原因映射成 seed 的 stopReason；未知原因按错误处理."""
     if reason is None:
         return {"stopReason": "stop"}
     if reason == "stop":

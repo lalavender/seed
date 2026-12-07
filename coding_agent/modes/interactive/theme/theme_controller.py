@@ -3,10 +3,7 @@
 from collections.abc import Callable
 from typing import TypedDict, cast
 
-from ui.tui import TUI
-
-from ....core.settings import SettingsManager
-from .theme import (
+from coding_agent.theme import (
     TerminalTheme,
     Theme,
     detect_terminal_background_from_env,
@@ -18,6 +15,9 @@ from .theme import (
     set_theme,
     set_theme_instance,
 )
+from ui.tui import TUI
+
+from ....core.settings import SettingsManager
 
 
 class ThemeResult(TypedDict, total=False):

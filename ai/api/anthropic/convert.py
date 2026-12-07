@@ -1,4 +1,4 @@
-"""Anthropic 消息、工具与请求参数转换。"""
+"""Anthropic 消息、工具与请求参数转换."""
 
 import re
 from dataclasses import dataclass, field
@@ -45,10 +45,12 @@ from .shared import (
 
 
 def to_claude_code_name(name: str) -> str:
+    """把通用工具名换成 Claude Code 侧的等价名."""
     return cc_tool_lookup.get(name.lower(), name)
 
 
 def from_claude_code_name(name: str, tools: list[Tool] | None = None) -> str:
+    """把 Claude Code 的工具名换回 seed 里的原名；有工具表时按大小写不敏感匹配."""
     if tools:
         lower_name = name.lower()
         for tool in tools:
@@ -60,6 +62,7 @@ def from_claude_code_name(name: str, tools: list[Tool] | None = None) -> str:
 def resolve_cache_retention(
     cache_retention: CacheRetention | None = None, env: ProviderEnv | None = None
 ) -> CacheRetention:
+    """决定缓存保留策略；显式设置优先，其次读环境变量."""
     if cache_retention:
         return cache_retention
     if get_provider_env_value("SEED_CACHE_RETENTION", env) == "long":
@@ -72,6 +75,7 @@ def get_cache_control(
     cache_retention: CacheRetention | None = None,
     env: ProviderEnv | None = None,
 ) -> dict[str, Any]:
+    """构造 cache_control 字段；不缓存时返回空字典而不是缺字段."""
     retention = resolve_cache_retention(cache_retention, env)
     if retention == "none":
         return {"retention": retention}
@@ -90,6 +94,7 @@ def get_cache_control(
 def get_anthropic_compat(
     model: Model[Literal["anthropic-messages"]],
 ) -> AnthropicCompatResolved:
+    """解析该模型的能力开关；按 provider 与 baseUrl 判定 OpenRouter 的特殊行为."""
     compat: dict[str, Any] = model.get("compat") or {}
     is_open_router = (
         model["provider"] == "openrouter" or "openrouter.ai" in model["baseUrl"]
@@ -130,11 +135,13 @@ def get_anthropic_compat(
 def should_use_server_side_fallback_beta(
     model: Model[Literal["anthropic-messages"]],
 ) -> bool:
+    """判断是否需要开服务端 fallback beta：只有配了允许回落的模型才开."""
     compat: dict[str, Any] = model.get("compat") or {}
     return len(compat.get("allowedFallbackModels") or []) > 0
 
 
 def convert_image_block(image: ImageContent) -> dict[str, Any]:
+    """把 seed 图片转成 Anthropic image 块，用 base64 直传."""
     return {
         "type": "image",
         "source": {
@@ -148,7 +155,7 @@ def convert_image_block(image: ImageContent) -> dict[str, Any]:
 def convert_content_blocks(
     content: list[TextContent | ImageContent],
 ) -> str | list[dict[str, Any]]:
-    """将内容块转换为 Anthropic API 格式。"""
+    """将内容块转换为 Anthropic API 格式."""
     has_images = any(block["type"] == "image" for block in content)
     if not has_images:
         return sanitize_surrogates(
@@ -168,17 +175,19 @@ def convert_content_blocks(
 
 
 def is_o_auth_token(api_key: str) -> bool:
+    """判断该凭据是否 OAuth token；两者的请求头与行为不同."""
     return "sk-ant-oat" in api_key
 
 
 def normalize_tool_call_id(id: str) -> str:
-    """将工具调用 ID 规范化为 Anthropic 要求的模式和长度。"""
+    """将工具调用 ID 规范化为 Anthropic 要求的模式和长度."""
     return re.sub(r"[^a-zA-Z0-9_-]", "_", id)[:64]
 
 
 def convert_tool_result(
     msg: ToolResultMessage, content: list[TextContent | ImageContent] | None = None
 ) -> dict[str, Any]:
+    """把工具结果消息转成 Anthropic tool_result 块."""
     return {
         "type": "tool_result",
         "tool_use_id": msg["toolCallId"],
@@ -191,6 +200,8 @@ def convert_tool_result(
 
 @dataclass
 class ConvertedAnthropicMessages:
+    """转换结果：请求体消息与每个 assistant 消息的思考等级映射."""
+
     messages: list[dict[str, Any]] = field(default_factory=list)
     assistant_levels: dict[int, AnthropicEffort] = field(default_factory=dict)
 
@@ -199,11 +210,12 @@ def convert_messages(
     transformed_messages: list[Any],
     is_o_auth_token: bool,
     cache_control: dict[str, Any] | None = None,
+    *,
     allow_empty_signature: bool = False,
     managed_provider: str | None = None,
     convert_tool_definitions: Any = None,
 ) -> ConvertedAnthropicMessages:
-    """把对话记录转换为 Anthropic 消息参数。"""
+    """把对话记录转换为 Anthropic 消息参数."""
     params: list[dict[str, Any]] = []
     assistant_levels: dict[int, AnthropicEffort] = {}
     # 后续 system 消息会被暂存，并直接发在下一条
@@ -211,6 +223,7 @@ def convert_messages(
     pending_system_messages: list[dict[str, Any]] = []
 
     def flush_pending_system_messages() -> None:
+        """把累积的 system 消息在合适位置刷出，避免中途 system 消息被拒绝."""
         params.extend(pending_system_messages)
         pending_system_messages.clear()
 
@@ -413,12 +426,14 @@ def convert_messages(
 
 
 def is_anthropic_effort(value: Any) -> bool:
+    """判断该值是否为合法的 Anthropic effort 档位."""
     return value in ("low", "medium", "high", "xhigh", "max")
 
 
 def insert_thinking_level_messages(
     converted: ConvertedAnthropicMessages, active_effort: AnthropicEffort
 ) -> list[dict[str, Any]]:
+    """按历史 thinking 等级插入切换消息，让多轮思考等级变化对模型可见."""
     messages: list[dict[str, Any]] = []
     for message_index, message in enumerate(converted.messages):
         historical_effort = converted.assistant_levels.get(message_index)
@@ -440,6 +455,7 @@ def insert_thinking_level_messages(
 def should_use_fine_grained_tool_streaming_beta(
     model: Model[Literal["anthropic-messages"]], context: TranscriptContext
 ) -> bool:
+    """判断是否开启细粒度工具输入流；模型不支持 eager 流式时才走 beta."""
     return (
         bool(get_current_tools(context["messages"]))
         and not get_anthropic_compat(model)["supportsEagerToolInputStreaming"]
@@ -475,6 +491,7 @@ ANTHROPIC_STRICT_STRING_FORMATS = {
 
 
 def is_anthropic_strict_unsupported_keyword(key: str, value: Any) -> bool:
+    """判断该 schema 关键字在严格模式下是否会被 Anthropic 拒绝."""
     if key in ANTHROPIC_STRICT_UNSUPPORTED_KEYWORDS:
         return True
     if key == "minItems":
@@ -492,8 +509,10 @@ def convert_tools(
     supports_eager_tool_input_streaming: bool,
     supports_strict_tools: bool,
     cache_control: dict[str, Any] | None = None,
+    *,
     disable_preferred_strict_tools: bool = False,
 ) -> list[dict[str, Any]]:
+    """把 seed 工具转成 Anthropic 工具定义；按凭据与模型能力决定严格模式与流式字段."""
     converted: list[dict[str, Any]] = []
     for index, tool in enumerate(tools):
         strict = (
@@ -549,6 +568,7 @@ def convert_tools(
 def map_stop_reason(
     reason: str, stop_details: dict[str, Any] | None = None
 ) -> dict[str, Any]:
+    """把 Anthropic 停止原因映射成 seed 的 stopReason."""
     if reason == "end_turn":
         return {"stopReason": "stop"}
     if reason == "max_tokens":
@@ -576,6 +596,7 @@ def map_stop_reason(
 def map_thinking_level_to_effort(
     model: Model[Literal["anthropic-messages"]], level: str | None
 ) -> AnthropicEffort:
+    """把 seed 的 thinking 等级映射成 Anthropic effort；映射表优先."""
     mapped = (model.get("thinkingLevelMap") or {}).get(level) if level else None
     if isinstance(mapped, str):
         return cast("AnthropicEffort", mapped)
@@ -586,7 +607,7 @@ def map_thinking_level_to_effort(
     return "high"
 
 
-class BetaFeatureFlags(TypedDict, total=False):
+class BetaFeatureFlags(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     isOAuthToken: bool
     # 工具变更以原生 tool_addition / tool_removal 块发送。
     nativeToolChanges: bool
@@ -600,6 +621,7 @@ def get_beta_features(
     options: AnthropicOptions | None,
     flags: BetaFeatureFlags,
 ) -> list[str]:
+    """收集本次请求要带的 beta 特性标记；不支持的模型上不加."""
     configured_features: str | None | Literal["unset"] = "unset"
     for headers in (model.get("headers"), (options or {}).get("headers")):
         for name, value in (headers or {}).items():
@@ -643,7 +665,7 @@ def get_beta_features(
     return list(dict.fromkeys(features))
 
 
-class BuildParamsFlags(TypedDict, total=False):
+class BuildParamsFlags(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # 发送 strict：在 Anthropic 本次请求或会话中拒绝过
     # 没有严格 schema 的 "prefer" 工具之后。
     disablePreferredStrictTools: bool
@@ -658,7 +680,7 @@ def build_params(
     options: AnthropicOptions | None,
     flags: BuildParamsFlags,
 ) -> dict[str, Any]:
-    """构建 Messages API 请求；返回参数及内部簿记字段。"""
+    """构建 Messages API 请求；返回参数及内部簿记字段."""
     options = options or {}
     cache = get_cache_control(model, options.get("cacheRetention"), options.get("env"))
     cache_control = cache.get("cacheControl")
@@ -684,13 +706,16 @@ def build_params(
     def convert_tool_definitions(
         tools: list[Tool], tool_cache_control: dict[str, Any] | None = None
     ) -> list[dict[str, Any]]:
+        """把工具转成 Anthropic 定义并附加缓存控制."""
         definitions = convert_tools(
             tools,
             is_o_auth_token,
             compat["supportsEagerToolInputStreaming"],
             compat["supportsStrictTools"],
             tool_cache_control,
-            flags.get("disablePreferredStrictTools", False),
+            disable_preferred_strict_tools=flags.get(
+                "disablePreferredStrictTools", False
+            ),
         )
         for definition, tool in zip(definitions, tools, strict=False):
             if definition.get("strict") is True and prefers_json_schema_strict_sampling(
@@ -721,9 +746,11 @@ def build_params(
         conversation_messages,
         is_o_auth_token,
         cache_control,
-        compat["allowEmptySignature"],
-        model["provider"] if effort_messages else None,
-        convert_tool_definitions if native_tool_changes else None,
+        allow_empty_signature=compat["allowEmptySignature"],
+        managed_provider=model["provider"] if effort_messages else None,
+        convert_tool_definitions=(
+            convert_tool_definitions if native_tool_changes else None
+        ),
     )
     active_effort: AnthropicEffort = options.get("effort") or "high"
     beta_features = get_beta_features(

@@ -1,4 +1,4 @@
-"""从存储、环境和覆盖项解析 provider 凭据。"""
+"""从存储、环境和覆盖项解析 provider 凭据."""
 
 from collections.abc import Callable
 from typing import Protocol, TypedDict, cast
@@ -26,13 +26,13 @@ from .types import (
 
 
 class ProviderAuthTarget(Protocol):
-    """每个 provider 暴露的 ``{ id, auth }`` 形状。"""
+    """每个 provider 暴露的 ``{ id, auth }`` 形状."""
 
     id: str
     auth: ProviderAuth
 
 
-class AuthResolutionOverrides(TypedDict, total=False):
+class AuthResolutionOverrides(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     apiKey: str
     env: ProviderEnv
     minOAuthValidityMs: int
@@ -44,7 +44,7 @@ DEFAULT_OAUTH_REFRESH_TIMEOUT_MS = 15_000
 
 
 def abort_signal_timeout(ms: int) -> AbortSignal:
-    """``AbortSignal.timeout(ms)``：在 ``ms`` 后中止一次的信号。"""
+    """``AbortSignal.timeout(ms)``：在 ``ms`` 后中止一次的信号."""
     return AbortSignal.timeout(ms)
 
 
@@ -54,7 +54,7 @@ async def resolve_provider_auth(
     auth_context: AuthContext,
     overrides: AuthResolutionOverrides | None = None,
 ) -> AuthResult | None:
-    """``Models`` 集合中所有操作共享的鉴权解析。
+    """``Models`` 集合中所有操作共享的鉴权解析.
 
     已存凭据拥有该 provider：只有未存储任何内容时才查询 ambient/env。刷新失败或凭据类型没有匹配处理器时不静默回退到 env。
     """
@@ -130,7 +130,7 @@ async def _resolve_provider_auth_with_signal(
 
 
 def overlay_env_auth_context(base: AuthContext, env: ProviderEnv) -> AuthContext:
-    """``env`` 优先使用 provider 作用域覆盖值的 auth context。"""
+    """``env`` 优先使用 provider 作用域覆盖值的 auth context."""
 
     class _OverlayAuthContext(AuthContext):
         async def env(self, name: str) -> str | None:
@@ -149,7 +149,7 @@ async def refresh_stored_o_auth_credential(
     needs_refresh: Callable[[OAuthCredential], bool],
     signal: AbortSignal,
 ) -> OAuthCredential | None:
-    """在凭据存储锁下刷新已存 OAuth 凭据并持久化。
+    """在凭据存储锁下刷新已存 OAuth 凭据并持久化.
 
     ``needsRefresh`` 在锁内重新检查，因此并发调用方和进程只刷新一次。
 
@@ -206,7 +206,7 @@ async def resolve_stored_o_auth(
     signal: AbortSignal,
     min_o_auth_validity_ms: int | None = None,
 ) -> AuthResult | None:
-    """带双重检查锁的 OAuth 解析：剩余时间少于五分钟的 token 通过 :func:`refreshStoredOAuthCredential` 刷新。"""
+    """带双重检查锁的 OAuth 解析：剩余时间少于五分钟的 token 通过 :func:`refreshStoredOAuthCredential` 刷新."""
     minimum_validity_ms = max(
         DEFAULT_OAUTH_MINIMUM_VALIDITY_MS, min_o_auth_validity_ms or 0
     )

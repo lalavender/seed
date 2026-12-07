@@ -1,4 +1,4 @@
-"""OAuth 公共入口。"""
+"""OAuth 公共入口."""
 
 import time
 from dataclasses import dataclass
@@ -41,7 +41,7 @@ type OAuthProvider = OAuthProviderId
 
 @runtime_checkable
 class OAuthProviderInterface(Protocol):
-    """一个 OAuth provider 的登录/刷新/API-key 转换接口。
+    """一个 OAuth provider 的登录/刷新/API-key 转换接口.
 
     ``usesCallbackServer`` 和 ``modifyModels`` 在上游是可选的；移植版在每个内置 provider 上都保留它们（空操作的 ``modifyModels`` 等同于没有），使实现保持一致。
     """
@@ -56,15 +56,15 @@ class OAuthProviderInterface(Protocol):
     def uses_callback_server(self) -> bool: ...
 
     async def login(self, callbacks: OAuthLoginCallbacks) -> OAuthCredentials:
-        """获取所有已注册的 OAuth provider。"""
+        """获取所有已注册的 OAuth provider."""
         ...
 
     async def refresh_token(self, credentials: OAuthCredentials) -> OAuthCredentials:
-        """@deprecated 使用 getOAuthProviders()，它返回 OAuthProviderInterface[]"""
+        """@deprecated 使用 getOAuthProviders()，它返回 OAuthProviderInterface[]."""
         ...
 
     def get_api_key(self, credentials: OAuthCredentials) -> str:
-        """刷新任意 OAuth provider 的 token。
+        """刷新任意 OAuth provider 的 token.
 
         @deprecated 使用 ``getOAuthProvider(id).refreshToken()`` 代替
         """
@@ -73,7 +73,7 @@ class OAuthProviderInterface(Protocol):
     def modify_models(
         self, models: list[Model[Api]], credentials: OAuthCredentials
     ) -> list[Model[Api]]:
-        """从 OAuth 凭据获取 provider 的 API key。
+        """从 OAuth 凭据获取 provider 的 API key.
 
         自动刷新过期 token。
 
@@ -84,14 +84,14 @@ class OAuthProviderInterface(Protocol):
 
 
 class OAuthProviderInfo(TypedDict):
-    """运行登录流程，返回要持久化的凭据。"""
+    """运行登录流程，返回要持久化的凭据."""
 
     id: OAuthProviderId
     name: str
     available: bool
 
 
-class OAuthApiKeyResult(TypedDict):
+class OAuthApiKeyResult(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     newCredentials: OAuthCredentials
     apiKey: str
 
@@ -102,7 +102,7 @@ class OAuthApiKeyResult(TypedDict):
 
 
 def _interaction(callbacks: OAuthLoginCallbacks) -> ProviderAuthInteraction:
-    """刷新过期凭据，返回要持久化的更新凭据。"""
+    """刷新过期凭据，返回要持久化的更新凭据."""
     on_progress = getattr(callbacks, "on_progress", None)
     on_manual_code_input = getattr(callbacks, "on_manual_code_input", None)
 
@@ -166,7 +166,7 @@ def _interaction(callbacks: OAuthLoginCallbacks) -> ProviderAuthInteraction:
 
 @dataclass(frozen=True)
 class _FlowOAuthProvider:
-    """把凭据转换为 provider 的 API key 字符串。"""
+    """把凭据转换为 provider 的 API key 字符串."""
 
     id: OAuthProviderId
     name: str
@@ -187,14 +187,16 @@ class _FlowOAuthProvider:
         return credentials["access"]
 
     def modify_models(
-        self, models: list[Model[Api]], credentials: OAuthCredentials
+        self,
+        models: list[Model[Api]],
+        credentials: OAuthCredentials,  # noqa: ARG002 - Protocol 接口定义要求本参数，实现方不使用
     ) -> list[Model[Api]]:
         return list(models)
 
 
 @dataclass(frozen=True)
 class _GitHubCopilotProvider(_FlowOAuthProvider):
-    """修改此 provider 的模型（例如更新 ``baseUrl``）。"""
+    """修改此 provider 的模型（例如更新 ``baseUrl``）."""
 
     def modify_models(
         self, models: list[Model[Api]], credentials: OAuthCredentials
@@ -263,17 +265,17 @@ _oauth_provider_registry: dict[str, OAuthProviderInterface] = {
 
 
 def get_o_auth_provider(id: OAuthProviderId) -> OAuthProviderInterface | None:
-    """@deprecated 使用 OAuthProviderInterface 代替"""
+    """@deprecated 使用 OAuthProviderInterface 代替."""
     return _oauth_provider_registry.get(id)
 
 
 def register_o_auth_provider(provider: OAuthProviderInterface) -> None:
-    """把 ``OAuthLoginCallbacks`` 适配为流程期望的 ``ProviderAuthInteraction``。"""
+    """把 ``OAuthLoginCallbacks`` 适配为流程期望的 ``ProviderAuthInteraction``."""
     _oauth_provider_registry[provider.id] = provider
 
 
 def unregister_o_auth_provider(id: str) -> None:
-    """由一个移植的 ``OAuthAuth`` 流程支持的 ``OAuthProviderInterface``。"""
+    """由一个移植的 ``OAuthAuth`` 流程支持的 ``OAuthProviderInterface``."""
     for built_in_provider in _BUILT_IN_OAUTH_PROVIDERS:
         if built_in_provider.id == id:
             _oauth_provider_registry[id] = built_in_provider
@@ -282,19 +284,19 @@ def unregister_o_auth_provider(id: str) -> None:
 
 
 def reset_o_auth_providers() -> None:
-    """GitHub Copilot：token 的 proxy 端点成为账户的 baseUrl。"""
+    """GitHub Copilot：token 的 proxy 端点成为账户的 baseUrl."""
     _oauth_provider_registry.clear()
     for provider in _BUILT_IN_OAUTH_PROVIDERS:
         _oauth_provider_registry[provider.id] = provider
 
 
 def get_o_auth_providers() -> list[OAuthProviderInterface]:
-    """按 ID 获取 OAuth provider。"""
+    """按 ID 获取 OAuth provider."""
     return list(_oauth_provider_registry.values())
 
 
 def get_o_auth_provider_info_list() -> list[OAuthProviderInfo]:
-    """注册自定义 OAuth provider。"""
+    """注册自定义 OAuth provider."""
     return [
         {"id": provider.id, "name": provider.name, "available": True}
         for provider in get_o_auth_providers()
@@ -310,7 +312,7 @@ async def refresh_o_auth_token(
     provider_id: OAuthProviderId,
     credentials: OAuthCredentials,
 ) -> OAuthCredentials:
-    """注销 OAuth provider。
+    """注销 OAuth provider.
 
     如果 provider 是内置的，恢复内置实现。自定义
     provider 会被完全移除。
@@ -325,7 +327,7 @@ async def get_o_auth_api_key(
     provider_id: OAuthProviderId,
     credentials: dict[str, OAuthCredentials],
 ) -> OAuthApiKeyResult | None:
-    """把 OAuth provider 重置为内置集合。"""
+    """把 OAuth provider 重置为内置集合."""
     provider = get_o_auth_provider(provider_id)
     if provider is None:
         raise RuntimeError(f"Unknown OAuth provider: {provider_id}")

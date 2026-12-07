@@ -1,4 +1,4 @@
-"""OpenCode 请求头辅助函数。"""
+"""OpenCode 请求头辅助函数."""
 
 from typing import Any, cast
 
@@ -41,5 +41,5 @@ class _OpenCodeStreams:
 
 
 def with_open_code_session_header(streams: ProviderStreams) -> ProviderStreams:
-    """在 API 分发前添加 OpenCode 要求的按会话路由请求头。"""
+    """在 API 分发前添加 OpenCode 要求的按会话路由请求头."""
     return _OpenCodeStreams(streams)

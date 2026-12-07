@@ -1,4 +1,4 @@
-"""模型目录、操作、成本、溢出判断、provider 环境与错误。"""
+"""模型目录、操作、成本、溢出判断、provider 环境与错误."""
 
 import json
 import math
@@ -33,7 +33,7 @@ _proc_env_cache: dict[str, str] | None = None
 
 
 def get_process_env() -> dict[str, str]:
-    """进程环境；``os.environ`` 为空时回退到 ``/proc/self/environ``。
+    """进程环境；``os.environ`` 为空时回退到 ``/proc/self/environ``.
 
     上游在 Bun 编译二进制暴露空 ``process.env`` 时读取 ``/proc/self/environ``（oven-sh/bun#27802）。沙箱化 Python 进程也适用同样的回退，因此保留。
     """
@@ -56,12 +56,12 @@ def get_process_env() -> dict[str, str]:
 
 
 def _sandbox_env_value(name: str) -> str | None:
-    """``os.environ`` 为空时的单值回退，见 :func:`get_process_env`。"""
+    """``os.environ`` 为空时的单值回退，见 :func:`get_process_env`."""
     return None if os.environ else get_process_env().get(name)
 
 
 def get_provider_env_value(name: str, env: ProviderEnv | None = None) -> str | None:
-    """按 provider 作用域覆盖、进程环境、沙箱回退的顺序解析 provider env 值。"""
+    """按 provider 作用域覆盖、进程环境、沙箱回退的顺序解析 provider env 值."""
     return (
         (env or {}).get(name)
         or os.environ.get(name)
@@ -74,7 +74,7 @@ type ModelGroups = dict[str, dict[str, Any]]
 
 
 class ProviderModels(NamedTuple):
-    """一个 provider 的 chat、image、classifier 模型，按 ID 索引。"""
+    """一个 provider 的 chat、image、classifier 模型，按 ID 索引."""
 
     chat: dict[str, Model[Any]]
     image: dict[str, ImageModel[Any]]
@@ -82,6 +82,7 @@ class ProviderModels(NamedTuple):
 
 
 def _flatten(groups: ModelGroups, model_type: ModelType) -> dict[str, Any]:
+    """把按类型分组的模型表摊平成 id 到模型的映射."""
     return {
         model["id"]: model
         for models in groups.values()
@@ -92,7 +93,7 @@ def _flatten(groups: ModelGroups, model_type: ModelType) -> dict[str, Any]:
 
 @cache
 def load_provider_models(provider_id: str) -> ProviderModels:
-    """读取并展平一个内置 provider 的模型目录；结果在进程内缓存。"""
+    """读取并展平一个内置 provider 的模型目录；结果在进程内缓存."""
     resource = files("ai.providers").joinpath("data", f"{provider_id}.json")
     groups: ModelGroups = json.loads(resource.read_text(encoding="utf-8"))
     return ProviderModels(
@@ -110,9 +111,10 @@ type ModelsErrorCode = Literal[
 
 
 class ModelsError(Exception):
-    """模型注册表抛出的错误；携带机器可读的 ``code``。"""
+    """模型注册表抛出的错误；携带机器可读的 ``code``."""
 
     def __init__(self, code: ModelsErrorCode, message: str, cause: Any = None) -> None:
+        """记录错误码与根因，供上层按类别处理."""
         super().__init__(_with_cause_detail(message, cause))
         self.name = "ModelsError"
         self.code = code
@@ -120,7 +122,7 @@ class ModelsError(Exception):
 
 
 def _with_cause_detail(message: str, cause: Any) -> str:
-    """调用方只展示 ``error.message``，因此把底层原因保留在其中。"""
+    """调用方只展示 ``error.message``，因此把底层原因保留在其中."""
     if cause is None:
         return message
     detail = format_thrown_value(cause).strip()
@@ -130,18 +132,18 @@ def _with_cause_detail(message: str, cause: Any) -> str:
 
 
 def get_model_type(model: AnyModel) -> ModelType:
-    """模型的类型。没有 ``type`` 的模型是 chat 模型。"""
+    """模型的类型。没有 ``type`` 的模型是 chat 模型."""
     model_type = model.get("type")
     return "chat" if model_type is None else model_type
 
 
 def is_model_type(model: AnyModel, type: ModelType) -> bool:
-    """模型是否属于给定类型，包括没有 ``type`` 的旧版 chat 模型。"""
+    """模型是否属于给定类型，包括没有 ``type`` 的旧版 chat 模型."""
     return get_model_type(model) == type
 
 
 def models_are_equal(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bool:
-    """两个模型是否具有相同的类型、ID 和 provider。"""
+    """两个模型是否具有相同的类型、ID 和 provider."""
     if not a or not b:
         return False
     return (
@@ -152,6 +154,7 @@ def models_are_equal(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -
 
 
 def assert_chat_model(model: AnyModel) -> Model[Any]:
+    """断言该模型是 chat 模型；否则抛出带来源信息的错误."""
     if not is_model_type(model, "chat"):
         raise ModelsError(
             "provider", f"Model {model['provider']}/{model['id']} is not a chat model"
@@ -160,6 +163,7 @@ def assert_chat_model(model: AnyModel) -> Model[Any]:
 
 
 def assert_image_model(model: AnyModel) -> ImageModel[Any]:
+    """断言该模型是图像模型；否则抛出带来源信息的错误."""
     if not is_model_type(model, "image"):
         raise ModelsError(
             "provider", f"Model {model['provider']}/{model['id']} is not an image model"
@@ -168,6 +172,7 @@ def assert_image_model(model: AnyModel) -> ImageModel[Any]:
 
 
 def assert_classifier_model(model: AnyModel) -> ClassifierModel[Any]:
+    """断言该模型是分类器模型；否则抛出带来源信息的错误."""
     if not is_model_type(model, "classifier"):
         raise ModelsError(
             "provider",
@@ -177,8 +182,9 @@ def assert_classifier_model(model: AnyModel) -> ClassifierModel[Any]:
 
 
 def image_error_result(
-    model: ImageModel[Any], error: Any, aborted: bool = False
+    model: ImageModel[Any], error: Any, *, aborted: bool = False
 ) -> AssistantImages:
+    """构造图像生成的错误结果；失败编码进结果而不是抛出."""
     return {
         "api": model["api"],
         "provider": model["provider"],
@@ -191,8 +197,9 @@ def image_error_result(
 
 
 def classifier_error_result(
-    model: ClassifierModel[Any], error: Any, aborted: bool = False
+    model: ClassifierModel[Any], error: Any, *, aborted: bool = False
 ) -> ClassifierResult:
+    """构造分类器的错误结果；失败编码进结果而不是抛出."""
     return {
         "api": model["api"],
         "provider": model["provider"],
@@ -205,6 +212,7 @@ def classifier_error_result(
 
 
 def _error_message(error: Any) -> str:
+    """把任意异常收敛成可展示的错误文本."""
     return str(error)
 
 
@@ -212,7 +220,7 @@ CHARS_PER_TOKEN = 3.5
 ESTIMATED_IMAGE_CHARS = 4800
 
 
-class ContextUsageEstimate(TypedDict):
+class ContextUsageEstimate(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # 估算的上下文 token 总数。
     tokens: int
     # 最近适用的 assistant usage 块报告的 token 数。
@@ -224,6 +232,7 @@ class ContextUsageEstimate(TypedDict):
 
 
 def calculate_context_tokens(usage: Usage) -> int:
+    """按 usage 的四项算出上下文占用的 token 数."""
     return usage.get("totalTokens") or (
         usage["input"] + usage["output"] + usage["cacheRead"] + usage["cacheWrite"]
     )
@@ -232,6 +241,7 @@ def calculate_context_tokens(usage: Usage) -> int:
 def estimate_text_and_image_content_chars(
     content: str | Sequence[TextContent | ImageContent],
 ) -> int:
+    """估算内容块的字符数；图片按固定折算."""
     if isinstance(content, str):
         return len(content)
     chars = 0
@@ -243,16 +253,19 @@ def estimate_text_and_image_content_chars(
 
 
 def estimate_text_tokens(text: str) -> int:
+    """按字符数估算 token 数；偏保守，宁可高估."""
     return math.ceil(len(text) / CHARS_PER_TOKEN)
 
 
 def estimate_text_and_image_content_tokens(
     content: str | Sequence[TextContent | ImageContent],
 ) -> int:
+    """估算内容块的 token 数."""
     return math.ceil(estimate_text_and_image_content_chars(content) / CHARS_PER_TOKEN)
 
 
 def estimate_message_tokens(message: Message) -> int:
+    """估算单条消息的 token 数；system 与多模态内容分别处理."""
     chars = 0
 
     if message["role"] == "system":
@@ -279,6 +292,7 @@ def estimate_message_tokens(message: Message) -> int:
 def _get_last_assistant_usage_info(
     messages: Sequence[Message],
 ) -> tuple[Usage, int] | None:
+    """取最近一次 assistant 的 usage 与消息下标；没有时返回 None."""
     latest_prefix_timestamp = float("-inf")
     usage_info: tuple[Usage, int] | None = None
 
@@ -301,6 +315,7 @@ def _get_last_assistant_usage_info(
 
 
 def estimate_context_tokens(context: Any) -> ContextUsageEstimate:
+    """估算整个上下文的 token 占用；有真实 usage 时以它为准."""
     messages: Sequence[Message] = (
         context["messages"] if isinstance(context, dict) else context
     )
@@ -329,6 +344,7 @@ def estimate_context_tokens(context: Any) -> ContextUsageEstimate:
 
 
 def _estimate_tools_tokens(tools: Sequence[Any] | None) -> int:
+    """估算工具定义的 token 占用；无工具时返回 0."""
     if not tools:
         return 0
     return estimate_text_tokens(safe_json_stringify(tools))
@@ -416,7 +432,7 @@ NON_OVERFLOW_PATTERNS: Sequence[re.Pattern[str]] = [
 def is_context_overflow(
     message: AssistantMessage, context_window: int | None = None
 ) -> bool:
-    """assistant 消息是否表示上下文溢出错误。
+    """assistant 消息是否表示上下文溢出错误.
 
     处理三种情况：
 
@@ -459,7 +475,7 @@ def is_context_overflow(
     return False
 
 
-class OpenRouterCostDetails(TypedDict, total=False):
+class OpenRouterCostDetails(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # 通过用户上游 provider 账户计费的总推理成本（如有）。
     upstream_inference_cost: float | None
     # 上游 prompt 处理成本，包括 provider 侧缓存定价。
@@ -470,7 +486,7 @@ class OpenRouterCostDetails(TypedDict, total=False):
     server_tool_cost: float | None
 
 
-class OpenRouterUsageAccounting(TypedDict):
+class OpenRouterUsageAccounting(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # 向用户 OpenRouter 账户收取的金额。
     cost: float | None
     # OpenRouter 是否使用了用户的上游 provider key。
@@ -479,6 +495,7 @@ class OpenRouterUsageAccounting(TypedDict):
 
 
 def _is_valid_cost(value: Any) -> TypeGuard[int | float]:
+    """判断该值是不是可用的成本数值；布尔与负数都不算."""
     return (
         isinstance(value, (int, float))
         and not isinstance(value, bool)
@@ -488,6 +505,7 @@ def _is_valid_cost(value: Any) -> TypeGuard[int | float]:
 
 
 def is_open_router_model(model: dict[str, Any]) -> bool:
+    """判断该模型是否走 OpenRouter."""
     return model.get("provider") == "openrouter" or "openrouter.ai" in model.get(
         "baseUrl", ""
     )
@@ -496,7 +514,7 @@ def is_open_router_model(model: dict[str, Any]) -> bool:
 def apply_open_router_reported_cost(
     usage: Usage, reported: OpenRouterUsageAccounting
 ) -> None:
-    """当响应包含有效计费信息时，用 OpenRouter 收取的成本替换目录总成本。"""
+    """当响应包含有效计费信息时，用 OpenRouter 收取的成本替换目录总成本."""
     cost = reported.get("cost")
     if not _is_valid_cost(cost):
         return

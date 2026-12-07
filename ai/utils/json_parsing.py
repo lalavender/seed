@@ -1,4 +1,4 @@
-"""JSON 修复、流式解析与工具调用参数解析。"""
+"""JSON 修复、流式解析与工具调用参数解析."""
 
 import json
 import re
@@ -12,7 +12,7 @@ _UNICODE_ESCAPE = re.compile(r"^[0-9a-fA-F]{4}$")
 
 
 def repair_json(json_text: str) -> str:
-    """修复格式错误的 JSON 字符串字面量。
+    """修复格式错误的 JSON 字符串字面量.
 
     转义字符串中的原始控制字符，并在无效转义字符前把反斜杠加倍。
     """
@@ -67,7 +67,7 @@ def repair_json(json_text: str) -> str:
 
 
 def _reject_constant(name: str) -> Any:
-    """JS ``JSON.parse`` 拒绝 ``NaN``/``Infinity``；Python 默认接受它们。"""
+    """JS ``JSON.parse`` 拒绝 ``NaN``/``Infinity``；Python 默认接受它们."""
     raise ValueError(f"Unexpected token {name} in JSON")
 
 
@@ -76,7 +76,7 @@ def _parse(json_text: str) -> Any:
 
 
 def parse_json_with_repair(json_text: str) -> Any:
-    """解析 JSON；首次解析失败时修复格式错误的字符串字面量。"""
+    """解析 JSON；首次解析失败时修复格式错误的字符串字面量."""
     try:
         return _parse(json_text)
     except ValueError:
@@ -87,7 +87,7 @@ def parse_json_with_repair(json_text: str) -> Any:
 
 
 def parse_tool_call_arguments(json_text: str | None) -> dict[str, Any]:
-    """解析已完成工具调用的完整参数文本。
+    """解析已完成工具调用的完整参数文本.
 
     绝不保留部分解析的前缀：不是合法 JSON 对象的文本表示模型发送了格式错误的参数。此时 ``arguments`` 为 ``{}``，``argumentsError`` 描述问题，包括模型发送的文本。
     """
@@ -106,7 +106,7 @@ def parse_tool_call_arguments(json_text: str | None) -> dict[str, Any]:
 
 
 def parse_streaming_json(partial_json: str | None) -> Any:
-    """解析流式过程中可能不完整的 JSON；总是返回值。
+    """解析流式过程中可能不完整的 JSON；总是返回值.
 
     对不完整情况使用本模块容错的 :class:`StreamingJsonParser`（上游使用 ``partial-json`` 包）。
     """
@@ -223,7 +223,7 @@ DELIMITERS = frozenset(' \t\n\r,:{}[]"')
 
 
 class StreamingJsonParser:
-    """增量、容错的 JSON 解析器；规则和成本见模块 docstring。"""
+    """增量、容错的 JSON 解析器；规则和成本见模块 docstring."""
 
     def __init__(self) -> None:
         self._root: JsonValue | None = None
@@ -242,7 +242,7 @@ class StreamingJsonParser:
     # -- 公开 API ---------------------------------------------------------
 
     def append(self, text: str) -> list[JsonChange]:
-        """读取下一段文本；按顺序返回其造成的变化。"""
+        """读取下一段文本；按顺序返回其造成的变化."""
         self._credit += CREDIT_PER_APPEND + CREDIT_PER_CHARACTER * len(text)
         self._changes = []
         if self._string is not None:
@@ -260,7 +260,7 @@ class StreamingJsonParser:
         return list(self._changes)
 
     def snapshot(self) -> JsonValue | None:
-        """目前读取文本的值。
+        """目前读取文本的值.
 
         值开始前为 ``None``，否则为之后不再变化的普通 JSON 值。当打开路径的新副本尚未支付成本时返回上一个快照（见模块 docstring）。
         """
@@ -393,7 +393,7 @@ class StreamingJsonParser:
         return change
 
     def _continue_escape(self, open_: _OpenString, char: str) -> bool:
-        """用 ``char`` 继续转义；当 ``char`` 必须按普通字符读取时返回 False。"""
+        """用 ``char`` 继续转义；当 ``char`` 必须按普通字符读取时返回 False."""
         if open_.escape == "\\":
             decoded = SIMPLE_ESCAPES.get(char)
             if decoded is not None:
@@ -512,7 +512,7 @@ class StreamingJsonParser:
         frame.phase = "comma"
 
     def _place(self, slot: Slot | None, value: JsonValue) -> None:
-        """把值放到打开路径中的 ``slot``；无效位置不操作。"""
+        """把值放到打开路径中的 ``slot``；无效位置不操作."""
         if slot is None:
             return
         self._dirty = True
@@ -541,7 +541,7 @@ class StreamingJsonParser:
     def _copy_open_path(
         self, pending: tuple[Slot, JsonValue] | None
     ) -> JsonValue | None:
-        """全新快照：打开容器的副本，最内层在前。"""
+        """全新快照：打开容器的副本，最内层在前."""
         if not self._stack:
             if pending is not None and pending[0]["kind"] == "root":
                 return pending[1]
@@ -570,7 +570,7 @@ class StreamingJsonParser:
 
 
 class ToolCallArgumentsStream:
-    """一次流式工具调用的参数。
+    """一次流式工具调用的参数.
 
     保留原始文本，用于调用结束时的一次完整解析，并保留 :class:`StreamingJsonParser` 处理中间的部分参数。
     """
@@ -583,17 +583,17 @@ class ToolCallArgumentsStream:
 
     @property
     def text(self) -> str:
-        """目前收到的原始参数文本。"""
+        """目前收到的原始参数文本."""
         return self._text
 
     def append(self, delta: str) -> JsonObject:
-        """追加一段参数文本；返回部分参数，变化时返回新对象。"""
+        """追加一段参数文本；返回部分参数，变化时返回新对象."""
         self._text += delta
         self._parser.append(delta)
         return self._partial()
 
     def replace(self, text: str) -> dict[str, Any]:
-        """接收 provider 的完整参数文本。
+        """接收 provider 的完整参数文本.
 
         当它接续目前文本时，返回缺失部分作为 ``delta``；否则用 ``text`` 重新开始。两种方式都返回 ``text`` 的部分参数。
         """
@@ -608,7 +608,7 @@ class ToolCallArgumentsStream:
         return {"arguments": self.append(text)}
 
     def finish(self) -> dict[str, Any]:
-        """最终参数：对完整文本做一次完整解析，会报告格式错误的参数。"""
+        """最终参数：对完整文本做一次完整解析，会报告格式错误的参数."""
         return parse_tool_call_arguments(self._text)
 
     def _partial(self) -> JsonObject:
@@ -629,7 +629,7 @@ def _number(token: str) -> float | int:
 
 
 def _scalar_value(token: str) -> JsonValue:
-    """完整数字或字面量 token 的值；其他情况为 ``_UNSET``。"""
+    """完整数字或字面量 token 的值；其他情况为 ``_UNSET``."""
     for literal, value in LITERALS:
         if token == literal:
             return value
@@ -638,7 +638,7 @@ def _scalar_value(token: str) -> JsonValue:
 
 
 def _pending_scalar_value(token: str) -> Any:
-    """未终止数字或字面量 token 显示的值；不显示任何内容时为 ``_UNSET``。"""
+    """未终止数字或字面量 token 显示的值；不显示任何内容时为 ``_UNSET``."""
     for literal, value in LITERALS:
         if literal.startswith(token):
             return value

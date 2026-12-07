@@ -1,11 +1,11 @@
-"""URL 规范化与 OAuth 浏览器页面。"""
+"""URL 规范化与 OAuth 浏览器页面."""
 
 import html
 from typing import NotRequired, TypedDict
 
 
 def normalize_http_url(value: str) -> str:
-    """补全缺失的 https scheme 并去掉末尾斜杠。"""
+    """补全缺失的 https scheme 并去掉末尾斜杠."""
     with_scheme = (
         value if value.startswith(("http://", "https://")) else f"https://{value}"
     )
@@ -77,7 +77,7 @@ _PAGE_STYLE = """    :root {
     }"""
 
 
-class PageOptions(TypedDict):
+class PageOptions(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     title: str
     heading: str
     message: str

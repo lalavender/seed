@@ -1,7 +1,16 @@
-"""交互式 TUI 模式：输入、渲染、快捷键与扩展 UI。"""
+"""InteractiveMode 的接口声明，四个 mixin 文件的公共表面。
+
+这个类没有任何实现，61 个方法体全是 ``raise NotImplementedError``。它存在的
+唯一理由是类型检查：``InteractiveMode`` 被切成四个文件后，一个 mixin 里调用的
+方法常常定义在另一个 mixin 里，把完整签名集中声明一次，``ty`` 才能检查这些
+跨文件调用。删除本文件会让 ``ty check`` 报出约 105 处 attribute 错误。
+
+实例化本类没有意义。真实实现分散在 ``interactive_mode_core.py``、
+``interactive_mode_extensions.py``、``interactive_mode_commands.py`` 与
+``interactive_mode.py``，所以本文件同时也是这个对象的方法目录。
+"""
 
 from typing import (
-    TYPE_CHECKING,
     Any,
     Literal,
 )
@@ -11,11 +20,8 @@ from coding_agent.core.extensions import ExtensionUIContext
 from coding_agent.core.workspace import AppKeybinding
 from coding_agent.utils.version import LatestRelease
 
-if TYPE_CHECKING:
-    pass
 
-
-class InteractiveModeForward:
+class InteractiveModeSurface:
     def reset_extension_ui(self) -> None:
         raise NotImplementedError
 
@@ -35,7 +41,6 @@ class InteractiveModeForward:
 
     def setup_key_handlers(self) -> None:
         # Set up handlers on default_editor - they use this.editor for text access
-        # so they work correctly regardless of which editor is active
         raise NotImplementedError
 
     def setup_editor_submit_handler(self) -> None:
@@ -48,7 +53,6 @@ class InteractiveModeForward:
         raise NotImplementedError
 
     def render_initial_messages(self) -> None:
-        # Get aligned messages and entries from session context
         raise NotImplementedError
 
     async def get_user_input(self) -> str | None:
@@ -73,7 +77,6 @@ class InteractiveModeForward:
         raise NotImplementedError
 
     async def open_external_editor(self) -> None:
-        # Determine editor (respect $VISUAL, then $EDITOR)
         raise NotImplementedError
 
     def show_error(self, error_message: str) -> None:
@@ -133,7 +136,6 @@ class InteractiveModeForward:
         raise NotImplementedError
 
     async def show_models_selector(self) -> None:
-        # Get all available models
         raise NotImplementedError
 
     def show_user_message_selector(self) -> None:
@@ -179,7 +181,6 @@ class InteractiveModeForward:
         raise NotImplementedError
 
     async def handle_share_command(self) -> None:
-        # Check if gh is available and logged in
         raise NotImplementedError
 
     async def handle_copy_command(self) -> None:
@@ -198,7 +199,6 @@ class InteractiveModeForward:
         raise NotImplementedError
 
     def handle_hotkeys_command(self) -> None:
-        # Navigation keybindings
         raise NotImplementedError
 
     async def handle_clear_command(self) -> None:

@@ -1,4 +1,4 @@
-"""认证辅助函数。"""
+"""认证辅助函数."""
 
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, NotRequired, TypedDict
@@ -17,7 +17,7 @@ from .types import (
 
 
 def env_api_key_auth(name: str, env_vars: Sequence[str]) -> ApiKeyAuth:
-    """标准 api-key 鉴权：已存凭据中的 key 优先，否则使用第一个已设置的环境变量。
+    """标准 api-key 鉴权：已存凭据中的 key 优先，否则使用第一个已设置的环境变量.
 
     包含提示输入 key 的 ``login``。解析方式非标准的 provider（provider env、ambient 文件、IAM）会编写自己的 ``ApiKeyAuth``。
     """
@@ -52,7 +52,7 @@ def env_api_key_auth(name: str, env_vars: Sequence[str]) -> ApiKeyAuth:
 
 
 class LazyOAuthInput(TypedDict):
-    """传给 :func:`lazyOAuth` 的参数。"""
+    """传给 :func:`lazyOAuth` 的参数."""
 
     name: str
     # 加载真实流程。通常是 ``ai.auth.oauth.load`` 中的 ``load*OAuth``
@@ -63,7 +63,7 @@ class LazyOAuthInput(TypedDict):
 
 
 def lazy_o_auth(input: LazyOAuthInput) -> OAuthAuth:
-    """包装动态导入的 ``OAuthAuth``，让 provider 可以声明 OAuth。
+    """包装动态导入的 ``OAuthAuth``，让 provider 可以声明 OAuth.
 
     首次 ``login``/``refresh``/``toAuth`` 调用时加载流程，之后复用。只有*成功*的加载会被缓存：失败或取消的加载会让缓存保持为空，因此下一次调用会重试而不是重放错误。
 

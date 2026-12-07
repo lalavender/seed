@@ -1,4 +1,4 @@
-"""带可选成员的接口（``ApiKeyAuth``、``OAuthAuth``）是 dataclass，其回调可为空，因为 Python Protocol 无法表达可选成员。所有纯数据形状都是 ``TypedDict``。"""
+"""带可选成员的接口（``ApiKeyAuth``、``OAuthAuth``）是 dataclass，其回调可为空，因为 Python Protocol 无法表达可选成员。所有纯数据形状都是 ``TypedDict``."""
 
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -9,7 +9,7 @@ from ..utils.abort import AbortSignal
 
 
 class ModelAuth(TypedDict, total=False):
-    """单次模型请求的请求鉴权。
+    """单次模型请求的请求鉴权.
 
     无法表示为 ``apiKey``、``headers`` 或 ``baseUrl`` 的值是 provider 配置，不是鉴权。
     """
@@ -20,7 +20,7 @@ class ModelAuth(TypedDict, total=False):
 
 
 class ApiKeyCredential(TypedDict, total=False):
-    """已存 api-key 凭据。
+    """已存 api-key 凭据.
 
     ``env`` 保存 provider 作用域的环境/配置值，例如 Cloudflare account/gateway id。
     """
@@ -31,7 +31,7 @@ class ApiKeyCredential(TypedDict, total=False):
 
 
 class OAuthCredentials(TypedDict):
-    """OAuth token 数据。允许额外的 provider 特定键。"""
+    """OAuth token 数据。允许额外的 provider 特定键."""
 
     refresh: str
     access: str
@@ -39,7 +39,7 @@ class OAuthCredentials(TypedDict):
 
 
 class OAuthCredential(OAuthCredentials):
-    """已存的规范 OAuth 凭据。"""
+    """已存的规范 OAuth 凭据."""
 
     type: Literal["oauth"]
 
@@ -49,14 +49,14 @@ type Credential = ApiKeyCredential | OAuthCredential
 
 
 class CredentialInfo(TypedDict):
-    """用于账户/状态枚举的非秘密凭据元数据。"""
+    """用于账户/状态枚举的非秘密凭据元数据."""
 
     providerId: str
     type: Literal["api_key", "oauth"]
 
 
 class AuthOperationOptions(TypedDict, total=False):
-    """公开 auth 和凭据操作的可选取消。"""
+    """公开 auth 和凭据操作的可选取消."""
 
     signal: AbortSignal
 
@@ -65,7 +65,7 @@ type CredentialModifier = Callable[[Credential | None], Awaitable[Credential | N
 
 
 class CredentialStore:
-    """应用拥有的凭据存储，按 ``Provider.id`` 键控，每个 provider 一个凭据。
+    """应用拥有的凭据存储，按 ``Provider.id`` 键控，每个 provider 一个凭据.
 
     ``modify`` 是唯一写路径，因此每次变更都是串行化的读-改-写；``Models.getAuth()`` 在 ``modify`` 内执行 OAuth 刷新，使并发请求不会重复刷新已轮换的 token。应用在登录后通过 ``modify(provider.id, ...)`` 持久化凭据。登录/登出编排归应用所有。
 
@@ -80,7 +80,7 @@ class CredentialStore:
     async def list(
         self, options: AuthOperationOptions | None = None
     ) -> Sequence[CredentialInfo]:
-        """Api-key 鉴权：已存 key/provider env 加上环境来源（环境变量、AWS profile、ADC 文件）。
+        """Api-key 鉴权：已存 key/provider env 加上环境来源（环境变量、AWS profile、ADC 文件）.
 
         仅环境来源的 provider 省略 ``login``。
         """
@@ -92,13 +92,13 @@ class CredentialStore:
         fn: CredentialModifier,
         options: AuthOperationOptions | None = None,
     ) -> Credential | None:
-        """应用为 ``Models.login`` 提供的上下文。"""
+        """应用为 ``Models.login`` 提供的上下文."""
         raise NotImplementedError
 
     async def delete(
         self, provider_id: str, options: AuthOperationOptions | None = None
     ) -> None:
-        """OAuth 鉴权。
+        """OAuth 鉴权.
 
         ``refresh``/``toAuth`` 拆分让 ``Models`` 拥有加锁刷新模式：``refresh`` 生成凭据，``toAuth`` 从最终存储的凭据推导请求鉴权。
         """
@@ -106,18 +106,18 @@ class CredentialStore:
 
 
 class AuthContext:
-    """列出已存凭据元数据，不解析或暴露秘密。"""
+    """列出已存凭据元数据，不解析或暴露秘密."""
 
     async def env(self, name: str) -> str | None:
         raise NotImplementedError
 
     async def file_exists(self, path: str) -> bool:
-        """Provider 鉴权。``apiKey``/``oauth`` 至少存在一个。"""
+        """Provider 鉴权。``apiKey``/``oauth`` 至少存在一个."""
         raise NotImplementedError
 
 
 class AuthResult(TypedDict, total=False):
-    """串行化写入——唯一写路径。
+    """串行化写入——唯一写路径.
 
     ``fn`` 看到当前凭据；返回新凭据，或 None 保持不变。互斥按 provider id 进行。
     """
@@ -130,7 +130,7 @@ class AuthResult(TypedDict, total=False):
     source: str
 
 
-class AuthCheck(TypedDict, total=False):
+class AuthCheck(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     source: str
     type: Literal["api_key", "oauth"]
 
@@ -142,7 +142,7 @@ type AuthPrompt = (
 )
 
 
-class AuthPromptOption(TypedDict, total=False):
+class AuthPromptOption(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     id: Required[str]
     label: Required[str]
     description: str
@@ -154,48 +154,48 @@ class _AuthPromptBase(TypedDict, total=False):
     signal: AbortSignal
 
 
-class AuthTextPrompt(_AuthPromptBase):
+class AuthTextPrompt(_AuthPromptBase):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["text"]
     message: str
     placeholder: NotRequired[str]
 
 
-class AuthSecretPrompt(_AuthPromptBase):
+class AuthSecretPrompt(_AuthPromptBase):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["secret"]
     message: str
     placeholder: NotRequired[str]
 
 
-class AuthSelectPrompt(_AuthPromptBase):
+class AuthSelectPrompt(_AuthPromptBase):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["select"]
     message: str
     options: list[AuthPromptOption]
 
 
-class AuthManualCodePrompt(_AuthPromptBase):
+class AuthManualCodePrompt(_AuthPromptBase):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["manual_code"]
     message: str
     placeholder: NotRequired[str]
 
 
-class AuthInfoLink(TypedDict, total=False):
+class AuthInfoLink(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     url: str
     label: str
 
 
-class AuthInfoEvent(TypedDict, total=False):
+class AuthInfoEvent(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["info"]
     message: str
     links: list[AuthInfoLink]
 
 
-class AuthUrlEvent(TypedDict, total=False):
+class AuthUrlEvent(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["auth_url"]
     url: Required[str]
     instructions: str
 
 
-class AuthDeviceCodeEvent(TypedDict):
+class AuthDeviceCodeEvent(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["device_code"]
     userCode: str
     verificationUri: str
@@ -207,7 +207,7 @@ class AuthDeviceCodeEvent(TypedDict):
     expiresInSeconds: NotRequired[float]
 
 
-class AuthProgressEvent(TypedDict, total=False):
+class AuthProgressEvent(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     type: Literal["progress"]
     message: str
 
@@ -216,7 +216,7 @@ type AuthEvent = AuthInfoEvent | AuthUrlEvent | AuthDeviceCodeEvent | AuthProgre
 
 
 class AuthInteraction:
-    """删除凭据（登出）；与 ``modify`` 串行化。"""
+    """删除凭据（登出）；与 ``modify`` 串行化."""
 
     signal: AbortSignal | None
 
@@ -229,20 +229,20 @@ class AuthInteraction:
 
 @dataclass
 class ProviderAuthInteraction:
-    """鉴权解析的环境访问。可注入用于测试和浏览器。"""
+    """鉴权解析的环境访问。可注入用于测试和浏览器."""
 
     signal: AbortSignal
     prompt: Callable[[AuthPrompt], Awaitable[str]]
     notify: Callable[[AuthEvent], None]
 
 
-class ApiKeyAuthInput(TypedDict, total=False):
+class ApiKeyAuthInput(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     ctx: Required[AuthContext]
     credential: ApiKeyCredential
     signal: Required[AbortSignal]
 
 
-class AuthCheckInput(TypedDict, total=False):
+class AuthCheckInput(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     ctx: Required[AuthContext]
     credential: ApiKeyCredential
     signal: Required[AbortSignal]
@@ -250,7 +250,7 @@ class AuthCheckInput(TypedDict, total=False):
 
 @dataclass
 class ApiKeyAuth:
-    """文件是否存在；支持开头的 ``~``。在浏览器中始终为 False。"""
+    """文件是否存在；支持开头的 ``~``。在浏览器中始终为 False."""
 
     # 显示名称，例如 "Anthropic API key"。
     name: str
@@ -272,7 +272,7 @@ class ApiKeyAuth:
 
 
 class LoginOptions(TypedDict, total=False):
-    """为模型解析鉴权的结果。"""
+    """为模型解析鉴权的结果."""
 
     # 返回此应用安装的稳定 ID，例如作为 agent host ID 发送给 OpenAI。
     # 只由需要它的登录流程调用。
@@ -283,7 +283,7 @@ class LoginOptions(TypedDict, total=False):
 
 @dataclass
 class OAuthAuth:
-    """同时服务 api-key 和 OAuth 流程的登录交互回调。
+    """同时服务 api-key 和 OAuth 流程的登录交互回调.
 
     ``prompt()`` 返回输入/选中的字符串（``select`` 返回选项 id），取消/中止时拒绝。``signal`` 中止整个登录流程；单个提示的取消使用 ``AuthPrompt["signal"]``。
     """
@@ -312,7 +312,7 @@ class OAuthAuth:
 
 @dataclass
 class ProviderAuth:
-    """传给 provider 登录实现的归一化交互。"""
+    """传给 provider 登录实现的归一化交互."""
 
     api_key: ApiKeyAuth | None = None
     oauth: OAuthAuth | None = None

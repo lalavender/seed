@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import get_type_hints
 
 from agent.harness.session import SessionManager
 from ai.providers.faux import (
@@ -16,6 +17,7 @@ from ai.providers.faux import (
 )
 from ai.types import Model
 from coding_agent.core.agent_session import AgentSession
+from coding_agent.core.extensions.types import ExtensionAPI
 from coding_agent.core.model_access import ModelRegistry
 from coding_agent.core.resources import DefaultResourceLoader
 from coding_agent.core.session import AuthStorage, create_agent_session
@@ -776,3 +778,10 @@ class TestGoalExtension:
 
     def test_default_max_rounds(self) -> None:
         asyncio.run(_assert_default_max_rounds())
+
+    def test_extension_annotations_resolve(self) -> None:
+        # 与 plan.py 同理：事件类型必须运行时导入，否则 get_type_hints 抛 NameError。
+        module, _api = _load_goal_extension("goal_annotations_probe")
+        hints = get_type_hints(module.extension)
+        assert hints["api"] is ExtensionAPI
+        assert hints["return"] is type(None)

@@ -7,7 +7,6 @@ import re
 from collections.abc import Callable
 from contextlib import suppress
 from typing import (
-    TYPE_CHECKING,
     Any,
     Literal,
     NoReturn,
@@ -50,6 +49,21 @@ from coding_agent.core.workspace import (
     SourceInfo,
 )
 from coding_agent.env import offline_mode_enabled
+from coding_agent.keybinding_hints import (
+    format_key_text,
+    key_hint,
+    key_text,
+    raw_key_hint,
+)
+from coding_agent.theme import (
+    ThemeColor,
+    get_editor_theme,
+    get_markdown_theme,
+    on_theme_change,
+    set_registered_themes,
+    stop_theme_watcher,
+    theme,
+)
 from coding_agent.utils.git import parse_git_url
 from coding_agent.utils.paths import get_cwd_relative_path
 from coding_agent.utils.tools_manager import ensure_tool
@@ -90,42 +104,27 @@ from .components.layout.footer import FooterComponent
 from .components.messages.assistant_message import AssistantMessageComponent
 from .components.selectors.extension_selector import ExtensionSelectorComponent
 from .components.tool_ui.bash_execution import BashExecutionComponent
-from .components.tool_ui.keybinding_hints import (
-    format_key_text,
-    key_hint,
-    key_text,
-    raw_key_hint,
-)
 from .components.tool_ui.tool_execution import (
     ToolExecutionComponent,
-    ToolExecutionOptions,
 )
-from .model_search import ModelSearchItem, get_model_search_text
-from .theme.theme import (
-    ThemeColor,
-    get_editor_theme,
-    get_markdown_theme,
-    on_theme_change,
-    set_registered_themes,
-    stop_theme_watcher,
-    theme,
-)
-from .theme.theme_controller import InteractiveThemeController
-
-if TYPE_CHECKING:
-    pass
-
-
-from .interactive_mode_forward import InteractiveModeForward
 from .interactive_mode_shared import (
     CompactionQueuedMessage,
     ExpandableText,
     InteractiveModeOptions,
 )
+from .interactive_mode_surface import InteractiveModeSurface
+from .model_search import ModelSearchItem, get_model_search_text
+from .theme.theme_controller import InteractiveThemeController
 
 
-class InteractiveModeCore(InteractiveModeForward):
-    """Interactive TUI mode: renders chat, editor, footer, and overlays."""
+class InteractiveModeCore(InteractiveModeSurface):
+    """装配整个 TUI 对象树，并提供 run() 主循环。
+
+    ``InteractiveMode`` 由四个文件按概念拼接而成，本类是最底层：
+    ``interactive_mode_extensions.py`` 处理 agent 事件与斜杠命令分发，
+    ``interactive_mode_commands.py`` 提供选择器与设置界面，
+    ``interactive_mode.py`` 提供登录、导出等具体命令。
+    """
 
     def __init__(
         self,
@@ -1732,12 +1731,20 @@ class InteractiveModeCore(InteractiveModeForward):
         self.pending_tools.clear()
         self.render_initial_messages()
 
-    def _tool_execution_options(self) -> ToolExecutionOptions:
-        """构造工具组件使用的图片显示选项。"""
-        return {
-            "show_images": self.settings_manager.get_show_images(),
-            "image_width_cells": self.settings_manager.get_image_width_cells(),
-        }
+    def create_tool_component(
+        self, name: str, tool_call_id: str, args: Any
+    ) -> ToolExecutionComponent:
+        """构造工具组件，图片显示选项在装配处一次性读取。"""
+        return ToolExecutionComponent(
+            name,
+            tool_call_id,
+            args,
+            self.get_registered_tool_definition(name),
+            self.ui,
+            self.session_manager.get_cwd(),
+            show_images=self.settings_manager.get_show_images(),
+            image_width_cells=self.settings_manager.get_image_width_cells(),
+        )
 
     def get_registered_tool_definition(self, tool_name: str) -> Any:
         """Get a registered tool definition by name (for custom rendering)."""

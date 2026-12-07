@@ -1,4 +1,4 @@
-"""Anthropic OAuth 流程。"""
+"""Anthropic OAuth 流程."""
 
 import base64
 import json

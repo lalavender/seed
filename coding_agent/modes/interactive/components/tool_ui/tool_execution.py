@@ -1,7 +1,7 @@
 """工具调用与结果的 TUI 组件。"""
 
 import json
-from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from ai.utils.json_parsing import parse_streaming_json
 from coding_agent.core.extensions.types import ToolDefinition, ToolRenderContext
@@ -10,7 +10,7 @@ from coding_agent.core.tools.render_utils import get_field
 from coding_agent.core.tools.render_utils import (
     get_text_output as get_rendered_text_output,
 )
-from coding_agent.modes.interactive.theme.theme import theme
+from coding_agent.theme import theme
 from coding_agent.utils.async_utils import start_background
 from coding_agent.utils.image import convert_to_png
 from ui.tui import (
@@ -46,11 +46,6 @@ def get_tool_call_display_args(tool_call: Any) -> Any:
     return {**recovered, **args}
 
 
-class ToolExecutionOptions(TypedDict):
-    show_images: NotRequired[bool]
-    image_width_cells: NotRequired[int]
-
-
 class ToolExecutionContentBlock(TypedDict, total=False):
     type: str
     text: str
@@ -72,22 +67,21 @@ class ToolExecutionComponent(Container):
         tool_name: str,
         tool_call_id: str,
         args: Any,
-        options: ToolExecutionOptions | None = None,
         tool_definition: ToolDefinition | None = None,
         ui: TUI | None = None,
         cwd: str = "",
+        *,
+        show_images: bool = True,
+        image_width_cells: int = 60,
     ) -> None:
         super().__init__()
-        options = options or {}
         self.tool_name = tool_name
         self.tool_call_id = tool_call_id
         self.args = args
         self.tool_definition = tool_definition
         self.builtInToolDefinition = create_all_tool_definitions(cwd).get(tool_name)
-        show_images = options.get("showImages")
-        self.show_images = True if show_images is None else show_images
-        image_width_cells = options.get("image_width_cells")
-        self.image_width_cells = 60 if image_width_cells is None else image_width_cells
+        self.show_images = show_images
+        self.image_width_cells = image_width_cells
         self.ui = ui
         self.cwd = cwd
 

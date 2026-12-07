@@ -1,4 +1,4 @@
-"""Mistral Conversations 协议适配器。"""
+"""Mistral Conversations 协议适配器."""
 
 from .conversations import MistralOptions, stream, stream_simple
 

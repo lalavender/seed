@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo"
 	myui "github.com/egoist/mygo/ui"
 
+	"seed-desktop/internal/domain"
 	"seed-desktop/internal/session"
 	"seed-desktop/internal/ui/components"
 	chatui "seed-desktop/internal/ui/components/chat"
@@ -70,6 +71,10 @@ func (a *app) layout(c *myui.Context) {
 			main.Children(func() {
 				if a.plugins.Open {
 					plugins.Page(c, a.pluginView(p, true))
+					return
+				}
+				if s.subagentOpenID != "" && m.Current.Subagent != nil {
+					chatui.SubagentPage(c, m)
 					return
 				}
 				chatui.Header(c, m)
@@ -160,6 +165,7 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			Draft:         &s.draft,
 			Busy:          a.busy(s),
 			Stopping:      s.stopping,
+			Compacting:    s.state.Compacting,
 			Status:        a.status(s),
 			Approval:      a.approval,
 			Rows:          rows,
@@ -167,6 +173,8 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			Slash:         a.slashView(s),
 			Mention:       a.mentionView(s),
 			Images:        pendingImages(s.images),
+			Queued:        queuedView(s.queued),
+			Queue:         &s.queueList,
 			Expanded:      s.expanded,
 			List:          &s.list,
 			Turns:         sessionui.TurnsFromRows(rows),
@@ -174,6 +182,8 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			Usage:         s.usage,
 			Panel:         panel,
 			Goal:          s.state.ExtensionStatus["goal"],
+			Subagents:     s.subagentsView(),
+			Subagent:      s.subagentView(),
 			Compact:       panelui.CompactChat(panel, a.side.Width, a.side.Collapsed, a),
 			Latest:        !s.list.AtEnd(),
 		},
@@ -185,6 +195,10 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			SelectSession: func(id string) {
 				a.plugins.Close()
 				a.dropPending()
+				// 切换会话时清掉详情页标记，避免再次进入时自动弹页。
+				if target := a.findChat(id); target != nil {
+					target.subagentOpenID = ""
+				}
 				a.selected = id
 				a.refresh()
 			},
@@ -248,6 +262,18 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			CancelRename:         a.cancelRename,
 			Send: func(text string) {
 				a.send(s, text)
+			},
+			SteerQueued: func() {
+				a.steerQueued(s)
+			},
+			EditQueued: func(index int) {
+				a.editQueued(s, index)
+			},
+			RemoveQueued: func(index int) {
+				a.removeQueued(s, index)
+			},
+			SendQueued: func(index int) {
+				a.sendQueued(s, index)
 			},
 			Stop: func() {
 				a.stop(s)
@@ -330,7 +356,14 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			EndSidebarResize: a.saveConfig,
 			OpenSettings:     a.openSettings,
 			OpenPlugins:      a.openPlugins,
-			InstallUpdate:    a.installUpdate,
+			OpenSubagent: func(id string) {
+				a.openSubagent(s, id)
+			},
+			CloseSubagent: func() {
+				s.subagentOpenID = ""
+				a.refresh()
+			},
+			InstallUpdate: a.installUpdate,
 			JumpBlock: func(id string) {
 				sessionui.ToBlock(&s.jump, id)
 				a.refresh()
@@ -417,4 +450,94 @@ func modelName(model session.Model) string {
 		return model.Name
 	}
 	return model.ID
+}
+
+// subagentsView 投影当前会话的全部子agent，供标题栏显示徽标与菜单。
+func (s *chat) subagentsView() []components.SubagentView {
+	if len(s.state.Subagents) == 0 {
+		return nil
+	}
+	views := make([]components.SubagentView, len(s.state.Subagents))
+	for i, sub := range s.state.Subagents {
+		views[i] = s.subagentViewOf(sub)
+	}
+	return views
+}
+
+// subagentViewOf 把一个子agent 投影为只读视图，并解析模型显示名。
+func (s *chat) subagentViewOf(sub domain.SubagentState) components.SubagentView {
+	return components.SubagentView{
+		ID:          sub.ID,
+		Description: sub.Description,
+		Status:      sub.Status,
+		Error:       sub.Error,
+		ModelLabel:  s.subagentModelLabel(sub),
+	}
+}
+
+// subagentModelLabel 解析子agent 的模型显示名：先按 provider/id 在父会话模型列表里
+// 找同一个模型，找不到用 live 事件带的名字，再退回 id。
+func (s *chat) subagentModelLabel(sub domain.SubagentState) string {
+	if sub.ModelProvider != "" || sub.ModelID != "" {
+		if index := modelIndexOf(s.models, sub.ModelProvider, sub.ModelID); index >= 0 {
+			return modelName(s.models[index])
+		}
+	}
+	if sub.ModelName != "" {
+		return sub.ModelName
+	}
+	return sub.ModelID
+}
+
+// subagentView 投影当前打开的子agent 详情；没有打开或 ID 已不存在时为 nil。
+func (s *chat) subagentView() *components.SubagentView {
+	if s.subagentOpenID == "" {
+		return nil
+	}
+	state, ok := s.subagentState(s.subagentOpenID)
+	if !ok {
+		return nil
+	}
+	ui := s.subagentUIFor(state.ID)
+	view := s.subagentViewOf(state)
+	view.Loading = ui.loading
+	view.Blocks = state.State.Blocks
+	view.List = &ui.list
+	view.Expanded = ui.expanded
+	return &view
+}
+
+// subagentState 按 ID 返回子agent 状态；不存在时返回 false。
+func (s *chat) subagentState(id string) (domain.SubagentState, bool) {
+	for _, sub := range s.state.Subagents {
+		if sub.ID == id {
+			return sub, true
+		}
+	}
+	return domain.SubagentState{}, false
+}
+
+// subagentUIFor 返回子agent 的界面状态，首次访问时创建。
+func (s *chat) subagentUIFor(id string) *subagentUI {
+	if s.subagentUI == nil {
+		s.subagentUI = map[string]*subagentUI{}
+	}
+	ui, ok := s.subagentUI[id]
+	if !ok {
+		ui = &subagentUI{expanded: map[string]bool{}}
+		s.subagentUI[id] = ui
+	}
+	return ui
+}
+
+// queuedView 把本地排队消息投影为组件只读视图。
+func queuedView(queued []queuedMessage) []components.QueuedMessage {
+	if len(queued) == 0 {
+		return nil
+	}
+	items := make([]components.QueuedMessage, len(queued))
+	for i, message := range queued {
+		items[i] = components.QueuedMessage{Text: message.text, ImageCount: len(message.images)}
+	}
+	return items
 }

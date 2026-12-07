@@ -155,7 +155,7 @@ class DefaultPackageManager(PackageManager):
             self.settingsManager.set_packages(next_packages)
         return True
 
-    def get_installed_path(self, source: str, scope: str) -> str | None:
+    def get_installed_path(self, source: str, scope: SourceScope) -> str | None:
         parsed = self._parse_source(source)
         if parsed["type"] == "npm":
             path = self._get_npm_install_path(parsed, scope)

@@ -1,0 +1,395 @@
+{
+  "width": [
+    {
+      "input": "",
+      "expected": 0
+    },
+    {
+      "input": "abc",
+      "expected": 3
+    },
+    {
+      "input": "hello world",
+      "expected": 11
+    },
+    {
+      "input": "中文",
+      "expected": 4
+    },
+    {
+      "input": "中文abc",
+      "expected": 7
+    },
+    {
+      "input": "a中b文c",
+      "expected": 7
+    },
+    {
+      "input": "日本語テスト",
+      "expected": 12
+    },
+    {
+      "input": "한국어",
+      "expected": 6
+    },
+    {
+      "input": "emoji 😀 here",
+      "expected": 13
+    },
+    {
+      "input": "👨‍👩‍👧‍👦",
+      "expected": 2
+    },
+    {
+      "input": "🇨🇳🇯🇵",
+      "expected": 4
+    },
+    {
+      "input": "é",
+      "expected": 1
+    },
+    {
+      "input": "äb",
+      "expected": 2
+    },
+    {
+      "input": "tab\there",
+      "expected": 10
+    },
+    {
+      "input": "col1\tcol2\tcol3",
+      "expected": 18
+    },
+    {
+      "input": "\u001b[31mred\u001b[0m",
+      "expected": 3
+    },
+    {
+      "input": "\u001b[1;32mbold green\u001b[0m plain",
+      "expected": 16
+    },
+    {
+      "input": "\u001b]8;;https://example.com\u001b\\link\u001b]8;;\u001b\\",
+      "expected": 4
+    },
+    {
+      "input": "\u001b[38;5;196mx\u001b[0m",
+      "expected": 1
+    },
+    {
+      "input": "ｆｕｌｌｗｉｄｔｈ",
+      "expected": 18
+    },
+    {
+      "input": "①②③",
+      "expected": 3
+    },
+    {
+      "input": "→←↑↓",
+      "expected": 4
+    },
+    {
+      "input": "​zero​width",
+      "expected": 9
+    },
+    {
+      "input": "à́̂",
+      "expected": 1
+    },
+    {
+      "input": "한中mix🇰🇷",
+      "expected": 9
+    }
+  ],
+  "wrap": [
+    {
+      "input": "",
+      "width": 10,
+      "expected": [
+        ""
+      ]
+    },
+    {
+      "input": "hello world",
+      "width": 5,
+      "expected": [
+        "hello",
+        "world"
+      ]
+    },
+    {
+      "input": "abcdefgh ij",
+      "width": 5,
+      "expected": [
+        "abcde",
+        "fgh",
+        "ij"
+      ]
+    },
+    {
+      "input": "中文中文中文",
+      "width": 4,
+      "expected": [
+        "中文",
+        "中文",
+        "中文"
+      ]
+    },
+    {
+      "input": "a b c d e f",
+      "width": 3,
+      "expected": [
+        "a b",
+        "c d",
+        "e f"
+      ]
+    },
+    {
+      "input": "line1\nline2\nline3",
+      "width": 10,
+      "expected": [
+        "line1",
+        "line2",
+        "line3"
+      ]
+    },
+    {
+      "input": "first\nsecond line that is long",
+      "width": 8,
+      "expected": [
+        "first",
+        "second",
+        "line",
+        "that is",
+        "long"
+      ]
+    },
+    {
+      "input": "word1 word2 word3 word4 word5",
+      "width": 12,
+      "expected": [
+        "word1 word2",
+        "word3 word4",
+        "word5"
+      ]
+    },
+    {
+      "input": "supercalifragilisticexpialidocious",
+      "width": 10,
+      "expected": [
+        "supercalif",
+        "ragilistic",
+        "expialidoc",
+        "ious"
+      ]
+    },
+    {
+      "input": "\u001b[31mred text that wraps\u001b[0m",
+      "width": 8,
+      "expected": [
+        "\u001b[31mred text",
+        "\u001b[31mthat",
+        "\u001b[31mwraps\u001b[0m"
+      ]
+    },
+    {
+      "input": "\u001b[31mred\nstill red\u001b[0m",
+      "width": 20,
+      "expected": [
+        "\u001b[31mred",
+        "\u001b[31mstill red\u001b[0m"
+      ]
+    },
+    {
+      "input": "  leading spaces  ",
+      "width": 8,
+      "expected": [
+        "",
+        "leading",
+        "spaces"
+      ]
+    },
+    {
+      "input": "trailing   ",
+      "width": 20,
+      "expected": [
+        "trailing   "
+      ]
+    },
+    {
+      "input": "emoji 😀😀😀 test",
+      "width": 6,
+      "expected": [
+        "emoji",
+        "😀😀😀",
+        "test"
+      ]
+    },
+    {
+      "input": "中文 abc 中文",
+      "width": 7,
+      "expected": [
+        "中文",
+        "abc 中",
+        "文"
+      ]
+    },
+    {
+      "input": "a\tb\tc",
+      "width": 5,
+      "expected": [
+        "a\tb",
+        "\tc"
+      ]
+    },
+    {
+      "input": "punctuation, here. and there!",
+      "width": 10,
+      "expected": [
+        "punctuatio",
+        "n, here.",
+        "and there!"
+      ]
+    },
+    {
+      "input": "x",
+      "width": 1,
+      "expected": [
+        "x"
+      ]
+    },
+    {
+      "input": "日本語のテキストを折り返す",
+      "width": 6,
+      "expected": [
+        "日本語",
+        "のテキ",
+        "ストを",
+        "折り返",
+        "す"
+      ]
+    },
+    {
+      "input": "abcde",
+      "width": 5,
+      "expected": [
+        "abcde"
+      ]
+    },
+    {
+      "input": "abcdef",
+      "width": 5,
+      "expected": [
+        "abcde",
+        "f"
+      ]
+    },
+    {
+      "input": "中文中",
+      "width": 6,
+      "expected": [
+        "中文中"
+      ]
+    }
+  ],
+  "truncate": [
+    {
+      "input": "",
+      "maxWidth": 10,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": ""
+    },
+    {
+      "input": "hello world",
+      "maxWidth": 20,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": "hello world"
+    },
+    {
+      "input": "hello world",
+      "maxWidth": 8,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": "hello\u001b[0m...\u001b[0m"
+    },
+    {
+      "input": "hello world",
+      "maxWidth": 3,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": "\u001b[0m...\u001b[0m"
+    },
+    {
+      "input": "hello world",
+      "maxWidth": 2,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": "\u001b[0m..\u001b[0m"
+    },
+    {
+      "input": "hello world",
+      "maxWidth": 0,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": ""
+    },
+    {
+      "input": "中文中文中文",
+      "maxWidth": 6,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": "中\u001b[0m...\u001b[0m"
+    },
+    {
+      "input": "\u001b[31mred text\u001b[0m",
+      "maxWidth": 5,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": "\u001b[31mre\u001b[0m...\u001b[0m"
+    },
+    {
+      "input": "abc",
+      "maxWidth": 10,
+      "ellipsis": "...",
+      "pad": true,
+      "expected": "abc       "
+    },
+    {
+      "input": "hello world",
+      "maxWidth": 8,
+      "ellipsis": "...",
+      "pad": true,
+      "expected": "hello\u001b[0m...\u001b[0m"
+    },
+    {
+      "input": "abcdef",
+      "maxWidth": 5,
+      "ellipsis": "…",
+      "pad": false,
+      "expected": "abcd\u001b[0m…\u001b[0m"
+    },
+    {
+      "input": "abcdef",
+      "maxWidth": 5,
+      "ellipsis": "",
+      "pad": false,
+      "expected": "abcde\u001b[0m"
+    },
+    {
+      "input": "abcdefghij",
+      "maxWidth": 4,
+      "ellipsis": "--",
+      "pad": false,
+      "expected": "ab\u001b[0m--\u001b[0m"
+    },
+    {
+      "input": "😀😀😀😀",
+      "maxWidth": 5,
+      "ellipsis": "...",
+      "pad": false,
+      "expected": "😀\u001b[0m...\u001b[0m"
+    }
+  ]
+}

@@ -1,4 +1,12 @@
-"""交互式 TUI 模式：输入、渲染、快捷键与扩展 UI。"""
+"""InteractiveMode 的选择器与浮层层。
+
+负责所有以“盖住编辑器”方式呈现的交互：设置、模型、会话树、会话列表、信任、
+登录方式选择器，以及排队消息的编辑与重挂、错误/警告横条、工具输出与思考块的
+展开状态。``show_selector`` 是所有浮层的统一入口。
+
+具体命令实现在 ``interactive_mode.py``，agent 事件与命令分发在
+``interactive_mode_extensions.py``。
+"""
 
 import asyncio
 import os
@@ -25,6 +33,10 @@ from ai.types import AssistantMessage
 from coding_agent.app_config import (
     APP_NAME,
 )
+from coding_agent.core.model_resolution import (
+    find_exact_model_reference_match,
+    resolve_model_scope,
+)
 from coding_agent.core.settings import (
     ProjectTrustStore,
     format_http_idle_timeout_ms,
@@ -32,10 +44,15 @@ from coding_agent.core.settings import (
 )
 from coding_agent.core.workspace import (
     MissingSessionCwdError,
-    find_exact_model_reference_match,
     get_sessions_dir,
-    resolve_model_scope,
     uses_default_session_dir,
+)
+from coding_agent.keybinding_hints import (
+    key_text,
+)
+from coding_agent.theme import (
+    get_available_themes,
+    theme,
 )
 from coding_agent.utils.version import (
     LatestRelease,
@@ -65,15 +82,8 @@ from .components.selectors.settings_selector import SettingsSelectorComponent
 from .components.selectors.tree_selector import FilterMode, TreeSelectorComponent
 from .components.selectors.trust_selector import TrustSelectorComponent
 from .components.selectors.user_message_selector import UserMessageSelectorComponent
-from .components.tool_ui.keybinding_hints import (
-    key_text,
-)
 from .components.tool_ui.tool_execution import (
     ToolExecutionComponent,
-)
-from .theme.theme import (
-    get_available_themes,
-    theme,
 )
 
 if TYPE_CHECKING:

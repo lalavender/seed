@@ -80,6 +80,47 @@ type Block struct {
 	Streaming  bool
 }
 
+// SubagentStatus 是子agent 的运行状态；取值与扩展通道的 status 字段一致。
+type SubagentStatus string
+
+const (
+	SubagentRunning   SubagentStatus = "running"
+	SubagentCompleted SubagentStatus = "completed"
+	SubagentFailed    SubagentStatus = "failed"
+)
+
+// SubagentModel 是子会话使用的模型；Name 只有 live 事件会带，历史列表只给 provider 与 id。
+type SubagentModel struct {
+	Provider string
+	ID       string
+	Name     string
+}
+
+// SubagentState 是一个子agent：元数据加上它自己的会话状态。
+// 子会话与主会话完全同构，因此 State 直接复用同一套 Reduce/Restore 与转录渲染。
+type SubagentState struct {
+	ID            string
+	Description   string
+	Status        SubagentStatus
+	SessionPath   string
+	Error         string
+	ModelProvider string
+	ModelID       string
+	ModelName     string
+	State         SessionState
+}
+
+// SubagentInfo 是历史子会话列表中的一项元数据；Name 是会话名，即任务描述。
+type SubagentInfo struct {
+	ID            string
+	SessionPath   string
+	Name          string
+	Status        SubagentStatus
+	ModelProvider string
+	ModelID       string
+	ModelName     string
+}
+
 // UIRequest 是尚未响应的扩展 UI 请求；当前切片只展示，不发送响应。
 type UIRequest struct {
 	ID      string
@@ -112,6 +153,8 @@ type SessionState struct {
 	ExtensionStatus map[string]string
 	// Notifications 是尚未呈现的扩展 notify 通知；界面取出后清空。
 	Notifications []ExtensionNotice
+	// Subagents 是当前会话的子agent；并行时有多项，按首次出现的顺序排列。
+	Subagents []SubagentState
 	// nextID 为块 ID 计数器；随状态传递，保证流式过程中 ID 不再分配给已删除的块。
 	nextID int
 }
@@ -318,6 +361,44 @@ type ExtensionFailed struct {
 }
 
 func (ExtensionFailed) event() {}
+
+// SubagentEvent 是扩展转发的子agent 事件：元数据加上子会话内部的会话事件。
+// Event 为 nil 时只更新元数据（开始事件与结束事件不带内部事件）；
+// Model 为 nil 表示事件没有携带模型，已有模型信息保持不变。
+type SubagentEvent struct {
+	ID          string
+	Description string
+	Status      SubagentStatus
+	SessionPath string
+	Error       string
+	Model       *SubagentModel
+	Event       Event
+}
+
+func (SubagentEvent) event() {}
+
+// SubagentsDiscovered 是父会话的历史子agent 列表；只补缺失的 ID，不覆盖 live 状态。
+type SubagentsDiscovered struct {
+	Items []SubagentInfo
+}
+
+func (SubagentsDiscovered) event() {}
+
+// SubagentHistoryLoaded 用历史消息还原某个子agent 的转录。
+type SubagentHistoryLoaded struct {
+	ID       string
+	Messages []Message
+}
+
+func (SubagentHistoryLoaded) event() {}
+
+// SubagentHistoryFailed 记录某个历史子agent 加载失败的原因。
+type SubagentHistoryFailed struct {
+	ID    string
+	Error string
+}
+
+func (SubagentHistoryFailed) event() {}
 
 // Interrupted 是本地控制事件：用户中止，不是线路记录。
 type Interrupted struct{}

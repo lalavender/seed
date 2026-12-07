@@ -33,21 +33,21 @@ class CustomEditor(Editor):
         self._handlers["escape"] = handler
 
     @property
-    def onCtrlD(self) -> Callable[[], None] | None:
+    def onCtrlD(self) -> Callable[[], None] | None:  # noqa: N802 - 自定义编辑器 duck-typed 协议属性名
         return self._handlers.get("ctrl_d")
 
     def set_on_ctrl_d(self, handler: Callable[[], None] | None) -> None:
         self._handlers["ctrl_d"] = handler
 
     @property
-    def onPasteImage(self) -> Callable[[], None] | None:
+    def onPasteImage(self) -> Callable[[], None] | None:  # noqa: N802 - 自定义编辑器 duck-typed 协议属性名
         return self._handlers.get("paste_image")
 
     def set_on_paste_image(self, handler: Callable[[], None] | None) -> None:
         self._handlers["paste_image"] = handler
 
     @property
-    def onExtensionShortcut(self) -> Callable[[str], bool] | None:
+    def onExtensionShortcut(self) -> Callable[[str], bool] | None:  # noqa: N802 - 自定义编辑器 duck-typed 协议属性名
         return self._handlers.get("extension_shortcut")
 
     def set_on_extension_shortcut(self, handler: Callable[[str], bool] | None) -> None:

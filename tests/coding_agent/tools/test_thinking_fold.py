@@ -5,7 +5,7 @@ from typing import Any
 from coding_agent.modes.interactive.components.messages.assistant_message import (
     AssistantMessageComponent,
 )
-from coding_agent.modes.interactive.theme.theme import init_theme
+from coding_agent.theme import init_theme
 from coding_agent.utils.text import strip_ansi
 
 

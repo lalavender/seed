@@ -1,4 +1,4 @@
-"""Radius 网关的 OAuth 浏览器与设备码流程。"""
+"""Radius 网关的 OAuth 浏览器与设备码流程."""
 
 import json
 import uuid
@@ -38,11 +38,11 @@ OAUTH_SCOPE = "gateway offline_access"
 OAUTH_DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
 
 
-class RadiusOAuthDiscovery(TypedDict):
+class RadiusOAuthDiscovery(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     authorizationEndpoint: str
 
 
-class DeviceAuthorizationResponse(TypedDict, total=False):
+class DeviceAuthorizationResponse(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     device_code: Required[str]
     user_code: Required[str]
     verification_uri: Required[str]
@@ -50,13 +50,13 @@ class DeviceAuthorizationResponse(TypedDict, total=False):
     interval: float
 
 
-class RadiusOAuthOptions(TypedDict):
+class RadiusOAuthOptions(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     name: str
     gateway: str
 
 
 class OAuthResponseError(Exception):
-    """带 OAuth 错误码（如有）的非 2xx 网关响应。"""
+    """带 OAuth 错误码（如有）的非 2xx 网关响应."""
 
     def __init__(
         self,

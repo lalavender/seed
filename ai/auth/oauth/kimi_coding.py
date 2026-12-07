@@ -1,4 +1,4 @@
-"""Kimi Code 的 OAuth 设备码与刷新流程。"""
+"""Kimi Code 的 OAuth 设备码与刷新流程."""
 
 import math
 from typing import Any, TypedDict
@@ -25,7 +25,7 @@ REQUEST_TIMEOUT_MS = 30 * 1000
 REFRESH_MAX_RETRIES = 3
 
 
-class DeviceAuthorization(TypedDict):
+class DeviceAuthorization(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     deviceCode: str
     userCode: str
     verificationUri: str
@@ -34,7 +34,7 @@ class DeviceAuthorization(TypedDict):
     expiresInSeconds: float
 
 
-class TokenResponse(TypedDict):
+class TokenResponse(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     access: str
     refresh: str
     expires: float

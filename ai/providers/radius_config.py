@@ -1,4 +1,4 @@
-"""Radius 网关在 ``/v1/config`` 发布目录；OAuth 凭据可能内嵌缓存副本，provider 在任何网络访问前恢复它。"""
+"""Radius 网关在 ``/v1/config`` 发布目录；OAuth 凭据可能内嵌缓存副本，provider 在任何网络访问前恢复它."""
 
 import json
 from typing import Any, TypedDict, cast
@@ -13,7 +13,7 @@ DEFAULT_RADIUS_GATEWAY = "https://radius.pi.dev"
 MAX_ERROR_BODY_CHARS = 512
 
 
-class RadiusGatewayModel(TypedDict, total=False):
+class RadiusGatewayModel(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     id: str
     name: str
     reasoning: bool
@@ -24,12 +24,12 @@ class RadiusGatewayModel(TypedDict, total=False):
     maxTokens: int
 
 
-class RadiusGatewayConfig(TypedDict):
+class RadiusGatewayConfig(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     baseUrl: str
     models: list[RadiusGatewayModel]
 
 
-class RadiusOAuthCredential(OAuthCredential, total=False):
+class RadiusOAuthCredential(OAuthCredential, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     gatewayConfig: RadiusGatewayConfig
 
 
@@ -66,7 +66,7 @@ def sanitize_radius_gateway_config(config: Any) -> RadiusGatewayConfig | None:
 
 
 def normalize_radius_gateway_url(value: str) -> str:
-    """补全缺失的 https scheme 并去掉末尾斜杠。"""
+    """补全缺失的 https scheme 并去掉末尾斜杠."""
     return normalize_http_url(value)
 
 

@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable
 from typing import Any, TypedDict
 
+from coding_agent.theme import theme
 from ui.tui import (
     Component,
     Container,
@@ -13,7 +14,6 @@ from ui.tui import (
     truncate_to_width,
 )
 
-from ...theme.theme import theme
 from ..layout.dynamic_border import DynamicBorder
 
 

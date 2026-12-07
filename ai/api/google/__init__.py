@@ -1,4 +1,4 @@
-"""Google 协议适配器组；按 model.api 分派到具体实现。"""
+"""Google 协议适配器组；按 model.api 分派到具体实现."""
 
 from typing import Any, cast
 
@@ -29,7 +29,7 @@ def stream(
     context: TranscriptContext,
     options: StreamOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """按 model.api 启动 Google 协议流式请求。"""
+    """按 model.api 启动 Google 协议流式请求."""
     return cast(
         "AssistantMessageEventStream", _module(model).stream(model, context, options)
     )
@@ -40,7 +40,7 @@ def stream_simple(
     context: TranscriptContext,
     options: SimpleStreamOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """按 model.api 启动 Google 简单流式请求。"""
+    """按 model.api 启动 Google 简单流式请求."""
     return cast(
         "AssistantMessageEventStream",
         _module(model).stream_simple(model, context, options),

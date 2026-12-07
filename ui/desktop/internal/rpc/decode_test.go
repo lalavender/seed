@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -190,6 +191,119 @@ func TestDecodeExtensionStatus(t *testing.T) {
 	}
 }
 
+func TestDecodeSubagentEvent(t *testing.T) {
+	startLine := `{"type":"extension_ui_request","id":"e1","method":"customEvent","customType":"subagent","payload":{"id":"sub-abc","description":"inspect the auth flow","status":"running","sessionPath":"/tmp/sessions/sub-abc.jsonl","model":{"provider":"anthropic","id":"claude-x","name":"Claude X"}}}`
+	rec, err := DecodeLine([]byte(startLine))
+	if err != nil {
+		t.Fatalf("解码 subagent 开始事件：%v", err)
+	}
+	if rec.Kind != KindEvent {
+		t.Fatalf("类别 = %q，期望 event", rec.Kind)
+	}
+	got, ok := rec.Event.(domain.SubagentEvent)
+	if !ok {
+		t.Fatalf("事件类型 = %T", rec.Event)
+	}
+	want := domain.SubagentEvent{
+		ID:          "sub-abc",
+		Description: "inspect the auth flow",
+		Status:      domain.SubagentRunning,
+		SessionPath: "/tmp/sessions/sub-abc.jsonl",
+		Model:       &domain.SubagentModel{Provider: "anthropic", ID: "claude-x", Name: "Claude X"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("开始事件 = %+v，期望 %+v", got, want)
+	}
+
+	// 内部 event 是完整会话事件：message_end 复用同一套解码。
+	messageLine := `{"type":"extension_ui_request","id":"e2","method":"customEvent","customType":"subagent","payload":{"id":"sub-abc","status":"running","event":{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"配置在 a.py"}],"stopReason":"stop","timestamp":1764000003200}}}}`
+	rec, err = DecodeLine([]byte(messageLine))
+	if err != nil {
+		t.Fatalf("解码内部消息事件：%v", err)
+	}
+	got = rec.Event.(domain.SubagentEvent)
+	end, ok := got.Event.(domain.MessageEnded)
+	if !ok {
+		t.Fatalf("内部事件类型 = %T，期望 MessageEnded", got.Event)
+	}
+	if end.Message.Role != domain.RoleAssistant || end.Message.Text != "配置在 a.py" {
+		t.Fatalf("内部消息 = %+v", end.Message)
+	}
+	if got.Description != "" {
+		t.Fatalf("内部事件不应带描述：%+v", got)
+	}
+	if got.Model != nil {
+		t.Fatalf("没有 model 的事件不应带模型：%+v", got.Model)
+	}
+
+	// 工具事件同样得到领域事件。
+	toolLine := `{"type":"extension_ui_request","id":"e3","method":"customEvent","customType":"subagent","payload":{"id":"sub-abc","status":"running","event":{"type":"tool_execution_start","toolCallId":"call-1","toolName":"bash","args":{"command":"go test ./..."}}}}`
+	rec, err = DecodeLine([]byte(toolLine))
+	if err != nil {
+		t.Fatalf("解码内部工具事件：%v", err)
+	}
+	got = rec.Event.(domain.SubagentEvent)
+	tool, ok := got.Event.(domain.ToolExecutionStarted)
+	if !ok {
+		t.Fatalf("内部事件类型 = %T，期望 ToolExecutionStarted", got.Event)
+	}
+	if tool.ToolName != "bash" || tool.Args != "go test ./..." {
+		t.Fatalf("内部工具事件 = %+v", tool)
+	}
+
+	doneLine := `{"type":"extension_ui_request","id":"e4","method":"customEvent","customType":"subagent","payload":{"id":"sub-abc","status":"completed","sessionPath":"/tmp/sub-abc.jsonl"}}`
+	rec, err = DecodeLine([]byte(doneLine))
+	if err != nil {
+		t.Fatalf("解码 subagent 完成：%v", err)
+	}
+	got = rec.Event.(domain.SubagentEvent)
+	if got.Status != domain.SubagentCompleted || got.SessionPath != "/tmp/sub-abc.jsonl" || got.Event != nil {
+		t.Fatalf("完成事件 = %+v", got)
+	}
+
+	failedLine := `{"type":"extension_ui_request","id":"e5","method":"customEvent","customType":"subagent","payload":{"id":"sub-abc","status":"failed","error":"子agent执行失败：模型缺失"}}`
+	rec, err = DecodeLine([]byte(failedLine))
+	if err != nil {
+		t.Fatalf("解码 subagent 失败：%v", err)
+	}
+	got = rec.Event.(domain.SubagentEvent)
+	if got.Status != domain.SubagentFailed || got.Error != "子agent执行失败：模型缺失" {
+		t.Fatalf("失败事件 = %+v", got)
+	}
+}
+
+// TestDecodeSubagentPayloadErrors 覆盖非法 payload：缺 id、非法 status、非法内部事件。
+func TestDecodeSubagentPayloadErrors(t *testing.T) {
+	lines := []string{
+		// 缺少 id
+		`{"type":"extension_ui_request","id":"e1","method":"customEvent","customType":"subagent","payload":{"status":"running"}}`,
+		// status 不在 running/completed/failed 内
+		`{"type":"extension_ui_request","id":"e2","method":"customEvent","customType":"subagent","payload":{"id":"sub-1","status":"paused"}}`,
+		// 内部 event 不是对象
+		`{"type":"extension_ui_request","id":"e3","method":"customEvent","customType":"subagent","payload":{"id":"sub-1","status":"running","event":3}}`,
+		// 内部 event 是缺 type 的对象
+		`{"type":"extension_ui_request","id":"e4","method":"customEvent","customType":"subagent","payload":{"id":"sub-1","status":"running","event":{}}}`,
+		// 内部消息形状不合法
+		`{"type":"extension_ui_request","id":"e5","method":"customEvent","customType":"subagent","payload":{"id":"sub-1","status":"running","event":{"type":"message_end","message":"bad"}}}`,
+	}
+	for _, line := range lines {
+		if _, err := DecodeLine([]byte(line)); err == nil {
+			t.Fatalf("非法 subagent payload 应报错：%s", line)
+		}
+	}
+
+	// 内部事件不是会话事件（未知类型）时忽略内部事件，元数据仍然生效。
+	line := `{"type":"extension_ui_request","id":"e6","method":"customEvent","customType":"subagent","payload":{"id":"sub-1","status":"running","event":{"type":"future_event","foo":1}}}`
+	rec, err := DecodeLine([]byte(line))
+	if err != nil {
+		t.Fatalf("未知内部事件类型不应报错：%v", err)
+	}
+	ev, ok := rec.Event.(domain.SubagentEvent)
+	if !ok || ev.ID != "sub-1" || ev.Event != nil {
+		t.Fatalf("未知内部事件的处理不符：%+v", rec.Event)
+	}
+}
+
 func TestDecodeErrors(t *testing.T) {
 	records := decodeAll(t, "errors")
 	if len(records) != 2 {
@@ -214,6 +328,26 @@ func TestDecodeHelloAndListSessions(t *testing.T) {
 	sessions := decodeAll(t, "list_sessions")
 	if len(sessions) != 1 || len(sessions[0].Response.Data) == 0 {
 		t.Fatalf("list_sessions 响应 = %+v", sessions)
+	}
+}
+
+// TestHelloCommandsAreKnown 确认 hello 命令表与 requests 表同步：
+// 服务端声明的每个命令，桌面端都按请求识别，不会误当成事件。
+func TestHelloCommandsAreKnown(t *testing.T) {
+	records := decodeAll(t, "hello")
+	var data struct {
+		Commands []string `json:"commands"`
+	}
+	if err := json.Unmarshal(records[0].Response.Data, &data); err != nil {
+		t.Fatalf("解码 hello 命令表：%v", err)
+	}
+	if len(data.Commands) == 0 {
+		t.Fatal("hello 没有命令表")
+	}
+	for _, command := range data.Commands {
+		if !requests[command] {
+			t.Fatalf("requests 表缺少命令 %q", command)
+		}
 	}
 }
 
@@ -255,6 +389,8 @@ func TestDecodeUnknownIgnored(t *testing.T) {
 	for _, line := range []string{
 		`{"type":"future_event","foo":1}`,
 		`{"type":"future_request","id":"1"}`,
+		// 未知 customType 是扩展广播事件，不是待响应请求。
+		`{"type":"extension_ui_request","id":"c1","method":"customEvent","customType":"future","payload":{}}`,
 	} {
 		rec, err := DecodeLine([]byte(line))
 		if err != nil {

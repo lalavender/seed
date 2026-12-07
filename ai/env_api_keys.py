@@ -1,4 +1,4 @@
-"""从环境变量解析 API key。"""
+"""从环境变量解析 API key."""
 
 import os
 from pathlib import Path
@@ -118,7 +118,7 @@ def get_api_key_env_vars(provider: str) -> list[str] | None:
 def find_env_keys(
     provider: KnownProvider | str, env: ProviderEnv | None = None
 ) -> list[str] | None:
-    """查找可为 provider 提供 API key 的已配置环境变量。
+    """查找可为 provider 提供 API key 的已配置环境变量.
 
     只报告实际的 API key 变量；AWS profile、AWS IAM 凭据和 Google ADC 等环境凭据来源不包括在内。
     """
@@ -132,7 +132,7 @@ def find_env_keys(
 def get_env_api_key(
     provider: KnownProvider | str, env: ProviderEnv | None = None
 ) -> str | None:
-    """从已知环境变量（如 ``OPENAI_API_KEY``）获取 provider 的 API key。
+    """从已知环境变量（如 ``OPENAI_API_KEY``）获取 provider 的 API key.
 
     绝不返回 OAuth token。
     """

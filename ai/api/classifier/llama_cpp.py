@@ -1,4 +1,4 @@
-"""使用 llama.cpp ``llama-server`` 提供的 chat 模型进行分类。模型从不生成答案：每个问题变成 chat prompt，可能的答案是单 token 标签，答案是对这些标签 token 采样前对数概率做 softmax。"""
+"""使用 llama.cpp ``llama-server`` 提供的 chat 模型进行分类。模型从不生成答案：每个问题变成 chat prompt，可能的答案是单 token 标签，答案是对这些标签 token 采样前对数概率做 softmax."""
 
 import asyncio
 import json
@@ -53,7 +53,7 @@ SYSTEM_PROMPT = (
 
 
 class LabeledQuestion(TypedDict):
-    """为模型渲染的一个问题。"""
+    """为模型渲染的一个问题."""
 
     # user 消息内容：状态、问题及其答案标签。
     content: str
@@ -68,7 +68,7 @@ def is_record(value: Any) -> TypeGuard[dict[str, Any]]:
 
 
 def llama_server_root(base_url: str) -> str:
-    """server 根地址：seed 的 llama.cpp 模型使用 OpenAI 兼容的 ``/v1`` URL。"""
+    """server 根地址：seed 的 llama.cpp 模型使用 OpenAI 兼容的 ``/v1`` URL."""
     root = base_url.rstrip("/")
     return root.removesuffix("/v1")
 
@@ -78,7 +78,7 @@ def _render_state(state: dict[str, Any]) -> str:
 
 
 def question_labels(question: ClassifierQuestion) -> dict[str, list[str]]:
-    """问题的答案标签及其对应的键。"""
+    """问题的答案标签及其对应的键."""
     if question["type"] == "choice":
         keys = list(question["criteria"].keys())
         if len(keys) < 2 or len(keys) > len(CHOICE_LABELS):
@@ -101,7 +101,7 @@ def question_labels(question: ClassifierQuestion) -> dict[str, list[str]]:
 
 
 def render_task(question: ClassifierQuestion, labels: list[str] | None) -> str:
-    """问题和选项。``labels`` 把答案标签放在 choice 选项上。"""
+    """问题和选项。``labels`` 把答案标签放在 choice 选项上."""
     head = f"Question: {question['instructions']}"
     if question["type"] == "choice":
         lines = []
@@ -137,7 +137,7 @@ def answer_instruction(question: ClassifierQuestion) -> str:
 
 
 def render_overview(context: ClassifierContext) -> str:
-    """请求中的每个问题，不带答案标签。"""
+    """请求中的每个问题，不带答案标签."""
     questions = list(context["questions"].values())
     intro = (
         "Task: answer the following question about the state."
@@ -150,7 +150,7 @@ def render_overview(context: ClassifierContext) -> str:
 
 
 def render_question(context: ClassifierContext, id: str) -> LabeledQuestion:
-    """把请求中的一个问题写成 user 消息，并选出它的标签。"""
+    """把请求中的一个问题写成 user 消息，并选出它的标签."""
     question = context["questions"].get(id)
     if question is None:
         raise RuntimeError(f"Unknown question: {id}")
@@ -167,7 +167,7 @@ def render_question(context: ClassifierContext, id: str) -> LabeledQuestion:
 
 
 def label_probabilities(logprobs: list[float], temperature: float) -> list[float]:
-    """将标签对数概率除以 ``temperature`` 后做 softmax。"""
+    """将标签对数概率除以 ``temperature`` 后做 softmax."""
     scaled = [logprob / temperature for logprob in logprobs]
     peak = max(scaled)
     weights = [math.exp(value - peak) for value in scaled]
@@ -176,7 +176,7 @@ def label_probabilities(logprobs: list[float], temperature: float) -> list[float
 
 
 def peak_confidence(probabilities: list[float]) -> float:
-    """TypeSafe 文档中的 choice 置信度，``(n * peak - 1) / (n - 1)``。"""
+    """TypeSafe 文档中的 choice 置信度，``(n * peak - 1) / (n - 1)``."""
     count = len(probabilities)
     peak = max(probabilities)
     return min(1.0, max(0.0, (count * peak - 1) / (count - 1)))
@@ -187,7 +187,7 @@ def answer_from_probabilities(
     keys: list[str],
     probabilities: list[float],
 ) -> ClassifierAnswer:
-    """按 ``keys`` 的顺序把标签概率转换为公开答案。"""
+    """按 ``keys`` 的顺序把标签概率转换为公开答案."""
     if question["type"] == "bool":
         return {"type": "bool", "probability": probabilities[keys.index("true")]}
     confidence = peak_confidence(probabilities)
@@ -308,7 +308,7 @@ async def tokenize(request: _RequestContext, content: str) -> list[int]:
                 "add_special": False,
                 "parse_special": False,
             },
-            False,
+            observe=False,
         )
     )
 
@@ -320,7 +320,7 @@ _label_token_cache: dict[str, asyncio.Future[int | None]] = {}
 
 
 async def resolve_label_token(request: _RequestContext, label: str) -> int | None:
-    """模型在回复开头为 ``label`` 输出的 token。"""
+    """模型在回复开头为 ``label`` 输出的 token."""
     newline, with_label = await asyncio.gather(
         tokenize(request, "\n"), tokenize(request, f"\n{label}")
     )
@@ -373,7 +373,7 @@ async def render_prompt(request: _RequestContext, content: str) -> str:
             ],
             "chat_template_kwargs": {"enable_thinking": False},
         },
-        False,
+        observe=False,
     )
     if not is_record(body) or not isinstance(body.get("prompt"), str):
         raise RuntimeError(f"{LABEL} did not return a prompt")
@@ -389,7 +389,7 @@ async def next_token_logprobs(
     tokens: list[int],
     depth: int,
 ) -> list[float | None]:
-    """``tokens`` 在下一位置的对数概率；超出前 ``depth`` 时为 None。"""
+    """``tokens`` 在下一位置的对数概率；超出前 ``depth`` 时为 None."""
     body = await post(
         request,
         "/completion",
@@ -402,7 +402,7 @@ async def next_token_logprobs(
             "cache_prompt": True,
             "temperature": 0,
         },
-        True,
+        observe=True,
     )
     first = (
         body["completion_probabilities"][0]
@@ -470,7 +470,7 @@ async def classify(
     context: ClassifierContext,
     options: ClassifierOptions | None = None,
 ) -> ClassifierResult:
-    """通过读取 llama-server 上答案标签的下一 token 概率进行分类。"""
+    """通过读取 llama-server 上答案标签的下一 token 概率进行分类."""
     options = options or {}
     output: ClassifierResult = {
         "api": model["api"],

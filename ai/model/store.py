@@ -1,4 +1,4 @@
-"""模型目录持久化。"""
+"""模型目录持久化."""
 
 import copy
 from typing import Any, NotRequired, Protocol, TypedDict
@@ -6,7 +6,7 @@ from typing import Any, NotRequired, Protocol, TypedDict
 from ..utils.abort import AbortSignal
 
 
-class ModelsStoreEntry(TypedDict):
+class ModelsStoreEntry(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # 持久化的所有类型模型。
     models: list[Any]
     # 远程目录 Last-Modified 头的 Unix 时间戳。
@@ -18,12 +18,12 @@ class ModelsStoreEntry(TypedDict):
     etag: NotRequired[str]
 
 
-class ModelsStoreOperationOptions(TypedDict, total=False):
+class ModelsStoreOperationOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     signal: AbortSignal
 
 
 class ModelsStore(Protocol):
-    """按 provider ID 键控的持久化模型目录。"""
+    """按 provider ID 键控的持久化模型目录."""
 
     async def read(
         self, provider_id: str, options: ModelsStoreOperationOptions | None = None
@@ -42,7 +42,7 @@ class ModelsStore(Protocol):
 
 
 class InMemoryModelsStore(ModelsStore):
-    """进程本地存储；读取和写入时复制条目。"""
+    """进程本地存储；读取和写入时复制条目."""
 
     def __init__(self) -> None:
         self._entries: dict[str, ModelsStoreEntry] = {}

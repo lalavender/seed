@@ -1,4 +1,4 @@
-"""Azure OpenAI Responses 适配器。复用共享的 Responses 转换和流归一化；Azure 特有部分是端点/部署解析和错误格式化。"""
+"""Azure OpenAI Responses 适配器。复用共享的 Responses 转换和流归一化；Azure 特有部分是端点/部署解析和错误格式化."""
 
 from dataclasses import dataclass
 from typing import Any, Literal, cast
@@ -41,7 +41,7 @@ AZURE_TOOL_CALL_PROVIDERS = {"openai", "openai-codex", "opencode", "azure"}
 OPENAI_RESPONSES_MIN_OUTPUT_TOKENS = 16
 
 
-class AzureOpenAIResponsesOptions(AzureEndpointOptions, total=False):
+class AzureOpenAIResponsesOptions(AzureEndpointOptions, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     reasoningEffort: Literal["minimal", "low", "medium", "high", "xhigh", "max"]
     toolChoice: str | dict[str, Any]
     reasoningSummary: Literal["auto", "detailed", "concise"] | None
@@ -49,6 +49,8 @@ class AzureOpenAIResponsesOptions(AzureEndpointOptions, total=False):
 
 @dataclass
 class AzureClientConfig:
+    """按请求解析出的 Azure 资源参数，供构造客户端与 URL 使用."""
+
     api_key: str
     base_url: str
     api_version: str
@@ -199,13 +201,15 @@ def stream(
     context: TranscriptContext,
     options: AzureOpenAIResponsesOptions | None = None,
 ) -> AssistantMessageEventStream:
-    """使用 Azure OpenAI Responses API 生成响应。"""
+    """使用 Azure OpenAI Responses API 生成响应."""
     options = options or {}
     normalized_context = resolve_transcript(
         context, (model.get("compat") or {}).get("supportsMidConvoSystemMessages")
     )
 
-    async def prepare(output: AssistantMessage) -> ResponsesRequest:
+    async def prepare(
+        output: AssistantMessage,  # noqa: ARG001 - 回调签名要求本参数，调用方按位置传入，实现方不使用
+    ) -> ResponsesRequest:
         deployment_name = resolve_deployment_name(
             cast("dict[str, str]", model), options
         )

@@ -1,4 +1,4 @@
-"""通过 OpenRouter 的 chat completions 端点生成图片。上游调用 OpenAI SDK；此移植用 ``httpx`` 发送相同 JSON 请求体。"""
+"""通过 OpenRouter 的 chat completions 端点生成图片。上游调用 OpenAI SDK；此移植用 ``httpx`` 发送相同 JSON 请求体."""
 
 import re
 import time
@@ -159,7 +159,7 @@ def build_headers(
     options_headers: ProviderHeaders | None = None,
     identity: Any = None,
 ) -> dict[str, str]:
-    """OpenAI 客户端默认请求头：身份、模型、然后请求头（None 表示抑制）。"""
+    """OpenAI 客户端默认请求头：身份、模型、然后请求头（None 表示抑制）."""
     merged = provider_headers_to_record(
         get_identity_headers(model, identity), model.get("headers"), options_headers
     )

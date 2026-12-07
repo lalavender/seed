@@ -6,6 +6,8 @@ from collections.abc import Awaitable, Callable
 from typing import TypedDict
 
 from ai import Model
+from coding_agent.keybinding_hints import key_text
+from coding_agent.theme import theme
 from ui.tui import (
     Container,
     Focusable,
@@ -19,9 +21,7 @@ from ui.tui import (
 )
 
 from ...model_search import get_model_search_text
-from ...theme.theme import theme
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import key_text
 
 # EnabledIds: None = all enabled (no filter), list[str] = explicit ordered list
 EnabledIds = list[str] | None
@@ -88,7 +88,7 @@ def get_sorted_ids(enabled_ids: EnabledIds, all_ids: list[str]) -> list[str]:
     return [*enabled_ids, *[id for id in all_ids if id not in enabled_set]]
 
 
-class ModelItem(TypedDict):
+class ScopedModelItem(TypedDict):
     fullId: str
     model: Model
     enabled: bool
@@ -121,7 +121,7 @@ class ScopedModelsSelectorComponent(Container, Focusable):
         self.modelsById: dict[str, Model] = {}
         self.all_ids: list[str] = []
         self.enabled_ids: EnabledIds = None
-        self.filtered_items: list[ModelItem] = []
+        self.filtered_items: list[ScopedModelItem] = []
         self.selected_index = 0
 
         for model in config.get("allModels") or []:
@@ -173,9 +173,9 @@ class ScopedModelsSelectorComponent(Container, Focusable):
         self.add_child(DynamicBorder())
         self.update_list()
 
-    def build_items(self) -> list[ModelItem]:
+    def build_items(self) -> list[ScopedModelItem]:
         # Filter out IDs that no longer have a corresponding model (e.g., after logout)
-        items: list[ModelItem] = []
+        items: list[ScopedModelItem] = []
         for id in get_sorted_ids(self.enabled_ids, self.all_ids):
             model = self.modelsById.get(id)
             if model is None:

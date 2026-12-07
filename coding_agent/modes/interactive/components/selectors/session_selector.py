@@ -10,7 +10,9 @@ from collections.abc import Awaitable, Callable, Coroutine
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
-from agent.harness.session import SessionInfo
+from agent.harness.session import SessionInfo, read_session_header
+from coding_agent.keybinding_hints import key_hint, key_text
+from coding_agent.theme import theme
 from coding_agent.utils.async_utils import start_background
 from ui.tui import (
     Component,
@@ -26,9 +28,7 @@ from ui.tui import (
 
 from .....core.workspace import KeybindingsManager
 from .....utils.paths import canonicalize_path as _canonicalize_path
-from ...theme.theme import theme
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import key_hint, key_text
 from .session_selector_search import (
     NameFilter,
     SortMode,
@@ -729,10 +729,67 @@ class SessionList(Component, Focusable):
 SessionsLoader = Callable[..., Awaitable[list[SessionInfo]]]
 
 
+def visible_sessions(sessions: list[SessionInfo]) -> list[SessionInfo]:
+    """只保留用户可见会话：``parentSessionKind`` 非空的是内部子会话，不列出。
+
+    空 kind（fork 分支与旧数据）照常显示；内部子会话只能从创建它的宿主入口进入。
+    """
+    return [session for session in sessions if not session.get("parentSessionKind")]
+
+
+def _child_session_paths(session_path: str) -> list[str]:
+    """返回同目录中把 ``session_path`` 记为父会话的内部子会话文件。
+
+    fork 分支同样写 ``parentSession``，但 kind 为空，因此不参与级联删除。
+    """
+    directory = os.path.dirname(session_path)
+    resolved_parent = os.path.realpath(session_path)
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return []
+    children: list[str] = []
+    for name in names:
+        if not name.endswith(".jsonl"):
+            continue
+        candidate = os.path.join(directory, name)
+        header = read_session_header(candidate)
+        if header is None or not header.get("parentSessionKind"):
+            continue
+        parent_session = header.get("parentSession")
+        if (
+            isinstance(parent_session, str)
+            and os.path.realpath(parent_session) == resolved_parent
+        ):
+            children.append(candidate)
+    return children
+
+
 async def delete_session_file(
     session_path: str,
 ) -> dict[str, object]:
-    """Delete a session file, trying the ``trash`` CLI first, then falling back to unlink."""
+    """删除会话文件：先递归删除它的内部子会话，再删自己。
+
+    优先用 ``trash`` CLI，失败时回退到 ``unlink``。任一子会话删除失败即中止，
+    避免留下指向已删除父会话的孤儿文件。
+    """
+    return await _delete_session_tree(session_path, set())
+
+
+async def _delete_session_tree(
+    session_path: str, visited: set[str]
+) -> dict[str, object]:
+    """递归删除一棵会话树的内部实现；``visited`` 防止损坏的父指针形成环。"""
+    resolved = os.path.realpath(session_path)
+    if resolved in visited:
+        return {"ok": True, "method": "skip"}
+    visited.add(resolved)
+
+    for child_path in _child_session_paths(session_path):
+        child_result = await _delete_session_tree(child_path, visited)
+        if not child_result["ok"]:
+            return child_result
+
     # Try `trash` first (if installed)
     trash_args = (
         ["--", session_path] if session_path.startswith("-") else [session_path]
@@ -1063,10 +1120,12 @@ class SessionSelectorComponent(Container, Focusable):
             self.request_render()
 
         try:
-            sessions = await (
-                self.current_sessions_loader(on_progress)
-                if scope == "current"
-                else self.all_sessions_loader(on_progress)
+            sessions = visible_sessions(
+                await (
+                    self.current_sessions_loader(on_progress)
+                    if scope == "current"
+                    else self.all_sessions_loader(on_progress)
+                )
             )
 
             if scope == "current":

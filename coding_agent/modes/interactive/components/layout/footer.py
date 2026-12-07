@@ -5,7 +5,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from coding_agent.env import experimental_features_enabled
-from coding_agent.modes.interactive.theme.theme import theme
+from coding_agent.theme import theme
 from ui.tui import Component, truncate_to_width, visible_width
 
 if TYPE_CHECKING:

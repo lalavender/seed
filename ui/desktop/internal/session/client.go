@@ -114,12 +114,21 @@ type ForkMessage struct {
 	Text    string
 }
 
-// Entry 是侧栏启动时发现的会话元数据。
+// Entry 是会话元数据。ParentSessionKind 是父会话关系种类的自由字符串：
+// 空表示用户可见分支（fork 与旧数据），非空表示内部子会话。
+// 客户端不解释具体取值，只按空/非空区分。
 type Entry struct {
-	ID       string
-	Path     string
-	Title    string
-	Modified time.Time
+	ID                string
+	Path              string
+	Title             string
+	ParentSessionPath string
+	ParentSessionKind string
+	// Status 是会话状态，由最后一条 assistant 的停止原因推断。
+	Status string
+	// ModelProvider/ModelID 是会话最后使用的模型；缺失时为空。
+	ModelProvider string
+	ModelID       string
+	Modified      time.Time
 }
 
 // Catalog 列出一个工作区的历史会话，按最近修改降序。
@@ -131,6 +140,8 @@ type Client interface {
 	Attach(ctx context.Context) (Snapshot, error)
 	// Prompt 发送一条用户消息；事件通过 Events 返回。
 	Prompt(ctx context.Context, p Prompt) error
+	// Steer 生成中发送一条 steering 消息：当前回合结束后、下次模型请求前投递。
+	Steer(ctx context.Context, p Prompt) error
 	// Abort 中止当前生成。
 	Abort(ctx context.Context) error
 	// SetModel 切换模型。
@@ -149,6 +160,10 @@ type Client interface {
 	AddSkill(ctx context.Context, scope, sourcePath string) (PluginList, error)
 	// Rename 设置会话名称。
 	Rename(ctx context.Context, name string) error
+	// ListSessions 返回当前会话目录下的会话元数据，含父会话关系、状态与模型。
+	ListSessions(ctx context.Context) ([]Entry, error)
+	// SessionMessages 读取另一个会话（如历史子会话）的消息；sessionPath 是它的会话文件。
+	SessionMessages(ctx context.Context, sessionPath string) ([]domain.Message, error)
 	// Stats 返回当前上下文用量。
 	Stats(ctx context.Context) (ContextUsage, error)
 	// Compact 手动压缩当前会话上下文；instructions 可为空。

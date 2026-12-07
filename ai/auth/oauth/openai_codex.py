@@ -1,4 +1,4 @@
-"""OpenAI Codex OAuth 流程。"""
+"""OpenAI Codex OAuth 流程."""
 
 import base64
 import binascii
@@ -45,32 +45,34 @@ SCOPE = "openid profile email offline_access"
 JWT_CLAIM_PATH = "https://api.openai.com/auth"
 
 
-class OAuthToken(TypedDict):
+class OAuthToken(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     access: str
     refresh: str
     expires: float
 
 
-class DeviceAuthInfo(TypedDict):
+class DeviceAuthInfo(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     deviceAuthId: str
     userCode: str
     intervalSeconds: float
 
 
-class DeviceTokenSuccess(TypedDict):
+class DeviceTokenSuccess(TypedDict):  # noqa: D101 - TypedDict 及子类，字段名即文档
     authorizationCode: str
     codeVerifier: str
 
 
-class CodexCredential(OAuthCredential):
+class CodexCredential(OAuthCredential):  # noqa: D101 - TypedDict 及子类，字段名即文档
     accountId: str
 
 
 def create_state() -> str:
+    """生成一次授权用的随机 state，用于回调时校验请求来源."""
     return secrets.token_bytes(16).hex()
 
 
 def decode_jwt(token: str) -> dict[str, Any] | None:
+    """解出 JWT 载荷；结构不合法或是空值时返回 None，不抛错."""
     try:
         parts = token.split(".")
         if len(parts) != 3:
@@ -93,6 +95,7 @@ async def fetch_with_login_cancellation(
     headers: dict[str, str] | None = None,
     signal: AbortSignal,
 ) -> Any:
+    """发请求并允许登录流程被中止；中止时抛错而不是静默返回."""
     try:
         return await request(
             method,
@@ -109,6 +112,7 @@ async def fetch_with_login_cancellation(
 
 
 async def read_token_response(response: Any, operation: str) -> OAuthToken:
+    """读取 token 响应；失败时抛错并带上状态码与响应文本."""
     if not response.ok:
         raise RuntimeError(
             f"OpenAI Codex token {operation} failed ({response.status}): "
@@ -132,6 +136,7 @@ async def read_token_response(response: Any, operation: str) -> OAuthToken:
 async def exchange_authorization_code(
     code: str, verifier: str, redirect_uri: str, signal: AbortSignal
 ) -> OAuthToken:
+    """用授权码换取 token；失败时抛错而不是返回空凭据."""
     response = await fetch_with_login_cancellation(
         "POST",
         TOKEN_URL,
@@ -149,6 +154,7 @@ async def exchange_authorization_code(
 
 
 async def refresh_access_token(refresh_token: str, signal: AbortSignal) -> OAuthToken:
+    """用 refresh token 换新的访问 token；可被中止."""
     try:
         response = await request(
             "POST",
@@ -167,6 +173,7 @@ async def refresh_access_token(refresh_token: str, signal: AbortSignal) -> OAuth
 
 
 async def start_open_ai_codex_device_auth(signal: AbortSignal) -> DeviceAuthInfo:
+    """发起设备码流程并返回设备码与轮询所需信息."""
     response = await fetch_with_login_cancellation(
         "POST",
         DEVICE_USER_CODE_URL,
@@ -216,7 +223,10 @@ async def start_open_ai_codex_device_auth(signal: AbortSignal) -> DeviceAuthInfo
 async def poll_open_ai_codex_device_auth(
     device: DeviceAuthInfo, signal: AbortSignal
 ) -> DeviceTokenSuccess:
+    """按设备码轮询直到拿到 token；complete/failed/slow_down 三种结果都处理."""
+
     async def poll() -> Any:
+        """执行一次设备码轮询请求."""
         response = await fetch_with_login_cancellation(
             "POST",
             DEVICE_TOKEN_URL,
@@ -281,6 +291,7 @@ async def poll_open_ai_codex_device_auth(
 
 
 async def create_authorization_flow(originator: str = "seed") -> dict[str, str]:
+    """构造授权链接与 state；各字段按 provider 要求编码."""
     pkce = generate_pkce()
     state = create_state()
     params = urlencode(
@@ -305,6 +316,7 @@ async def create_authorization_flow(originator: str = "seed") -> dict[str, str]:
 
 
 def get_account_id(access_token: str) -> str | None:
+    """从访问 token 取账号 ID；取不到返回 None，由调用方决定是否失败."""
     payload = decode_jwt(access_token)
     auth = payload.get(JWT_CLAIM_PATH) if payload else None
     account_id = auth.get("chatgpt_account_id") if isinstance(auth, dict) else None
@@ -312,6 +324,7 @@ def get_account_id(access_token: str) -> str | None:
 
 
 def credentials_from_token(token: OAuthToken) -> CodexCredential:
+    """把 token 转成凭据；缺账号 ID 时抛错，避免带着坏凭据继续."""
     account_id = get_account_id(token["access"])
     if not account_id:
         raise RuntimeError("Failed to extract accountId from token")
@@ -327,6 +340,7 @@ def credentials_from_token(token: OAuthToken) -> CodexCredential:
 async def exchange_authorization_code_for_credentials(
     code: str, verifier: str, redirect_uri: str, signal: AbortSignal
 ) -> CodexCredential:
+    """换取授权码并直接整理成凭据."""
     return credentials_from_token(
         await exchange_authorization_code(code, verifier, redirect_uri, signal)
     )
@@ -335,6 +349,7 @@ async def exchange_authorization_code_for_credentials(
 async def login_open_ai_codex_device_code(
     interaction: ProviderAuthInteraction, _options: LoginOptions | None = None
 ) -> CodexCredential:
+    """走完整的设备码登录，并把中间的设备码事件推给界面."""
     device = await start_open_ai_codex_device_auth(interaction.signal)
     event: AuthDeviceCodeEvent = {
         "type": "device_code",
@@ -358,6 +373,7 @@ async def login_open_ai_codex_device_code(
 async def login_open_ai_codex(
     interaction: ProviderAuthInteraction, options: LoginOptions | None = None
 ) -> CodexCredential:
+    """走浏览器回调式登录；回调端口被占用时回退到备选方案."""
     flow = await create_authorization_flow((options or {}).get("agentName") or "seed")
     # 端口 1455 与 Codex CLI 共享；被占用时回退到
     # 粘贴重定向 URL。
@@ -418,12 +434,14 @@ async def login_open_ai_codex(
 async def refresh_open_ai_codex_token(
     refresh_token: str, signal: AbortSignal
 ) -> CodexCredential:
+    """刷新 token 并整理成凭据."""
     return credentials_from_token(await refresh_access_token(refresh_token, signal))
 
 
 async def _login(
     interaction: ProviderAuthInteraction, options: LoginOptions | None = None
 ) -> OAuthCredential:
+    """按调用方选择的方式执行登录，供上层统一入口复用."""
     method = await interaction.prompt(
         {
             "type": "select",
@@ -448,14 +466,17 @@ async def _login(
 
 
 async def _refresh(credential: OAuthCredential, signal: AbortSignal) -> OAuthCredential:
+    """刷新凭据；失败时抛错而不是返回旧凭据."""
     return await refresh_open_ai_codex_token(credential["refresh"], signal)
 
 
 async def _to_auth(credential: OAuthCredential) -> ModelAuth:
+    """把凭据转成模型鉴权信息，供后续请求使用."""
     return {"apiKey": credential["access"]}
 
 
 async def _identity(code: str) -> str:
+    """用授权码换取该账号的标识，用于区分多个登录账号."""
     return code
 
 

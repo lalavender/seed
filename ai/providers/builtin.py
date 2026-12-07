@@ -1,4 +1,4 @@
-"""内置 provider 的声明式注册表。
+"""内置 provider 的声明式注册表.
 
 协议实现与鉴权差异集中在这里；模型目录统一由 :mod:`ai.utils.model_support`
 从 ``data/*.json`` 惰性加载。Radius 因有动态目录和自定义工厂，单独保留。
@@ -52,7 +52,7 @@ type ClassifiersLoader = Callable[[], dict[str, ProviderClassifier]]
 
 
 def _module(name: str) -> Any:
-    """按需导入 ``ai.api.<name>``；调用发生在构造 provider 时。"""
+    """按需导入 ``ai.api.<name>``；调用发生在构造 provider 时."""
     return import_module(f"ai.api.{name}")
 
 
@@ -110,7 +110,7 @@ def _images(entries: dict[str, str]) -> ImagesLoader:
 
 @dataclass(frozen=True)
 class OAuthSpec:
-    """声明式 OAuth 登录配置。"""
+    """声明式 OAuth 登录配置."""
 
     name: str
     load: OAuthLoader
@@ -120,7 +120,7 @@ class OAuthSpec:
 
 @dataclass(frozen=True)
 class ProviderSpec:
-    """一个内置 provider 的元数据、鉴权、模型类型和协议实现。"""
+    """一个内置 provider 的元数据、鉴权、模型类型和协议实现."""
 
     id: str
     name: str
@@ -628,7 +628,7 @@ def _models_for(spec: ProviderSpec) -> list[Any]:
 
 
 def build_provider(spec: ProviderSpec) -> Provider:
-    """按声明构造 provider；模型目录按需加载。"""
+    """按声明构造 provider；模型目录按需加载."""
     # 延迟到构造时导入，避免 ``import ai.providers.all`` 加载 asyncio 与鉴权栈。
     from ..model.registry import CreateProviderOptions, create_provider
 
@@ -648,7 +648,7 @@ def build_provider(spec: ProviderSpec) -> Provider:
 
 
 def get_builtin_provider(provider_id: str) -> Provider | None:
-    """按 ID 构造一个内置 provider；``radius`` 使用其动态工厂。"""
+    """按 ID 构造一个内置 provider；``radius`` 使用其动态工厂."""
     if provider_id == "radius":
         from .radius import radius_provider
 
@@ -658,12 +658,12 @@ def get_builtin_provider(provider_id: str) -> Provider | None:
 
 
 def get_builtin_providers() -> list[str]:
-    """按稳定顺序列出内置 provider ID。"""
+    """按稳定顺序列出内置 provider ID."""
     return list(BUILTIN_PROVIDER_IDS)
 
 
 def builtin_providers() -> list[Provider]:
-    """所有内置 provider，每次重新构造。"""
+    """所有内置 provider，每次重新构造."""
     providers: list[Provider] = []
     for provider_id in BUILTIN_PROVIDER_IDS:
         provider = get_builtin_provider(provider_id)

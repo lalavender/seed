@@ -4,10 +4,10 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict
 
 from agent import AbortController
-from coding_agent.modes.interactive.theme.theme import Theme
+from coding_agent.keybinding_hints import key_hint
+from coding_agent.theme import Theme
 from ui.tui import CancellableLoader, Container, Loader, Spacer, Text
 
-from ..tool_ui.keybinding_hints import key_hint
 from .dynamic_border import DynamicBorder
 
 if TYPE_CHECKING:

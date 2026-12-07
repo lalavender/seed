@@ -35,6 +35,7 @@ def session_info(
         "messageCount": message_count,
         "firstMessage": "hi",
         "allMessagesText": "hi there",
+        "status": "completed",
     }
 
 
@@ -67,6 +68,9 @@ class TestHelloData(unittest.TestCase):
         self.assertEqual(set(data["commands"]), set(RPC_COMMANDS))
         self.assertIn("list_sessions", data["commands"])
         self.assertIn("set_trust", data["commands"])
+        self.assertIn("get_session_messages", data["commands"])
+        self.assertNotIn("list_subagents", data["commands"])
+        self.assertNotIn("get_subagent_messages", data["commands"])
 
 
 class TestSessionEntries(unittest.TestCase):
@@ -78,11 +82,33 @@ class TestSessionEntries(unittest.TestCase):
 
         self.assertNotIn("allMessagesText", entry)
         self.assertEqual(entry["messageCount"], 7)
+        self.assertEqual(entry["status"], "completed")
+        self.assertNotIn("model", entry)
         self.assertEqual(
             datetime.fromisoformat(entry["modified"]),
             datetime(2026, 11, 24, 10, 30, tzinfo=UTC),
         )
         self.assertEqual(entry.get("firstMessage"), "hi")
+
+    def test_projects_status_and_model(self) -> None:
+        info = session_info("/tmp/talk.jsonl", datetime(2026, 11, 24, 10, tzinfo=UTC))
+        info["status"] = "failed"
+        info["model"] = {"provider": "faux", "id": "faux-1"}
+
+        entry = session_entry(info)
+
+        self.assertEqual(entry["status"], "failed")
+        self.assertEqual(entry["model"], {"provider": "faux", "id": "faux-1"})
+
+    def test_projects_parent_session_kind(self) -> None:
+        info = session_info("/tmp/child.jsonl", datetime(2026, 11, 24, 10, tzinfo=UTC))
+        info["parentSessionPath"] = "/tmp/parent.jsonl"
+        info["parentSessionKind"] = "subagent"
+
+        entry = session_entry(info)
+
+        self.assertEqual(entry["parentSessionPath"], "/tmp/parent.jsonl")
+        self.assertEqual(entry["parentSessionKind"], "subagent")
 
     def test_listing_is_newest_first(self) -> None:
         older = session_info("/tmp/older.jsonl", datetime(2026, 11, 23, tzinfo=UTC))

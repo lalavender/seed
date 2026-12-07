@@ -23,6 +23,7 @@ from .model_access import (
     format_no_models_available_message,
     merge_provider_attribution_headers,
 )
+from .model_resolution import find_initial_model
 from .resources import (
     DefaultResourceLoader,
     DefaultResourceLoaderOptions,
@@ -36,7 +37,6 @@ from .tools import (
 )
 from .workspace import (
     assert_session_cwd_exists,
-    find_initial_model,
     get_default_session_dir,
 )
 

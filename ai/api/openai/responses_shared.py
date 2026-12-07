@@ -1,4 +1,4 @@
-"""OpenAI Responses 适配器（OpenAI、Azure、Codex）共享的消息/工具转换和响应流归一化。"""
+"""OpenAI Responses 适配器（OpenAI、Azure、Codex）共享的消息/工具转换和响应流归一化."""
 
 import asyncio
 import json
@@ -82,7 +82,7 @@ def parse_text_signature(signature: str | None) -> dict[str, Any] | None:
 def convert_tool_result_output(
     model: Model[Api], content: list[TextContent | ImageContent]
 ) -> str | list[dict[str, Any]]:
-    """工具结果输出：字符串，或视觉模型的文本/图片片段。"""
+    """工具结果输出：字符串，或视觉模型的文本/图片片段."""
     text_result = "\n".join(
         block["text"] for block in content if block["type"] == "text"
     )
@@ -108,7 +108,7 @@ def convert_tool_result_output(
     return output
 
 
-class OpenAIResponsesStreamOptions(TypedDict, total=False):
+class OpenAIResponsesStreamOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     onProviderStreamEvent: Callable[..., Any] | None
     serviceTier: str | None
     grammarToolInputProperties: dict[str, str]
@@ -116,7 +116,7 @@ class OpenAIResponsesStreamOptions(TypedDict, total=False):
     applyServiceTierPricing: Callable[[Usage, str | None], None]
 
 
-class ConvertResponsesMessagesOptions(TypedDict, total=False):
+class ConvertResponsesMessagesOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     includeSystemPrompt: bool
     grammarToolInputProperties: dict[str, str]
     # 后续 system 消息是否原地发送；否则会折叠
@@ -130,7 +130,7 @@ class ConvertResponsesMessagesOptions(TypedDict, total=False):
     configurationUpdateEffort: str
 
 
-class ConvertResponsesToolsOptions(TypedDict, total=False):
+class ConvertResponsesToolsOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     strict: bool | None
     supportsStrictMode: bool
     supportsOpenAIGrammarTools: bool
@@ -145,7 +145,7 @@ class ConvertResponsesToolsOptions(TypedDict, total=False):
 def get_responses_tool_support(
     options: dict[str, Any],
 ) -> TranscriptToolSupport:
-    """Responses 传输如何表达工具变更。
+    """Responses 传输如何表达工具变更.
 
     ``additional_tools`` 项会累积：后面的项添加工具并替换之前同名定义，但不能替换顶层工具或移除任何工具。因此每个工具都在 ``additional_tools`` 项中声明，移除则以文本通知。合成的工具搜索只能添加工具。没有会话中途 system 消息时，就没有可锚定的内容。
     """
@@ -182,7 +182,7 @@ def convert_responses_messages(
     allowed_tool_call_providers: set[str],
     options: ConvertResponsesMessagesOptions | None = None,
 ) -> list[dict[str, Any]]:
-    """把对话记录转换为 OpenAI Responses 输入项。"""
+    """把对话记录转换为 OpenAI Responses 输入项."""
     options = options or {}
     normalized_context = resolve_transcript(
         context, options.get("supportsMidConvoSystemMessages")
@@ -595,7 +595,7 @@ def convert_responses_tools(
 
 
 class _Slot:
-    """一个输出槽：thinking/text 块，或带流状态的工具调用。"""
+    """一个输出槽：thinking/text 块，或带流状态的工具调用."""
 
     __slots__ = ("block", "content_index", "input", "type")
 
@@ -637,7 +637,7 @@ def _send_custom_input(
 def append_custom_input(
     block: dict[str, Any], input: dict[str, Any], delta: str
 ) -> str | None:
-    """追加到流式 custom 工具输入；返回匹配的 JSON 片段。"""
+    """追加到流式 custom 工具输入；返回匹配的 JSON 片段."""
     return _send_custom_input(
         block,
         input,
@@ -648,7 +648,7 @@ def append_custom_input(
 def close_custom_input(
     block: dict[str, Any], input: dict[str, Any], final_input: str | None
 ) -> str | None:
-    """用 provider 提供的完整输入关闭 custom 工具输入（如果提供了）。"""
+    """用 provider 提供的完整输入关闭 custom 工具输入（如果提供了）."""
     return _send_custom_input(
         block,
         input,
@@ -688,7 +688,7 @@ async def process_responses_stream(
     model: Model[Api],
     options: OpenAIResponsesStreamOptions | None = None,
 ) -> None:
-    """把 Responses 流事件归一化为 seed assistant 消息事件。"""
+    """把 Responses 流事件归一化为 seed assistant 消息事件."""
     options = options or {}
     saw_terminal_response_event = False
     output_slots: dict[int, _Slot] = {}
@@ -1135,7 +1135,7 @@ async def process_responses_stream(
 
 @dataclass(frozen=True)
 class ResponsesStreamProtocol:
-    """两个 Responses 适配器的差异：API 名、错误文案和错误格式化。"""
+    """两个 Responses 适配器的差异：API 名、错误文案和错误格式化."""
 
     api: Api
     pending_message: str
@@ -1144,7 +1144,7 @@ class ResponsesStreamProtocol:
 
 @dataclass(frozen=True)
 class ResponsesRequest:
-    """一次 Responses 请求的传输参数和流处理选项。"""
+    """一次 Responses 请求的传输参数和流处理选项."""
 
     url: str
     headers: dict[str, str]
@@ -1161,7 +1161,7 @@ def stream_responses(
     protocol: ResponsesStreamProtocol,
     prepare: ResponsesPrepare,
 ) -> AssistantMessageEventStream:
-    """创建 Responses 事件流；适配器只提供传输参数准备函数。"""
+    """创建 Responses 事件流；适配器只提供传输参数准备函数."""
     options = options or {}
     event_stream = AssistantMessageEventStream()
 

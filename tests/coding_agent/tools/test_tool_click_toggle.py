@@ -3,7 +3,7 @@
 from coding_agent.modes.interactive.components.tool_ui.tool_execution import (
     ToolExecutionComponent,
 )
-from coding_agent.modes.interactive.theme.theme import init_theme
+from coding_agent.theme import init_theme
 from ui.tui import TUI
 from ui.tui.terminals.virtual import VirtualTerminal
 
@@ -11,7 +11,7 @@ from ui.tui.terminals.virtual import VirtualTerminal
 def test_tool_block_click_toggles_expanded_state() -> None:
     init_theme("dark")
     component = ToolExecutionComponent(
-        "bash", "call-1", {"command": "echo hi"}, None, None, None, "/tmp"
+        "bash", "call-1", {"command": "echo hi"}, None, None, "/tmp"
     )
     assert component.expanded is False
     row = next(index for index, line in enumerate(component.render(80)) if line.strip())
@@ -26,7 +26,7 @@ def test_tui_dispatches_click_to_tool_block() -> None:
     terminal = VirtualTerminal(80, 24)
     tui = TUI(terminal)
     component = ToolExecutionComponent(
-        "bash", "call-1", {"command": "echo hi"}, None, None, None, "/tmp"
+        "bash", "call-1", {"command": "echo hi"}, None, None, "/tmp"
     )
     tui.add_child(component)
     tui.do_render()

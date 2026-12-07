@@ -1,20 +1,23 @@
 package chat
 
 import (
+	"strconv"
 	"strings"
 
+	"seed-desktop/internal/domain"
 	"seed-desktop/internal/session"
 	"seed-desktop/internal/ui/components"
 
 	myui "github.com/egoist/mygo/ui"
 )
 
-// Header 渲染会话标题、目标徽标与右侧面板开关。
+// Header 渲染会话标题、子agent 与目标徽标、右侧面板开关。
 func Header(c *myui.Context, m components.Model) {
 	myui.Row(c).Padding(10, 24).Gap(2).AlignItems(myui.Center).
 		BorderWidth(0, 0, 1, 0).BorderColor(m.Palette.Border()).Children(func() {
 		myui.Text(c, m.Current.Title).FontSize(16).FontWeight(600).
 			Grow(1).SingleLine()
+		subagentButton(c, m)
 		if m.Current.Goal != "" {
 			goalButton(c, m)
 		}
@@ -26,6 +29,104 @@ func Header(c *myui.Context, m components.Model) {
 			m.Actions.TogglePanel()
 		}
 	})
+}
+
+// subagentButton 是子agent 徽标：一个时直接打开，多个时弹出菜单选择。
+func subagentButton(c *myui.Context, m components.Model) {
+	subs := m.Current.Subagents
+	if len(subs) == 0 {
+		return
+	}
+	p := m.Palette
+	chip := myui.ButtonBase(c).Padding(4, 8).Radius(6).Center().
+		Label("子agent").Tooltip("查看子agent详情")
+	if chip.Hovered() {
+		chip.Background(p.SurfaceHover())
+	}
+	chip.Children(func() {
+		// 描述来自扩展，限制宽度避免长文案挤掉右侧按钮。
+		myui.Text(c, subagentBadgeText(subs)).FontSize(11).FontWeight(600).
+			SingleLine().MaxWidth(280).TextColor(subagentBadgeColor(subs, p))
+	})
+	if len(subs) == 1 {
+		if chip.Clicked() {
+			m.Actions.OpenSubagent(subs[0].ID)
+		}
+		return
+	}
+	chip.Menu(func(menu *myui.Menu) {
+		for _, sub := range subagentMenuOrder(subs) {
+			if menu.Item(subagentMenuLabel(sub)).Chosen() {
+				m.Actions.OpenSubagent(sub.ID)
+			}
+		}
+	})
+}
+
+// subagentBadgeText 组合徽标文案：单个显示描述与结束状态，多个显示数量。
+func subagentBadgeText(subs []components.SubagentView) string {
+	if len(subs) > 1 {
+		return "子agent · " + strconv.Itoa(len(subs))
+	}
+	text := "子agent"
+	if subs[0].Description != "" {
+		text += " · " + subs[0].Description
+	}
+	if suffix := subagentStatusSuffix(subs[0].Status); suffix != "" {
+		text += " · " + suffix
+	}
+	return text
+}
+
+// subagentBadgeColor 反映整批子agent 的总体状态：仍在运行取强调色，
+// 全部结束时有失败取错误色，否则取绿色。
+func subagentBadgeColor(subs []components.SubagentView, p components.Palette) myui.Color {
+	failed := false
+	for _, sub := range subs {
+		if sub.Status == domain.SubagentRunning {
+			return p.AccentInk()
+		}
+		if sub.Status == domain.SubagentFailed {
+			failed = true
+		}
+	}
+	if failed {
+		return p.Danger()
+	}
+	return p.Success()
+}
+
+// subagentMenuOrder 把运行中的子agent 排到前面，其余保持创建顺序。
+func subagentMenuOrder(subs []components.SubagentView) []components.SubagentView {
+	ordered := make([]components.SubagentView, 0, len(subs))
+	for _, sub := range subs {
+		if sub.Status == domain.SubagentRunning {
+			ordered = append(ordered, sub)
+		}
+	}
+	for _, sub := range subs {
+		if sub.Status != domain.SubagentRunning {
+			ordered = append(ordered, sub)
+		}
+	}
+	return ordered
+}
+
+// subagentMenuLabel 是菜单项文案：描述（缺省为通用名称）加状态。
+func subagentMenuLabel(sub components.SubagentView) string {
+	description := sub.Description
+	if description == "" {
+		description = "子agent"
+	}
+	return description + " · " + subagentStatusText(sub.Status)
+}
+
+// subagentStatusSuffix 返回徽标上的状态后缀；运行中不加后缀。
+func subagentStatusSuffix(status domain.SubagentStatus) string {
+	if status == domain.SubagentCompleted || status == domain.SubagentFailed {
+		return subagentStatusText(status)
+	}
+	return ""
 }
 
 // goalButton 是目标状态徽标：颜色区分进行中/暂停/阻塞/完成；

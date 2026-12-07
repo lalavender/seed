@@ -145,7 +145,7 @@ def create_all_tool_definitions(
 def create_all_tools(
     cwd: str, options: ToolsOptions | None = None
 ) -> dict[ToolName, Tool]:
-    """创建全部内置工具。"""
+    """创建全部内置工具，供测试与集成用例直接执行。"""
     return {name: _TOOL_FACTORIES[name](cwd, options or {}) for name in _ALL_TOOL_NAMES}
 
 

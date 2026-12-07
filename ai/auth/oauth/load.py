@@ -1,4 +1,4 @@
-"""按名称加载 OAuth provider。"""
+"""按名称加载 OAuth provider."""
 
 import importlib
 from collections.abc import Callable
@@ -25,7 +25,7 @@ _FLOWS: dict[str, tuple[str, str]] = {
 
 
 def register_bundled_o_auth_flow_loaders(loaders: OAuthFlowLoaders) -> None:
-    """为独立二进制注册静态打包的 OAuth 流程。"""
+    """为独立二进制注册静态打包的 OAuth 流程."""
     global _bundled_loaders
     _bundled_loaders = loaders
 

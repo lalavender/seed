@@ -43,10 +43,11 @@ func TestHelperProcess(t *testing.T) {
 	}
 	for in.Scan() {
 		var command struct {
-			ID      string `json:"id"`
-			Type    string `json:"type"`
-			Message string `json:"message"`
-			Images  []struct {
+			ID          string `json:"id"`
+			Type        string `json:"type"`
+			Message     string `json:"message"`
+			SessionPath string `json:"sessionPath"`
+			Images      []struct {
 				Type     string `json:"type"`
 				Data     string `json:"data"`
 				MimeType string `json:"mimeType"`
@@ -144,6 +145,16 @@ func TestHelperProcess(t *testing.T) {
 				}},
 			}})
 			write(response{ID: command.ID, Type: "response", Command: "prompt", Success: true})
+		case "steer":
+			if command.Message == "图片" {
+				if len(command.Images) != 1 || command.Images[0].Type != "image" ||
+					command.Images[0].MimeType != "image/png" || command.Images[0].Data == "" {
+					write(response{ID: command.ID, Type: "response", Command: command.Type,
+						Success: false, Error: "图片内容缺失"})
+					continue
+				}
+			}
+			write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true})
 		case "set_model", "abort", "set_session_name", "set_thinking_level", "compact", "fork", "clone":
 			write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true})
 		case "list_sessions":
@@ -152,14 +163,45 @@ func TestHelperProcess(t *testing.T) {
 					map[string]any{
 						"path": "/tmp/a.jsonl", "id": "a", "cwd": "/tmp",
 						"created": "2026-11-24T10:00:00Z", "modified": "2026-11-24T11:00:00Z",
-						"messageCount": 2, "name": "命名会话",
+						"messageCount": 2, "name": "命名会话", "status": "completed",
+						"model": map[string]any{"provider": "anthropic", "id": "claude-x"},
 					},
 					map[string]any{
 						"path": "/tmp/b.jsonl", "id": "b", "cwd": "/tmp",
 						"created": "2026-11-23T10:00:00Z", "modified": "2026-11-23T11:00:00Z",
-						"messageCount": 0, "firstMessage": "你好",
+						"messageCount": 0, "firstMessage": "你好", "status": "failed",
+					},
+					map[string]any{
+						"path": "/tmp/sub.jsonl", "id": "sub", "cwd": "/tmp",
+						"created": "2026-11-22T10:00:00Z", "modified": "2026-11-22T11:00:00Z",
+						"messageCount": 1, "name": "子会话", "parentSessionPath": "/tmp/a.jsonl",
+						"parentSessionKind": "subagent", "status": "completed",
+						"model": map[string]any{"provider": "openai", "id": "gpt-x"},
+					},
+					map[string]any{
+						"path": "/tmp/fork.jsonl", "id": "fork", "cwd": "/tmp",
+						"created": "2026-11-21T10:00:00Z", "modified": "2026-11-21T11:00:00Z",
+						"messageCount": 2, "name": "分叉分支", "parentSessionPath": "/tmp/a.jsonl",
+						"status": "completed",
 					},
 				}}})
+
+		case "get_session_messages":
+			if command.SessionPath == "" {
+				write(response{ID: command.ID, Type: "response", Command: command.Type,
+					Success: false, Error: "缺少 sessionPath"})
+				continue
+			}
+			write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true,
+				Data: map[string]any{
+					"name": "inspect the auth flow",
+					"messages": []any{
+						map[string]any{"role": "user", "content": "看看登录入口"},
+						map[string]any{"role": "assistant", "content": []any{
+							map[string]any{"type": "text", "text": "登录入口在 auth.py"},
+						}},
+					},
+				}})
 		case "get_fork_messages":
 			write(response{ID: command.ID, Type: "response", Command: "get_fork_messages", Success: true,
 				Data: map[string]any{"messages": []any{
@@ -260,6 +302,17 @@ func TestPromptWithImages(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("Prompt 图片：%v", err)
+	}
+}
+
+func TestSteerWithImages(t *testing.T) {
+	client := startClient(t)
+	err := client.Steer(context.Background(), session.Prompt{
+		Text:   "图片",
+		Images: []session.Image{{Data: []byte("png"), MimeType: "image/png"}},
+	})
+	if err != nil {
+		t.Fatalf("Steer 图片：%v", err)
 	}
 }
 
@@ -443,7 +496,7 @@ func TestListSessions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListSessions：%v", err)
 	}
-	if len(entries) != 2 {
+	if len(entries) != 4 {
 		t.Fatalf("会话数量不符：%d", len(entries))
 	}
 	if entries[0].Name != "命名会话" || entries[0].MessageCount != 2 {
@@ -454,6 +507,69 @@ func TestListSessions(t *testing.T) {
 	}
 	if entries[0].Modified.IsZero() {
 		t.Fatal("修改时间未解析")
+	}
+	if entries[0].ParentSessionPath != "" || entries[2].ParentSessionPath != "/tmp/a.jsonl" {
+		t.Fatalf("父会话路径未解析：%+v", entries)
+	}
+	if entries[2].ParentSessionKind != "subagent" || entries[0].ParentSessionKind != "" {
+		t.Fatalf("父会话类型未解析：%+v", entries)
+	}
+	if entries[0].Status != "completed" || entries[1].Status != "failed" {
+		t.Fatalf("会话状态未解析：%+v", entries)
+	}
+	if entries[0].Model == nil || entries[0].Model.Provider != "anthropic" ||
+		entries[0].Model.ID != "claude-x" {
+		t.Fatalf("会话模型未解析：%+v", entries[0])
+	}
+	if entries[1].Model != nil {
+		t.Fatalf("没有 model 的条目不应带模型：%+v", entries[1])
+	}
+	if entries[3].ParentSessionKind != "" {
+		t.Fatalf("fork 分支不应带 kind：%+v", entries[3])
+	}
+}
+
+func TestClientListSessions(t *testing.T) {
+	client := startClient(t)
+	entries, err := client.ListSessions(context.Background())
+	if err != nil {
+		t.Fatalf("ListSessions：%v", err)
+	}
+	if len(entries) != 4 {
+		t.Fatalf("会话数量不符：%d", len(entries))
+	}
+	first := entries[0]
+	if first.ID != "a" || first.Title != "命名会话" || first.Status != "completed" {
+		t.Fatalf("首条会话不符：%+v", first)
+	}
+	if first.ModelProvider != "anthropic" || first.ModelID != "claude-x" {
+		t.Fatalf("模型未映射：%+v", first)
+	}
+	if entries[1].Title != "你好" || entries[1].Status != "failed" || entries[1].ModelID != "" {
+		t.Fatalf("首条消息标题或状态不符：%+v", entries[1])
+	}
+	child := entries[2]
+	if child.ParentSessionPath != "/tmp/a.jsonl" || child.ParentSessionKind != "subagent" ||
+		child.ModelProvider != "openai" || child.ModelID != "gpt-x" {
+		t.Fatalf("子会话条目不符：%+v", child)
+	}
+	if entries[3].ParentSessionKind != "" {
+		t.Fatalf("fork 分支不应带 kind：%+v", entries[3])
+	}
+}
+
+func TestSessionMessages(t *testing.T) {
+	client := startClient(t)
+	messages, err := client.SessionMessages(context.Background(), "/tmp/s1/sub-1.jsonl")
+	if err != nil {
+		t.Fatalf("SessionMessages：%v", err)
+	}
+	if len(messages) != 2 || messages[0].Text != "看看登录入口" ||
+		messages[1].Text != "登录入口在 auth.py" {
+		t.Fatalf("子会话消息不符：%+v", messages)
+	}
+	if messages[1].Role != domain.RoleAssistant {
+		t.Fatalf("角色不符：%+v", messages[1])
 	}
 }
 

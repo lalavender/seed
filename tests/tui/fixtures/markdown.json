@@ -1,0 +1,295 @@
+{
+  "markdown": [
+    {
+      "input": "",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": []
+    },
+    {
+      "input": "hello",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "                                        ",
+        " hello                                  ",
+        "                                        "
+      ]
+    },
+    {
+      "input": "# Title\n\nbody text\n",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "                                        ",
+        " \u001b[1;4m\u001b[1m\u001b[4mTitle\u001b[0m\u001b[0m\u001b[0m                                  ",
+        "                                        ",
+        " body text                              ",
+        "                                        "
+      ]
+    },
+    {
+      "input": "## H2\n### H3\n#### H4\n",
+      "width": 30,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "\u001b[1;4m\u001b[1mH2\u001b[0m\u001b[0m                            ",
+        "                              ",
+        "\u001b[1;4m\u001b[1m### \u001b[0m\u001b[0m\u001b[1;4m\u001b[1mH3\u001b[0m\u001b[0m                        ",
+        "                              ",
+        "\u001b[1;4m\u001b[1m#### \u001b[0m\u001b[0m\u001b[1;4m\u001b[1mH4\u001b[0m\u001b[0m                       "
+      ]
+    },
+    {
+      "input": "plain **bold** and *italic* text",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        " plain \u001b[1mbold\u001b[0m and \u001b[3mitalic\u001b[0m text             "
+      ]
+    },
+    {
+      "input": "- a\n- b\n- c\n",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "                              ",
+        " \u001b[33m- \u001b[0ma                          ",
+        " \u001b[33m- \u001b[0mb                          ",
+        " \u001b[33m- \u001b[0mc                          ",
+        "                              "
+      ]
+    },
+    {
+      "input": "1. one\n2. two\n3. three\n",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "                              ",
+        " \u001b[33m1. \u001b[0mone                       ",
+        " \u001b[33m2. \u001b[0mtwo                       ",
+        " \u001b[33m3. \u001b[0mthree                     ",
+        "                              "
+      ]
+    },
+    {
+      "input": "1. one\n2. two\n",
+      "width": 30,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": true,
+      "expected": [
+        "\u001b[33m1. \u001b[0mone                        ",
+        "\u001b[33m2. \u001b[0mtwo                        "
+      ]
+    },
+    {
+      "input": "> quoted line\n> second\n",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        " \u001b[2m│ \u001b[0m\u001b[36m\u001b[3mquoted line                ",
+        " \u001b[2m│ \u001b[0m\u001b[3;36msecond\u001b[0m\u001b[0m                     "
+      ]
+    },
+    {
+      "input": "```py\nx = 1\nprint(x)\n```\n",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        " \u001b[2m```py\u001b[0m                                  ",
+        "   \u001b[32mx = 1\u001b[0m                                ",
+        "   \u001b[32mprint(x)\u001b[0m                             ",
+        " \u001b[2m```\u001b[0m                                    "
+      ]
+    },
+    {
+      "input": "```\nno lang\n```\n",
+      "width": 30,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "\u001b[2m```\u001b[0m                           ",
+        "  \u001b[32mno lang\u001b[0m                     ",
+        "\u001b[2m```\u001b[0m                           "
+      ]
+    },
+    {
+      "input": "inline `code` here",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        " inline \u001b[33mcode\u001b[0m here                       "
+      ]
+    },
+    {
+      "input": "[link](https://example.com)",
+      "width": 40,
+      "paddingX": 1,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        " \u001b[4m\u001b[4mlink\u001b[0m\u001b[0m\u001b[2m (https://example.com)\u001b[0m             "
+      ]
+    },
+    {
+      "input": "---\n",
+      "width": 20,
+      "paddingX": 1,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        " \u001b[2m──────────────────\u001b[0m "
+      ]
+    },
+    {
+      "input": "中文段落应该被正确断行处理",
+      "width": 12,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "            ",
+        " 中文段落应 ",
+        " 该被正确断 ",
+        " 行处理     ",
+        "            "
+      ]
+    },
+    {
+      "input": "mixed 中文 and english in one paragraph that wraps",
+      "width": 20,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "                    ",
+        " mixed 中文 and     ",
+        " english in one     ",
+        " paragraph that     ",
+        " wraps              ",
+        "                    "
+      ]
+    },
+    {
+      "input": "# 标题\n\n- 项目一\n- 项目二\n\n正文段落。\n",
+      "width": 25,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "                         ",
+        " \u001b[1;4m\u001b[1m\u001b[4m标题\u001b[0m\u001b[0m\u001b[0m                    ",
+        "                         ",
+        " \u001b[33m- \u001b[0m项目一                ",
+        " \u001b[33m- \u001b[0m项目二                ",
+        "                         ",
+        " 正文段落。              ",
+        "                         "
+      ]
+    },
+    {
+      "input": "line one\nline two\nline three",
+      "width": 15,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "line one       ",
+        "line two       ",
+        "line three     "
+      ]
+    },
+    {
+      "input": "a\n\nb\n\nc",
+      "width": 10,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "a         ",
+        "          ",
+        "b         ",
+        "          ",
+        "c         "
+      ]
+    },
+    {
+      "input": "| a | b |\n|---|---|\n| 1 | 2 |\n",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        " ┌───┬───┐                    ",
+        " │ \u001b[1ma\u001b[0m │ \u001b[1mb\u001b[0m │                    ",
+        " ├───┼───┤                    ",
+        " │ 1 │ 2 │                    ",
+        " └───┴───┘                    "
+      ]
+    },
+    {
+      "input": "~~strike~~ text",
+      "width": 30,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "\u001b[9mstrike\u001b[0m text                   "
+      ]
+    },
+    {
+      "input": "  indented text  ",
+      "width": 30,
+      "paddingX": 1,
+      "paddingY": 1,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "                              ",
+        "   indented text              ",
+        "                              "
+      ]
+    },
+    {
+      "input": "---\n",
+      "width": 100,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "\u001b[2m────────────────────────────────────────────────────────────────────────────────\u001b[0m                    "
+      ]
+    },
+    {
+      "input": "---\n",
+      "width": 81,
+      "paddingX": 0,
+      "paddingY": 0,
+      "preserveOrderedListMarkers": false,
+      "expected": [
+        "\u001b[2m────────────────────────────────────────────────────────────────────────────────\u001b[0m "
+      ]
+    }
+  ]
+}

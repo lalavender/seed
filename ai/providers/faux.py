@@ -1,4 +1,4 @@
-"""测试和示例使用的确定性 faux provider。"""
+"""测试和示例使用的确定性 faux provider."""
 
 import asyncio
 import copy
@@ -54,7 +54,7 @@ DEFAULT_USAGE: Usage = {
 }
 
 
-class FauxModelDefinition(TypedDict, total=False):
+class FauxModelDefinition(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     id: Required[str]
     name: str
     reasoning: bool
@@ -69,16 +69,19 @@ type FauxContentBlock = TextContent | ThinkingContent | ToolCall
 
 
 def faux_text(text: str) -> TextContent:
+    """构造一个纯文本内容块，供脚本化响应直接嵌入."""
     return {"type": "text", "text": text}
 
 
 def faux_thinking(thinking: str) -> ThinkingContent:
+    """构造一个 thinking 内容块，用于驱动流式 thinking 事件."""
     return {"type": "thinking", "thinking": thinking}
 
 
 def faux_tool_call(
     name: str, arguments_: dict[str, Any], options: dict[str, str] | None = None
 ) -> ToolCall:
+    """构造一个工具调用块；未给 ``id`` 时生成一次性随机 id."""
     tool_call: ToolCall = {
         "type": "toolCall",
         "id": (options or {}).get("id") or random_id("tool"),
@@ -91,6 +94,7 @@ def faux_tool_call(
 def normalize_faux_assistant_content(
     content: str | FauxContentBlock | list[FauxContentBlock],
 ) -> list[FauxContentBlock]:
+    """把字符串、单块或块列表统一成块列表，字符串按纯文本包装."""
     if isinstance(content, str):
         return [faux_text(content)]
     return content if isinstance(content, list) else [content]
@@ -100,6 +104,11 @@ def faux_assistant_message(
     content: str | FauxContentBlock | list[FauxContentBlock],
     options: dict[str, Any] | None = None,
 ) -> AssistantMessage:
+    """构造一条 faux assistant 消息，默认以 ``stop`` 结束.
+
+    ``options`` 里的 ``deferred`` / ``errorMessage`` / ``responseId`` 只在
+    显式给出时写入，避免在正常响应上留下无关字段。
+    """
     options = options or {}
     message: AssistantMessage = {
         "role": "assistant",
@@ -119,6 +128,8 @@ def faux_assistant_message(
 
 @dataclass
 class FauxProviderState:
+    """假 provider 的可观测调用状态，供测试断言请求与取消是否发生过."""
+
     call_count: int = 0
     deferred_fetch_count: int = 0
     cancelled_deferred: list[DeferredHandle] = field(default_factory=list)
@@ -131,19 +142,19 @@ type FauxResponseFactory = Callable[
 type FauxResponseStep = AssistantMessage | FauxResponseFactory
 
 
-class FauxDeferredOptions(TypedDict, total=False):
+class FauxDeferredOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     # 返回原始 handle 的 fetch 次数，之后脚本化
     # 响应才就绪。
     pendingFetches: int
     pollAfterMs: int
 
 
-class FauxTokenSize(TypedDict, total=False):
+class FauxTokenSize(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     min: int
     max: int
 
 
-class RegisterFauxProviderOptions(TypedDict, total=False):
+class RegisterFauxProviderOptions(TypedDict, total=False):  # noqa: D101 - TypedDict 及子类，字段名即文档
     api: str
     provider: str
     models: list[FauxModelDefinition]
@@ -153,14 +164,17 @@ class RegisterFauxProviderOptions(TypedDict, total=False):
 
 
 def estimate_tokens(text: str) -> int:
+    """按每 4 字符 1 token 粗估；只要求确定性和可预测，不追求准确."""
     return math.ceil(len(text) / 4)
 
 
 def random_id(prefix: str) -> str:
+    """生成形如 ``<prefix>:<毫秒>:<随机数>`` 的一次性 id."""
     return f"{prefix}:{int(time.time() * 1000)}:{random.random():.12f}"[2:]
 
 
 def content_to_text(content: Any) -> str:
+    """把用户可见内容块压成文本；图片降级为 ``[image:类型:长度]`` 占位."""
     if isinstance(content, str):
         return content
     parts: list[str] = []
@@ -173,6 +187,7 @@ def content_to_text(content: Any) -> str:
 
 
 def assistant_content_to_text(content: list[Any]) -> str:
+    """把 assistant 内容块压成文本，thinking 与工具调用各自参与计数."""
     parts: list[str] = []
     for block in content:
         if block["type"] == "text":
@@ -188,12 +203,14 @@ def assistant_content_to_text(content: list[Any]) -> str:
 
 
 def tool_result_to_text(message: ToolResultMessage[Any]) -> str:
+    """把工具结果渲染成文本，首行是工具名，便于在 token 估算里区分来源."""
     parts = [message["toolName"]]
     parts.extend(content_to_text([block]) for block in message["content"])
     return "\n".join(parts)
 
 
 def message_to_text(message: Message) -> str:
+    """按角色把一条消息渲染成文本；system 消息带上工具增删记录."""
     if message["role"] == "system":
         parts = [get_system_message_text(message)]
         parts.extend(
@@ -213,6 +230,7 @@ def message_to_text(message: Message) -> str:
 
 
 def serialize_context(context: TranscriptContext) -> str:
+    """把整段对话记录序列化成一段文本，作为 token 估算的输入."""
     return "\n\n".join(
         f"{message['role']}:{message_to_text(message)}"
         for message in context["messages"]
@@ -220,6 +238,7 @@ def serialize_context(context: TranscriptContext) -> str:
 
 
 def common_prefix_length(a: str, b: str) -> int:
+    """返回两段文本的公共前缀长度，用于模拟 prompt 缓存命中."""
     length = min(len(a), len(b))
     index = 0
     while index < length and a[index] == b[index]:
@@ -233,6 +252,11 @@ def with_usage_estimate(
     options: StreamOptions | None,
     prompt_cache: dict[str, str],
 ) -> AssistantMessage:
+    """给消息挂上预估 usage，并按 session 模拟缓存读写的拆分.
+
+    同一 session 再次请求时，与上次 prompt 的公共前缀计入 ``cacheRead``，
+    其余计入 ``cacheWrite``；``cacheRetention`` 为 ``none`` 时完全跳过缓存。
+    """
     prompt_text = serialize_context(context)
     prompt_tokens = estimate_tokens(prompt_text)
     output_tokens = estimate_tokens(
@@ -276,6 +300,7 @@ def with_usage_estimate(
 def split_string_by_token_size(
     text: str, min_token_size: int, max_token_size: int
 ) -> list[str]:
+    """把文本切成随机大小的分片，用于构造大小不一的流式增量."""
     chunks: list[str] = []
     index = 0
     while index < len(text):
@@ -291,6 +316,7 @@ def split_string_by_token_size(
 def clone_message(
     message: AssistantMessage, api: str, provider: str, model_id: str
 ) -> AssistantMessage:
+    """深拷贝消息并改写归属字段，避免调用方改到脚本里预置的对象."""
     cloned = copy.deepcopy(message)
     cloned["api"] = api
     cloned["provider"] = provider
@@ -305,6 +331,7 @@ def clone_message(
 def create_deferred_message(
     model: Model[str], handle: DeferredHandle
 ) -> AssistantMessage:
+    """构造 ``deferred`` 暂停态消息，携带后续 fetch 所需的 handle."""
     return {
         "role": "assistant",
         "content": [],
@@ -321,6 +348,7 @@ def create_deferred_message(
 def create_error_message(
     error: BaseException, api: str, provider: str, model_id: str
 ) -> AssistantMessage:
+    """把异常包装成 ``error`` 终态消息；异常无消息时退回类名."""
     return {
         "role": "assistant",
         "content": [],
@@ -335,6 +363,7 @@ def create_error_message(
 
 
 def create_aborted_message(partial: AssistantMessage) -> AssistantMessage:
+    """把已产出的部分消息转成 ``aborted`` 终态，保留已有的内容块."""
     return {
         **partial,
         "stopReason": "aborted",
@@ -344,6 +373,7 @@ def create_aborted_message(partial: AssistantMessage) -> AssistantMessage:
 
 
 async def schedule_chunk(chunk: str, tokens_per_second: float | None) -> None:
+    """按目标速率让出一个分片的时长；速率未设或不大于 0 时只让出控制权."""
     if not tokens_per_second or tokens_per_second <= 0:
         await asyncio.sleep(0)
         return
@@ -359,6 +389,11 @@ async def stream_with_deltas(
     tokens_per_second: float | None,
     signal: Any,
 ) -> None:
+    """按内容块类型逐个产出流式事件，并让 abort 信号在任意分片处生效.
+
+    每个分片发送前都检查 ``signal``，中断时以 ``aborted`` 终态关闭流，
+    已产出的部分内容保留在消息里。
+    """
     partial: AssistantMessage = {
         **message,
         "content": [],
@@ -530,9 +565,10 @@ async def stream_with_deltas(
 
 
 class FauxCore:
-    """``fauxProvider()`` 共享的脚本化 provider 实现。"""
+    """``fauxProvider()`` 共享的脚本化 provider 实现."""
 
     def __init__(self, options: RegisterFauxProviderOptions | None = None) -> None:
+        """按选项准备模型定义、分片大小与延迟响应队列."""
         options = options or {}
         self.api = options.get("api") or random_id(DEFAULT_API)
         self.provider = options.get("provider") or DEFAULT_PROVIDER
@@ -593,6 +629,7 @@ class FauxCore:
         stream_options: SimpleStreamOptions | None,
         request_model: Model[str],
     ) -> AssistantMessage:
+        """把脚本化响应解析成消息，并挂上用量估算与本次请求的归属字段."""
         resolved = (
             await maybe_await(step(context, stream_options, self.state, request_model))
             if callable(step)
@@ -611,11 +648,13 @@ class FauxCore:
         context: TranscriptContext,
         stream_options: SimpleStreamOptions | None = None,
     ) -> AssistantMessageEventStream:
+        """取出下一个脚本化响应并流式产出；队列为空时给出错误终态."""
         outer = create_assistant_message_event_stream()
         step = self._pending_responses.pop(0) if self._pending_responses else None
         self.state.call_count += 1
 
         async def run() -> None:
+            """把队列里的下一步驱动成事件流；任何异常都编码成 error 终态."""
             try:
                 on_response = (stream_options or {}).get("onResponse")
                 if on_response is not None:
@@ -698,6 +737,7 @@ class FauxCore:
         context: TranscriptContext,
         stream_options: SimpleStreamOptions | None = None,
     ) -> AssistantMessageEventStream:
+        """简单入口：与 :meth:`stream` 完全等价，供只需要基本选项的调用方使用."""
         return self.stream(stream_model, context, stream_options)
 
     def fetch_deferred(
@@ -706,10 +746,12 @@ class FauxCore:
         handle: DeferredHandle,
         fetch_options: DeferredFetchOptions | None = None,
     ) -> AssistantMessageEventStream:
+        """拉取延迟响应；未到就绪次数、已取消或 handle 不匹配时给出错误终态."""
         outer = create_assistant_message_event_stream()
         self.state.deferred_fetch_count += 1
 
         async def run() -> None:
+            """把延迟响应驱动成事件流；handle 无效或已取消时给出 error 终态."""
             try:
                 on_response = (fetch_options or {}).get("onResponse")
                 if on_response is not None:
@@ -784,6 +826,7 @@ class FauxCore:
         handle: DeferredHandle,
         cancel_options: DeferredCancelOptions | None = None,
     ) -> None:
+        """取消一个延迟响应：记录到状态里，使后续 fetch 明确报错."""
         self.state.cancelled_deferred.append(copy.deepcopy(handle))
         entry = self._deferred_responses.get(handle["id"])
         if entry is not None:
@@ -795,6 +838,7 @@ class FauxCore:
             )
 
     def get_model(self, requested_model_id: str | None = None) -> Model[str] | None:
+        """按 id 查模型；不传时返回第一个，查不到返回 None."""
         if not requested_model_id:
             return self.models[0]
         return next(
@@ -803,17 +847,22 @@ class FauxCore:
         )
 
     def set_responses(self, responses: list[FauxResponseStep]) -> None:
+        """替换待发响应队列."""
         self._pending_responses = list(responses)
 
     def append_responses(self, responses: list[FauxResponseStep]) -> None:
+        """追加待发响应，保留队列里已有的条目."""
         self._pending_responses.extend(responses)
 
     def get_pending_response_count(self) -> int:
+        """返回尚未被消费的脚本化响应条数."""
         return len(self._pending_responses)
 
 
 @dataclass
 class FauxProviderHandle:
+    """注册后的假 provider 句柄，暴露驱动脚本与查询状态的入口."""
+
     provider: Provider
     api: str
     models: list[Model[Any]]
@@ -827,7 +876,7 @@ class FauxProviderHandle:
 def faux_provider(
     options: RegisterFauxProviderOptions | None = None,
 ) -> FauxProviderHandle:
-    """基于显式 ``Models`` 集合构建的测试用 faux provider。"""
+    """基于显式 ``Models`` 集合构建的测试用 faux provider."""
     core = FauxCore(options)
 
     async def resolve(_input: Any) -> Any:

@@ -10,6 +10,8 @@ from datetime import datetime
 from typing import Any, Literal, TypedDict
 
 from agent.harness.session import SessionTreeNode
+from coding_agent.keybinding_hints import format_key_text, key_hint
+from coding_agent.theme import theme
 from ui.tui import (
     Component,
     Container,
@@ -26,9 +28,7 @@ from ui.tui import (
 )
 
 from .....utils.text import RESET_ALL
-from ...theme.theme import theme
 from ..layout.dynamic_border import DynamicBorder
-from ..tool_ui.keybinding_hints import format_key_text, key_hint
 
 
 class GutterInfo:

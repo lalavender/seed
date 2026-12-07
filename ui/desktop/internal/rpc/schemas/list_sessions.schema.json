@@ -23,10 +23,21 @@
           "cwd": { "type": "string" },
           "name": { "type": "string" },
           "parentSessionPath": { "type": "string" },
+          "parentSessionKind": { "type": "string" },
           "created": { "type": "string", "format": "date-time" },
           "modified": { "type": "string", "format": "date-time" },
           "messageCount": { "type": "integer", "minimum": 0 },
-          "firstMessage": { "type": "string" }
+          "firstMessage": { "type": "string" },
+          "status": { "enum": ["completed", "failed"] },
+          "model": {
+            "type": "object",
+            "required": ["provider", "id"],
+            "properties": {
+              "provider": { "type": "string" },
+              "id": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
         },
         "additionalProperties": false
       }

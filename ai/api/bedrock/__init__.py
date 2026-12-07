@@ -1,4 +1,4 @@
-"""Bedrock Converse Stream 协议适配器。"""
+"""Bedrock Converse Stream 协议适配器."""
 
 from .converse_stream import (
     BedrockOptions,

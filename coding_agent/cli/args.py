@@ -1,6 +1,6 @@
 """命令行参数解析与帮助文本。"""
 
-from typing import TYPE_CHECKING, Required, TypedDict
+from typing import TYPE_CHECKING, Literal, Required, TypedDict
 
 from ai.providers.schema.model import MODEL_THINKING_LEVELS
 from coding_agent.utils.text import chalk
@@ -9,12 +9,12 @@ from ..app_config import (
     APP_NAME,
     CONFIG_DIR_NAME,
 )
-from ..core.workspace import is_valid_thinking_level
+from ..core.model_resolution import is_valid_thinking_level
 
 if TYPE_CHECKING:
     from coding_agent.core.extensions.types import ExtensionFlag
 
-Mode = str  # "text" | "json" | "rpc"
+Mode = Literal["text", "json", "rpc"]
 
 
 class Diagnostic(TypedDict):
