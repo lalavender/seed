@@ -127,7 +127,6 @@ def serialize_conversation(messages: list[Any]) -> str:
 
         elif role == "assistant":
             text_parts: list[str] = []
-            thinking_parts: list[str] = []
             tool_calls: list[str] = []
 
             content = msg.get("content")
@@ -139,10 +138,6 @@ def serialize_conversation(messages: list[Any]) -> str:
                     text = block.get("text")
                     if isinstance(text, str):
                         text_parts.append(text)
-                elif block_type == "thinking":
-                    thinking = block.get("thinking")
-                    if isinstance(thinking, str):
-                        thinking_parts.append(thinking)
                 elif block_type == "toolCall":
                     name = block.get("name")
                     if not isinstance(name, str):
@@ -158,8 +153,6 @@ def serialize_conversation(messages: list[Any]) -> str:
                     )
                     tool_calls.append(f"{name}({args_str})")
 
-            if thinking_parts:
-                parts.append("[Assistant thinking]: " + "\n".join(thinking_parts))
             if text_parts:
                 parts.append("[Assistant]: " + "\n".join(text_parts))
             if tool_calls:

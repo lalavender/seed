@@ -1669,32 +1669,57 @@ def _resolve(*parts: str) -> str:
 
 
 def parse_command_args(args_string: str) -> list[str]:
-    """Parse command arguments respecting quoted strings (bash-style).
+    """Parse command arguments with shell-like quoting.
 
-    Returns array of arguments.
+    A quote only starts quoting at the beginning of an argument, so an apostrophe
+    inside a word such as ``doesn't`` stays text. Empty quoted arguments are kept.
+    An unmatched quote is kept as text. Inside a quoted argument, a backslash
+    before the same quote character escapes it; other backslashes stay as typed.
     """
     args: list[str] = []
-    current = ""
-    in_quote: str | None = None
+    current: list[str] = []
+    quote: str | None = None
+    started = False
+    index = 0
 
-    for char in args_string:
-        if in_quote:
-            if char == in_quote:
-                in_quote = None
+    while index < len(args_string):
+        char = args_string[index]
+        if quote is not None:
+            if (
+                char == "\\"
+                and index + 1 < len(args_string)
+                and args_string[index + 1] == quote
+            ):
+                current.append(quote)
+                index += 2
+                continue
+            if char == quote:
+                quote = None
             else:
-                current += char
-        elif char == '"' or char == "'":
-            in_quote = char
-        elif re.match(r"\s", char):
-            if current:
-                args.append(current)
-                current = ""
-        else:
-            current += char
+                current.append(char)
+            index += 1
+            continue
 
-    if current:
-        args.append(current)
+        if not started and char in ('"', "'"):
+            quote = char
+            started = True
+            index += 1
+            continue
+        if char.isspace():
+            if started:
+                args.append("".join(current))
+                current = []
+                started = False
+            index += 1
+            continue
+        current.append(char)
+        started = True
+        index += 1
 
+    if quote is not None:
+        args.append(quote + "".join(current))
+    elif started:
+        args.append("".join(current))
     return args
 
 

@@ -617,11 +617,9 @@ Guidelines:
 Seed documentation (read only when the user asks about seed itself, its SDK, extensions, themes, skills, or TUI):
 - Main documentation: {readme_path}
 - Additional docs: {docs_path}
-- Examples: {examples_path} (extensions, custom tools, SDK)
-- When reading seed docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
-- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), seed packages (docs/packages.md)
-- When working on seed topics, read the docs and examples, and follow .md cross-references before implementing
-- Always read seed .md files completely and follow links to related docs (e.g., tui.md for TUI API details)"""
+- Examples: {examples_path}
+- The paths above are absolute. The docs directory covers the architecture, session manager, TUI design, and desktop release process; runnable examples live under the examples directory.
+- When working on seed topics, read the relevant files completely and follow their links before implementing."""
 
     if append_section:
         prompt += append_section

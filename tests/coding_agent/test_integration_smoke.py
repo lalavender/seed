@@ -105,6 +105,65 @@ def test_agent_session_sdk(tmp_path: Path) -> None:
     session.dispose()
 
 
+def test_session_stats_include_usage_entries(tmp_path: Path) -> None:
+    async def build():
+        auth = AuthStorage.in_memory()
+        registry = ModelRegistry.in_memory(auth)
+        settings = SettingsManager.in_memory()
+        session_manager = SessionManager.in_memory()
+        from coding_agent.core.session import create_agent_session
+
+        return await create_agent_session(
+            {
+                "cwd": str(tmp_path),
+                "agentDir": str(tmp_path / "agent"),
+                "authStorage": auth,
+                "modelRegistry": registry,
+                "settingsManager": settings,
+                "sessionManager": session_manager,
+                "tools": ["read"],
+            }
+        )
+
+    result = asyncio.run(build())
+    session = result["session"]
+    session.sessionManager.append_usage(
+        "subagent",
+        "faux",
+        "faux-1",
+        {
+            "input": 10,
+            "output": 5,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 15,
+            "cost": {"total": 0.3},
+        },
+    )
+    session.sessionManager.append_compaction(
+        "summary",
+        "leaf",
+        10,
+        usage={
+            "input": 10,
+            "output": 5,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 15,
+            "cost": {"total": 0.2},
+        },
+    )
+
+    stats = session.getSessionStats()
+
+    assert stats["cost"] == pytest.approx(0.5)
+    assert stats["tokens"]["input"] == 20
+    assert stats["tokens"]["total"] == 30
+    assert stats["perModel"]["faux/faux-1"]["input"] == 10
+    assert stats["perModel"]["faux/faux-1"]["cost"] == pytest.approx(0.3)
+    session.dispose()
+
+
 def test_rpc_jsonl_roundtrip() -> None:
     line = serialize_json_line(
         {"type": "response", "command": "get_state", "success": True}
@@ -115,8 +174,10 @@ def test_rpc_jsonl_roundtrip() -> None:
 
 def test_theme_registry() -> None:
     assert "dark" in get_available_themes()
+    term = os.environ.get("TERM")
     init_theme("dark")
-    assert os.environ.get("TERM") is not None  # importing the theme is side-effect free
+    # CI 环境可能没有 TERM，比较前后值才能验证导入主题没有副作用。
+    assert os.environ.get("TERM") == term
 
 
 def test_parse_args_help_and_version() -> None:

@@ -58,6 +58,8 @@ def referenced_repo_paths(text: str) -> set[str]:
 
 def test_referenced_repo_paths_exist() -> None:
     """指令里写出的每个仓库路径都必须存在，否则智能体会照着失效路径行动。"""
+    # GitHub 发布快照按约定不含 docs/，此时跳过 docs 路径；完整仓库仍严格检查。
+    docs_absent = not (REPO_ROOT / "docs").is_dir()
     missing: list[str] = []
     for document in AGENT_FACING_TEXT:
         if not document.is_file():
@@ -66,6 +68,8 @@ def test_referenced_repo_paths_exist() -> None:
         for token in sorted(
             referenced_repo_paths(document.read_text(encoding="utf-8"))
         ):
+            if docs_absent and token.startswith("docs/"):
+                continue
             if not (REPO_ROOT / token).exists():
                 missing.append(f"{relative}: {token}")
     assert not missing, "指令引用了不存在的路径：\n" + "\n".join(missing)

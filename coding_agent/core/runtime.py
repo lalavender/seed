@@ -264,6 +264,7 @@ class ExecOptions(TypedDict, total=False):
     signal: Any  # AbortSignal to cancel the command
     timeout: int
     cwd: str
+    maxBuffer: int  # combined stdout/stderr byte cap
 
 
 class ExecResult(TypedDict):
@@ -271,6 +272,43 @@ class ExecResult(TypedDict):
     stderr: str
     code: int
     killed: bool
+    truncated: bool
+
+
+DEFAULT_EXEC_MAX_BUFFER = 256 * 1024 * 1024
+
+
+async def _read_capped(
+    stream: asyncio.StreamReader | None,
+    limit: int,
+    on_limit: Callable[[], None] | None = None,
+) -> tuple[bytes, bool]:
+    """读取一个管道，超过 ``limit`` 时停止并报告截断。"""
+    if stream is None:
+        return b"", False
+    chunks: list[bytes] = []
+    size = 0
+    truncated = False
+    while True:
+        chunk = await stream.read(65536)
+        if not chunk:
+            break
+        remaining = limit - size
+        if remaining <= 0:
+            truncated = True
+            if on_limit is not None:
+                on_limit()
+            break
+        if len(chunk) > remaining:
+            chunks.append(chunk[:remaining])
+            size += remaining
+            truncated = True
+            if on_limit is not None:
+                on_limit()
+            break
+        chunks.append(chunk)
+        size += len(chunk)
+    return b"".join(chunks), truncated
 
 
 async def exec_command(
@@ -324,17 +362,30 @@ async def exec_command(
     if timeout is not None and timeout > 0:
         timeout_handle = loop.call_later(timeout / 1000, kill_process)
 
+    max_buffer = options.get("maxBuffer") or DEFAULT_EXEC_MAX_BUFFER
+    stdout_bytes, stderr_bytes = b"", b""
+    truncated = False
     try:
-        stdout_bytes, stderr_bytes = await proc.communicate()
-        code = proc.returncode
+        (
+            (stdout_bytes, stdout_truncated),
+            (stderr_bytes, stderr_truncated),
+        ) = await asyncio.gather(
+            _read_capped(proc.stdout, max_buffer),
+            _read_capped(proc.stderr, max_buffer),
+        )
+        truncated = stdout_truncated or stderr_truncated
+        if truncated and proc.returncode is None:
+            kill_process()
+        code = await proc.wait()
         return ExecResult(
             stdout=stdout_bytes.decode("utf-8", "replace"),
             stderr=stderr_bytes.decode("utf-8", "replace"),
-            code=code if code is not None else 0,
-            killed=killed,
+            code=(code if code is not None else 0) if not truncated else 1,
+            killed=killed or truncated,
+            truncated=truncated,
         )
     except Exception:  # noqa: BLE001 - mirrors the source's catch
-        return ExecResult(stdout="", stderr="", code=1, killed=killed)
+        return ExecResult(stdout="", stderr="", code=1, killed=killed, truncated=False)
     finally:
         if timeout_handle is not None:
             timeout_handle.cancel()

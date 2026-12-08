@@ -162,6 +162,7 @@ class AgentSession(AgentSessionCore):
             first_kept_entry_id: str
             tokens_before: int
             details: Any
+            usage: Any = None
 
             if extension_compaction:
                 # Extension provided compaction content
@@ -169,6 +170,7 @@ class AgentSession(AgentSessionCore):
                 first_kept_entry_id = extension_compaction.get("firstKeptEntryId") or ""
                 tokens_before = extension_compaction.get("tokensBefore") or 0
                 details = extension_compaction.get("details")
+                usage = extension_compaction.get("usage")
             else:
                 # Generate compaction result
                 compact_result = _unwrap_compaction(
@@ -185,12 +187,18 @@ class AgentSession(AgentSessionCore):
                 first_kept_entry_id = compact_result["firstKeptEntryId"]
                 tokens_before = compact_result["tokensBefore"]
                 details = compact_result.get("details")
+                usage = compact_result.get("usage")
 
             if self._compaction_abort_controller.signal.aborted:
                 raise RuntimeError("Compaction cancelled")
 
             self.sessionManager.append_compaction(
-                summary, first_kept_entry_id, tokens_before, details, from_extension
+                summary,
+                first_kept_entry_id,
+                tokens_before,
+                details,
+                from_extension,
+                usage=usage,
             )
             new_entries = self.sessionManager.get_entries()
             session_context = self.sessionManager.build_session_context()
@@ -475,6 +483,7 @@ class AgentSession(AgentSessionCore):
             first_kept_entry_id: str
             tokens_before: int
             details: Any
+            usage: Any = None
 
             if extension_compaction:
                 # Extension provided compaction content
@@ -482,6 +491,7 @@ class AgentSession(AgentSessionCore):
                 first_kept_entry_id = extension_compaction.get("firstKeptEntryId") or ""
                 tokens_before = extension_compaction.get("tokensBefore") or 0
                 details = extension_compaction.get("details")
+                usage = extension_compaction.get("usage")
             else:
                 # Generate compaction result
                 compact_result = _unwrap_compaction(
@@ -498,6 +508,7 @@ class AgentSession(AgentSessionCore):
                 first_kept_entry_id = compact_result["firstKeptEntryId"]
                 tokens_before = compact_result["tokensBefore"]
                 details = compact_result.get("details")
+                usage = compact_result.get("usage")
 
             if self._auto_compaction_abort_controller.signal.aborted:
                 self._emit(
@@ -512,7 +523,12 @@ class AgentSession(AgentSessionCore):
                 return False
 
             self.sessionManager.append_compaction(
-                summary, first_kept_entry_id, tokens_before, details, from_extension
+                summary,
+                first_kept_entry_id,
+                tokens_before,
+                details,
+                from_extension,
+                usage=usage,
             )
             new_entries = self.sessionManager.get_entries()
             session_context = self.sessionManager.build_session_context()
@@ -831,6 +847,24 @@ class AgentSession(AgentSessionCore):
         def append_entry(customType: str, data: Any = None) -> None:  # noqa: N803 - 扩展 API/协议名
             self.sessionManager.append_custom_entry(customType, data)
 
+        def append_usage(record: Any) -> None:  # noqa: N803 - 扩展 API/协议名
+            if not isinstance(record, dict):
+                raise TypeError("appendUsage expects an object")
+            missing = [
+                key
+                for key in ("kind", "provider", "model", "usage")
+                if key not in record
+            ]
+            if missing:
+                raise ValueError(f"appendUsage missing: {', '.join(missing)}")
+            self.sessionManager.append_usage(
+                str(record["kind"]),
+                str(record["provider"]),
+                str(record["model"]),
+                record["usage"],
+                note=record.get("note"),
+            )
+
         def set_label(entryId: str, label: str | None) -> None:  # noqa: N803 - 扩展 API/协议名
             self.sessionManager.append_label_change(entryId, label)
 
@@ -847,6 +881,7 @@ class AgentSession(AgentSessionCore):
                 "sendMessage": send_message,
                 "sendUserMessage": send_user_message,
                 "appendEntry": append_entry,
+                "appendUsage": append_usage,
                 "setSessionName": lambda name: self.setSessionName(name),
                 "getSessionName": lambda: self.sessionManager.get_session_name(),
                 "setLabel": set_label,
@@ -1423,6 +1458,7 @@ class AgentSession(AgentSessionCore):
             # Run default summarizer if needed
             summary_text: str | None = None
             summary_details: Any = None
+            summary_usage: Any = None
             if (
                 options.get("summarize")
                 and len(entries_to_summarize) > 0
@@ -1457,6 +1493,7 @@ class AgentSession(AgentSessionCore):
                         return {"cancelled": True, "aborted": True}
                     raise RuntimeError(str(error))
                 branch_summary = result.get("value") or {}
+                summary_usage = branch_summary.get("usage")
                 summary_text = branch_summary.get("summary")
                 summary_details = {
                     "readFiles": branch_summary.get("readFiles") or [],
@@ -1465,6 +1502,7 @@ class AgentSession(AgentSessionCore):
             elif extension_summary:
                 summary_text = extension_summary.get("summary")
                 summary_details = extension_summary.get("details")
+                summary_usage = extension_summary.get("usage")
 
             # Determine the new leaf position based on target type
             new_leaf_id: str | None
@@ -1506,6 +1544,7 @@ class AgentSession(AgentSessionCore):
                     summary_text,
                     summary_details,
                     from_extension,
+                    usage=summary_usage,
                 )
                 summary_entry = cast(
                     "BranchSummaryEntry | None",
@@ -1589,11 +1628,48 @@ class AgentSession(AgentSessionCore):
         tool_results = len([m for m in state.messages if m.get("role") == "toolResult"])
 
         tool_calls = 0
-        total_input = 0
-        total_output = 0
-        total_cache_read = 0
-        total_cache_write = 0
-        total_cost = 0
+        totals = {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "cost": 0.0,
+        }
+
+        def add_usage(usage: Any) -> None:
+            if not isinstance(usage, dict):
+                return
+            for field in ("input", "output", "cacheRead", "cacheWrite"):
+                totals[field] += usage.get(field) or 0
+            totals["cost"] += (usage.get("cost") or {}).get("total") or 0
+
+        per_model: dict[str, dict[str, Any]] = {}
+
+        def add_model_usage(provider: Any, model: Any, usage: Any) -> None:
+            if not isinstance(provider, str) or not isinstance(model, str):
+                return
+            if not provider or not model or not isinstance(usage, dict):
+                return
+            key = f"{provider}/{model}"
+            item = per_model.setdefault(
+                key,
+                {
+                    "provider": provider,
+                    "model": model,
+                    "input": 0,
+                    "output": 0,
+                    "cacheRead": 0,
+                    "cacheWrite": 0,
+                    "total": 0,
+                    "cost": 0.0,
+                },
+            )
+            for field in ("input", "output", "cacheRead", "cacheWrite"):
+                item[field] += usage.get(field) or 0
+            item["total"] = (
+                item["input"] + item["output"] + item["cacheRead"] + item["cacheWrite"]
+            )
+            item["cost"] += (usage.get("cost") or {}).get("total") or 0
 
         for message in state.messages:
             if message.get("role") == "assistant":
@@ -1605,12 +1681,21 @@ class AgentSession(AgentSessionCore):
                         if c.get("type") == "toolCall"
                     ]
                 )
-                usage = assistant_msg.get("usage") or {}
-                total_input += usage.get("input") or 0
-                total_output += usage.get("output") or 0
-                total_cache_read += usage.get("cacheRead") or 0
-                total_cache_write += usage.get("cacheWrite") or 0
-                total_cost += (usage.get("cost") or {}).get("total") or 0
+                add_usage(assistant_msg.get("usage"))
+                add_model_usage(
+                    assistant_msg.get("provider"),
+                    assistant_msg.get("model"),
+                    assistant_msg.get("usage"),
+                )
+
+        # 用量条目与摘要条目不进入模型上下文，但计入会话成本。
+        for entry in self.sessionManager.get_entries():
+            if entry.get("type") in ("usage", "compaction", "branch_summary"):
+                add_usage(entry.get("usage"))
+                if entry.get("type") == "usage":
+                    add_model_usage(
+                        entry.get("provider"), entry.get("model"), entry.get("usage")
+                    )
 
         return {
             "sessionFile": self.sessionFile,
@@ -1621,16 +1706,17 @@ class AgentSession(AgentSessionCore):
             "toolResults": tool_results,
             "totalMessages": len(state.messages),
             "tokens": {
-                "input": total_input,
-                "output": total_output,
-                "cacheRead": total_cache_read,
-                "cacheWrite": total_cache_write,
-                "total": total_input
-                + total_output
-                + total_cache_read
-                + total_cache_write,
+                "input": totals["input"],
+                "output": totals["output"],
+                "cacheRead": totals["cacheRead"],
+                "cacheWrite": totals["cacheWrite"],
+                "total": totals["input"]
+                + totals["output"]
+                + totals["cacheRead"]
+                + totals["cacheWrite"],
             },
-            "cost": total_cost,
+            "cost": totals["cost"],
+            "perModel": per_model,
             "contextUsage": self.getContextUsage(),
         }
 

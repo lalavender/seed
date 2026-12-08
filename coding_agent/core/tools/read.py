@@ -1,5 +1,6 @@
 """文件读取工具。"""
 
+import asyncio
 import base64
 import os
 from typing import TYPE_CHECKING, Any, TypedDict
@@ -23,7 +24,7 @@ from .render_utils import (
     render_tool_path,
     replace_tabs,
 )
-from .support.file_operations import access_path, read_file_bytes
+from .support.file_operations import access_path, read_file_bytes, read_line_window
 from .support.text_output import trim_trailing_empty_lines
 from .support.tool_definition_wrapper import wrap_tool_definition
 from .support.tool_paths import resolve_read_path_async, resolve_to_cwd
@@ -73,12 +74,20 @@ class ReadOperations(TypedDict, total=False):
     """Pluggable operations for the read tool (override for remote filesystems)."""
 
     readFile: Any
+    readLines: Any
     access: Any
     detectImageMimeType: Any
 
 
+async def read_lines_window(
+    absolute_path: str, start_line: int, limit: int | None
+) -> dict[str, object]:
+    return await asyncio.to_thread(read_line_window, absolute_path, start_line, limit)
+
+
 DEFAULT_READ_OPERATIONS: ReadOperations = {
     "readFile": read_file_bytes,
+    "readLines": read_lines_window,
     "access": lambda absolute_path: access_path(absolute_path, os.R_OK),
     "detectImageMimeType": detect_supported_image_mime_type_from_file,
 }
@@ -329,32 +338,36 @@ def create_read_tool_definition(
                     },
                 ]
         else:
-            # Read text content.
-            buffer = await ops["readFile"](absolute_path)
-            text_content = buffer.decode("utf-8", "replace")
-            all_lines = text_content.split("\n")
-            # Apply offset if specified. Convert from 1-indexed input to 0-indexed array access.
+            # Read text content. With offset or limit, stream only the requested
+            # window and count the rest instead of loading the whole file.
             start_line = max(0, offset - 1) if offset else 0
             start_line_display = start_line + 1
-            # Check if offset is out of bounds.
-            if start_line >= len(all_lines):
-                raise RuntimeError(
-                    f"Offset {offset} is beyond end of file ({len(all_lines)} lines total)"
-                )
-            user_limited_lines: int | None
-            # If limit is specified by the user, honor it first. Otherwise truncate_head decides.
-            if limit is not None:
-                end_line = min(start_line + limit, len(all_lines))
-                selected_content = "\n".join(all_lines[start_line:end_line])
-                user_limited_lines = end_line - start_line
+            selected_lines: list[str]
+            if (offset is not None or limit is not None) and ops.get("readLines"):
+                window = await ops["readLines"](absolute_path, start_line, limit)
+                selected_lines = list(window["lines"])
+                total_lines = int(window["totalLines"])
             else:
-                selected_content = "\n".join(all_lines[start_line:])
-                user_limited_lines = None
+                buffer = await ops["readFile"](absolute_path)
+                text_content = buffer.decode("utf-8", "replace")
+                all_lines = text_content.split("\n")
+                total_lines = len(all_lines)
+                selected_lines = (
+                    all_lines[start_line : start_line + limit]
+                    if limit is not None
+                    else all_lines[start_line:]
+                )
+            if start_line >= total_lines:
+                raise RuntimeError(
+                    f"Offset {offset} is beyond end of file ({total_lines} lines total)"
+                )
+            selected_content = "\n".join(selected_lines)
+            user_limited_lines = len(selected_lines) if limit is not None else None
             # Apply truncation, respecting both line and byte limits.
             truncation = truncate_head(selected_content)
             if truncation.get("firstLineExceedsLimit"):
                 # First line alone exceeds the byte limit. Point the model at a bash fallback.
-                first_line_size = format_size(utf8_byte_length(all_lines[start_line]))
+                first_line_size = format_size(utf8_byte_length(selected_lines[0]))
                 output_text = (
                     f"[Line {start_line_display} is {first_line_size}, exceeds {format_size(DEFAULT_MAX_BYTES)} limit. "
                     f"Use bash: sed -n '{start_line_display}p' {path} | head -c {DEFAULT_MAX_BYTES}]"
@@ -372,21 +385,21 @@ def create_read_tool_definition(
                 output_text = truncation.get("content") or ""
                 if truncation.get("truncatedBy") == "lines":
                     output_text += (
-                        f"\n\n[Showing lines {start_line_display}-{end_line_display} of {len(all_lines)}. "
+                        f"\n\n[Showing lines {start_line_display}-{end_line_display} of {total_lines}. "
                         f"Use offset={next_offset} to continue.]"
                     )
                 else:
                     output_text += (
-                        f"\n\n[Showing lines {start_line_display}-{end_line_display} of {len(all_lines)} "
+                        f"\n\n[Showing lines {start_line_display}-{end_line_display} of {total_lines} "
                         f"({format_size(DEFAULT_MAX_BYTES)} limit). Use offset={next_offset} to continue.]"
                     )
                 details = ReadToolDetails(truncation=truncation)
             elif (
                 user_limited_lines is not None
-                and start_line + user_limited_lines < len(all_lines)
+                and start_line + user_limited_lines < total_lines
             ):
                 # User-specified limit stopped early, but the file still has more content.
-                remaining = len(all_lines) - (start_line + user_limited_lines)
+                remaining = total_lines - (start_line + user_limited_lines)
                 next_offset = start_line + user_limited_lines + 1
                 output_text = (
                     f"{truncation.get('content') or ''}\n\n"

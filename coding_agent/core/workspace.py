@@ -11,6 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any, Literal, Protocol, TypedDict, TypeGuard
 
+from agent.harness.session import read_session_header
 from coding_agent.source_info import (
     SourceInfo,
     SourceInfoOptions,
@@ -69,6 +70,20 @@ def get_default_session_dir(cwd: str, agent_dir: str | None = None) -> str:
     session_dir = get_default_session_dir_path(cwd, agent_dir)
     Path(session_dir).mkdir(parents=True, exist_ok=True)
     return session_dir
+
+
+def resolve_default_session_dir(
+    session_file: str, fallback_cwd: str, agent_dir: str | None = None
+) -> str:
+    """返回会话文件所属 cwd 的默认会话目录。
+
+    打开别的项目里的会话后，``/new``、``/fork``、``/clone`` 应写到该会话 cwd 的
+    默认目录，而不是被打开文件所在的目录。
+    """
+    header = read_session_header(session_file)
+    header_cwd = header.get("cwd") if header else None
+    cwd = header_cwd if isinstance(header_cwd, str) and header_cwd else fallback_cwd
+    return get_default_session_dir(cwd, agent_dir)
 
 
 def uses_default_session_dir(session_manager: SessionDirs) -> bool:

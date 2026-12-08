@@ -93,6 +93,7 @@ from .components.tool_ui.tool_execution import (
     ToolExecutionComponent,
     get_tool_call_display_args,
 )
+from .program_status import report_program_status
 
 if TYPE_CHECKING:
     pass
@@ -1108,6 +1109,7 @@ class InteractiveModeExtensions(InteractiveModeCore):
             self._handle_auto_retry_end_event(event)
 
     def _handle_agent_start_event(self, event: Any) -> None:
+        report_program_status("working", self.session_manager.get_session_name())
         self.pending_tools.clear()
         if self.settings_manager.get_show_terminal_progress():
             self.ui.set_progress(True)
@@ -1263,6 +1265,21 @@ class InteractiveModeExtensions(InteractiveModeCore):
             self.ui.request_render()
 
     async def _handle_agent_end_event(self, event: Any) -> None:
+        messages = event.get("messages") or []
+        last = next(
+            (
+                message
+                for message in reversed(messages)
+                if isinstance(message, dict) and message.get("role") == "assistant"
+            ),
+            None,
+        )
+        if last is not None and last.get("stopReason") == "error":
+            report_program_status(
+                "error", str(last.get("errorMessage") or "Error").splitlines()[0]
+            )
+        else:
+            report_program_status("done", self.session_manager.get_session_name())
         if self.settings_manager.get_show_terminal_progress():
             self.ui.set_progress(False)
         if self.loading_animation:

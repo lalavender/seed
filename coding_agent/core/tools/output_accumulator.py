@@ -206,7 +206,10 @@ class OutputAccumulator:
         if self.tempFilePath:
             return
         self.tempFilePath = default_temp_file_path(self.tempFilePrefix)
-        self.tempFileStream = open(self.tempFilePath, "wb")  # noqa: SIM115 - close_temp_file 负责关闭
+        descriptor = os.open(
+            self.tempFilePath, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
+        )
+        self.tempFileStream = os.fdopen(descriptor, "wb")  # noqa: SIM115 - close_temp_file 负责关闭
         for chunk in self.rawChunks:
             self.tempFileStream.write(chunk)
         self.rawChunks = []

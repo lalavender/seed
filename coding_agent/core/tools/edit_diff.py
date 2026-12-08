@@ -73,6 +73,29 @@ def split_lines_with_endings(content: str) -> list[str]:
     return _LINE_SPLIT_RE.findall(content)
 
 
+def get_line_ending(line: str) -> str:
+    """返回这一行使用的换行符，没有换行时返回空串。"""
+    if line.endswith("\r\n"):
+        return "\r\n"
+    if line.endswith("\n"):
+        return "\n"
+    if line.endswith("\r"):
+        return "\r"
+    return ""
+
+
+def dominant_line_ending(lines: list[str]) -> str:
+    """返回文件里出现最多的换行符，没有时退回 LF。"""
+    counts: dict[str, int] = {}
+    for line in lines:
+        ending = get_line_ending(line)
+        if ending:
+            counts[ending] = counts.get(ending, 0) + 1
+    if not counts:
+        return "\n"
+    return max(counts, key=counts.__getitem__)
+
+
 class LineSpan(TypedDict):
     start: int
     end: int
@@ -189,11 +212,19 @@ def apply_replacements_preserving_unchanged_lines(
 
         group_start_offset = base_lines[start_line]["start"]
         group_end_offset = base_lines[end_line - 1]["end"]
-        result += apply_replacements(
+        replacement_text = apply_replacements(
             base_content[group_start_offset:group_end_offset],
             group["replacements"],
             group_start_offset,
         )
+        ending = get_line_ending(original_lines[end_line - 1]) or dominant_line_ending(
+            original_lines
+        )
+        if ending == "\r\n":
+            replacement_text = replacement_text.replace("\n", "\r\n")
+        elif ending == "\r":
+            replacement_text = replacement_text.replace("\n", "\r")
+        result += replacement_text
         original_line_index = end_line
     result += "".join(original_lines[original_line_index:])
 
@@ -306,6 +337,7 @@ def apply_edits_to_normalized_content(
     normalized_content: str,
     edits: list[Edit],
     path: str,
+    original_content: str | None = None,
 ) -> AppliedEditsResult:
     """Apply one or more exact-text replacements to LF-normalized content."""
     normalized_edits = [
@@ -363,13 +395,16 @@ def apply_edits_to_normalized_content(
             )
 
     base_content = normalized_content
-    new_content = (
-        apply_replacements_preserving_unchanged_lines(
+    if original_content is not None:
+        new_content = apply_replacements_preserving_unchanged_lines(
+            original_content, replacement_base_content, matched_edits
+        )
+    elif used_fuzzy_match:
+        new_content = apply_replacements_preserving_unchanged_lines(
             normalized_content, replacement_base_content, matched_edits
         )
-        if used_fuzzy_match
-        else apply_replacements(replacement_base_content, matched_edits)
-    )
+    else:
+        new_content = apply_replacements(replacement_base_content, matched_edits)
 
     if base_content == new_content:
         raise RuntimeError(get_no_change_error(path, len(normalized_edits)))

@@ -64,10 +64,21 @@ class WarningSettings(TypedDict, total=False):
     anthropicExtraUsage: bool
 
 
+class NoticesSettings(TypedDict, total=False):
+    cacheMisses: bool
+    cacheWarming: bool
+    compactionCosts: bool
+    reasoningDrops: bool
+
+
+NOTICE_KEYS = ("cacheMisses", "cacheWarming", "compactionCosts", "reasoningDrops")
+
+
 DefaultProjectTrust = Literal["ask", "always", "never"]
 TransportSetting = Transport
 
 TreeFilterMode = Literal["default", "no-tools", "user-only", "labeled-only", "all"]
+QuietStartupMode = Literal["off", "header", "all"]
 
 
 class Settings(TypedDict, total=False):
@@ -83,8 +94,9 @@ class Settings(TypedDict, total=False):
     branchSummary: BranchSummarySettings
     retry: RetrySettings
     hideThinkingBlock: bool
+    notices: NoticesSettings
     shellPath: str | None
-    quietStartup: bool
+    quietStartup: bool | Literal["header"]
     defaultProjectTrust: DefaultProjectTrust
     shellCommandPrefix: str | None
     npmCommand: list[str] | None
@@ -101,6 +113,8 @@ class Settings(TypedDict, total=False):
     terminal: TerminalSettings
     images: ImageSettings
     enabledModels: list[str] | None
+    defaultTools: list[str] | None
+    sessionShareDestination: Literal["auto", "gist", "radius"]
     doubleEscapeAction: Literal["fork", "tree", "none"]
     treeFilterMode: TreeFilterMode
     thinkingBudgets: ThinkingBudgets
@@ -838,12 +852,58 @@ class SettingsManager:
         self.mark_modified("shellPath")
         self.save()
 
-    def get_quiet_startup(self) -> bool:
-        return self.settings.get("quietStartup") is True
+    def get_quiet_startup_mode(self) -> QuietStartupMode:
+        value = self.settings.get("quietStartup")
+        if value == "header":
+            return "header"
+        return "all" if value is True else "off"
 
-    def set_quiet_startup(self, quiet: bool) -> None:
+    def get_quiet_startup(self) -> bool:
+        return self.get_quiet_startup_mode() != "off"
+
+    def set_quiet_startup(self, quiet: bool | Literal["header"]) -> None:
         self.globalSettings["quietStartup"] = quiet
+        self.settings["quietStartup"] = quiet
         self.mark_modified("quietStartup")
+
+    def get_session_share_destination(self) -> Literal["auto", "gist", "radius"]:
+        value = self.settings.get("sessionShareDestination")
+        if value in ("gist", "radius"):
+            return value
+        return "auto"
+
+    def set_session_share_destination(
+        self, destination: Literal["auto", "gist", "radius"]
+    ) -> None:
+        self.globalSettings["sessionShareDestination"] = destination
+        self.settings["sessionShareDestination"] = destination
+        self.mark_modified("sessionShareDestination")
+
+    def get_default_tools(self) -> list[str] | None:
+        value = self.settings.get("defaultTools")
+        if not isinstance(value, list):
+            return None
+        return [item for item in value if isinstance(item, str)]
+
+    def set_default_tools(self, tools: list[str] | None) -> None:
+        self.globalSettings["defaultTools"] = tools
+        self.settings["defaultTools"] = tools
+        self.mark_modified("defaultTools")
+
+    def get_notices(self) -> dict[str, bool]:
+        """返回 4 个通知开关的当前值；缺省为关闭。"""
+        notices = self.settings.get("notices") or {}
+        return {key: bool(notices.get(key, False)) for key in NOTICE_KEYS}
+
+    def get_notice(self, key: str) -> bool:
+        return self.get_notices().get(key, False)
+
+    def set_notice(self, key: str, enabled: bool) -> None:
+        if key not in NOTICE_KEYS:
+            raise ValueError(f"Unknown notice: {key}")
+        self.globalSettings.setdefault("notices", {})[key] = enabled
+        self.settings.setdefault("notices", {})[key] = enabled
+        self.mark_modified("notices", key)
         self.save()
 
     def get_default_project_trust(self) -> DefaultProjectTrust:

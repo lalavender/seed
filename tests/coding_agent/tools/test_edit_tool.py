@@ -108,3 +108,27 @@ def test_edit_rejects_duplicate_text(tmp_path: Path) -> None:
             create_edit_tool(str(tmp_path)),
             {"path": "sample.txt", "edits": [{"oldText": "same", "newText": "new"}]},
         )
+
+
+def test_edit_preserves_mixed_line_endings(tmp_path: Path) -> None:
+    target = tmp_path / "mixed.txt"
+    target.write_bytes(b"a\r\nb\nc\r\n")
+
+    _execute(
+        create_edit_tool(str(tmp_path)),
+        {"path": "mixed.txt", "edits": [{"oldText": "b", "newText": "B"}]},
+    )
+
+    assert target.read_bytes() == b"a\r\nB\nc\r\n"
+
+
+def test_edit_preserves_crlf_for_replaced_and_new_lines(tmp_path: Path) -> None:
+    target = tmp_path / "crlf.txt"
+    target.write_bytes(b"a\r\nb\r\n")
+
+    _execute(
+        create_edit_tool(str(tmp_path)),
+        {"path": "crlf.txt", "edits": [{"oldText": "b", "newText": "B1\nB2"}]},
+    )
+
+    assert target.read_bytes() == b"a\r\nB1\r\nB2\r\n"

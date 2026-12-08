@@ -43,6 +43,7 @@ Args = TypedDict(
         "session": str,
         "sessionId": str,
         "fork": str,
+        "agentDir": str,
         "sessionDir": str,
         "models": list[str],
         "tools": list[str],
@@ -136,6 +137,22 @@ def parse_args(args: list[str]) -> Args:
         elif arg == "--fork" and has_next:
             i += 1
             result["fork"] = args[i]
+        elif arg == "--agent-dir":
+            if has_next:
+                i += 1
+                result["agentDir"] = args[i]
+            else:
+                result["diagnostics"].append(
+                    {"type": "error", "message": "--agent-dir requires a value"}
+                )
+        elif arg.startswith("--agent-dir="):
+            value = arg.split("=", 1)[1]
+            if value:
+                result["agentDir"] = value
+            else:
+                result["diagnostics"].append(
+                    {"type": "error", "message": "--agent-dir requires a value"}
+                )
         elif arg == "--session-dir" and has_next:
             i += 1
             result["sessionDir"] = args[i]
@@ -257,6 +274,30 @@ def parse_args(args: list[str]) -> Args:
     return result
 
 
+def extract_agent_dir(args: list[str]) -> tuple[list[str], str | None]:
+    """取出全局 ``--agent-dir``，返回剩余参数与目录值。
+
+    子命令（install/config 等）要求命令名在首位，因此全局选项在分发前就被消费。
+    缺少值时保留原参数，交给 :func:`parse_args` 报错。
+    """
+    remaining: list[str] = []
+    value: str | None = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--agent-dir" and i + 1 < len(args):
+            value = args[i + 1]
+            i += 2
+            continue
+        if arg.startswith("--agent-dir=") and arg.split("=", 1)[1]:
+            value = arg.split("=", 1)[1]
+            i += 1
+            continue
+        remaining.append(arg)
+        i += 1
+    return remaining, value
+
+
 def print_help(extension_flags: list[ExtensionFlag] | None = None) -> None:
     """打印 CLI 帮助文本，并附加扩展注册的标志。"""
     extension_flags_text = ""
@@ -285,6 +326,7 @@ def print_help(extension_flags: list[ExtensionFlag] | None = None) -> None:
   {APP_NAME} update [source|self|seed]   Update seed (use --all for seed and extensions)
   {APP_NAME} list                      List installed extensions from settings
   {APP_NAME} config                    Open TUI to enable/disable package resources
+  {APP_NAME} auth check|print-api-key --provider <p>   Inspect credentials without a session
   {APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list
 
 {chalk.bold("Options:")}
@@ -300,6 +342,7 @@ def print_help(extension_flags: list[ExtensionFlag] | None = None) -> None:
   --session <path|id>            Use specific session file or partial UUID
   --session-id <id>              Use exact project session ID, creating it if missing
   --fork <path|id>               Fork specific session file or partial UUID into a new session
+  --agent-dir <dir>              Config directory (default: ~/.seed/agent)
   --session-dir <dir>            Directory for session storage and lookup
   --no-session                   Don't save session (ephemeral)
   --name, -n <name>              Set session display name

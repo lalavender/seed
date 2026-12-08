@@ -8,6 +8,7 @@
 """
 
 import json
+import os
 import tempfile
 import unittest
 from datetime import UTC, datetime
@@ -261,3 +262,117 @@ class TestFormatSessionDate(unittest.TestCase):
         self.assertTrue(
             format_session_date(now.replace(year=now.year - 2)).endswith("y")
         )
+
+
+class TestOpenSessionDefaultDir(unittest.TestCase):
+    """打开别的项目的会话后，新会话不落回被打开文件的目录。"""
+
+    def test_new_session_lands_in_default_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            file_dir = Path(root, "opened-file-dir")
+            file_dir.mkdir()
+            default_dir = Path(root, "default-sessions")
+            cwd = str(Path(root, "project"))
+            session_file = file_dir / "2026-11-17T10-47-01.358Z_sess-1.jsonl"
+            write_session_file(session_file, cwd)
+
+            manager = SessionManager.open(
+                str(session_file),
+                None,
+                None,
+                default_session_dir=str(default_dir),
+            )
+            new_file = manager.new_session()
+
+            self.assertEqual(
+                os.path.realpath(manager.get_session_dir()),
+                os.path.realpath(default_dir),
+            )
+            self.assertIsNotNone(new_file)
+            self.assertEqual(
+                os.path.realpath(Path(str(new_file)).parent),
+                os.path.realpath(default_dir),
+            )
+
+    def test_explicit_session_dir_wins_over_default_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            file_dir = Path(root, "opened-file-dir")
+            file_dir.mkdir()
+            custom_dir = Path(root, "custom")
+            session_file = file_dir / "2026-11-17T10-47-01.358Z_sess-1.jsonl"
+            write_session_file(session_file, str(Path(root, "project")))
+
+            manager = SessionManager.open(
+                str(session_file),
+                str(custom_dir),
+                None,
+                default_session_dir=str(Path(root, "default")),
+            )
+
+            self.assertEqual(
+                os.path.realpath(manager.get_session_dir()),
+                os.path.realpath(custom_dir),
+            )
+
+
+class TestResolveDefaultSessionDir(unittest.TestCase):
+    """默认目录由会话文件里的 cwd 决定，而不是文件所在目录。"""
+
+    def test_uses_header_cwd(self) -> None:
+        from coding_agent.core.workspace import resolve_default_session_dir
+
+        with tempfile.TemporaryDirectory() as root:
+            session_file = Path(root, "file-dir", "sess.jsonl")
+            session_file.parent.mkdir()
+            session_cwd = str(Path(root, "other-project"))
+            write_session_file(session_file, session_cwd)
+
+            resolved = resolve_default_session_dir(
+                str(session_file), str(Path(root, "fallback")), agent_dir=root
+            )
+
+            from coding_agent.core.workspace import get_default_session_dir_path
+
+            expected = get_default_session_dir_path(session_cwd, root)
+            self.assertEqual(
+                os.path.realpath(resolved), os.path.realpath(str(expected))
+            )
+
+
+class TestUsageEntries(unittest.TestCase):
+    """用量条目不进入上下文，但保留完整字段供统计使用。"""
+
+    def test_append_usage_writes_entry(self) -> None:
+        manager = SessionManager.in_memory()
+        payload = {
+            "input": 10,
+            "output": 5,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 15,
+            "cost": {"total": 0.3},
+        }
+
+        entry_id = manager.append_usage("subagent", "faux", "faux-1", payload)
+
+        entry = manager.get_entry(entry_id)
+        self.assertIsNotNone(entry)
+        assert entry is not None
+        self.assertEqual(entry["type"], "usage")
+        self.assertEqual(entry["kind"], "subagent")
+        self.assertEqual(entry["provider"], "faux")
+        self.assertEqual(entry["model"], "faux-1")
+        self.assertEqual(entry["usage"], payload)
+
+    def test_append_compaction_and_branch_summary_keep_usage(self) -> None:
+        manager = SessionManager.in_memory()
+        payload = {"input": 3, "output": 1, "totalTokens": 4}
+
+        compaction_id = manager.append_compaction("summary", "leaf", 100, usage=payload)
+        branch_id = manager.branch_with_summary(None, "branch", usage=payload)
+
+        compaction = manager.get_entry(compaction_id)
+        branch = manager.get_entry(branch_id)
+        assert compaction is not None and branch is not None
+        self.assertEqual(compaction["usage"], payload)
+        self.assertEqual(branch["usage"], payload)

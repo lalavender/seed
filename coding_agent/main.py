@@ -16,9 +16,16 @@ from ai import models_are_equal
 from ai.types import Model
 from coding_agent.theme import init_theme, stop_theme_watcher
 
-from .app_config import ENV_SESSION_DIR, VERSION, expand_tilde_path, get_agent_dir
+from .app_config import (
+    ENV_SESSION_DIR,
+    VERSION,
+    expand_tilde_path,
+    get_agent_dir,
+    set_agent_dir_override,
+)
 from .cli import package_manager_cli
-from .cli.args import Args, parse_args, print_help
+from .cli.args import Args, extract_agent_dir, parse_args, print_help
+from .cli.auth_cli import run_auth_command
 from .cli.file_processor import process_file_arguments
 from .cli.initial_message import InitialMessageResult, build_initial_message
 from .cli.list_models import list_models
@@ -58,6 +65,7 @@ from .core.settings import (
     has_trust_requiring_project_resources,
     resolve_project_trusted,
 )
+from .core.tool_selection import resolve_tool_selection
 from .core.workspace import (
     MissingSessionCwdError,
     SessionCwdIssue,
@@ -65,6 +73,7 @@ from .core.workspace import (
     get_default_session_dir,
     get_missing_session_cwd_issue,
     get_sessions_dir,
+    resolve_default_session_dir,
 )
 from .env import (
     SEED_OFFLINE,
@@ -313,6 +322,20 @@ def fork_session_or_exit(
         sys.exit(1)
 
 
+def open_session_with_default_dir(
+    path: str, cwd: str, session_dir: str | None
+) -> SessionManager:
+    """打开会话；没有自定义目录时，新会话写到该会话 cwd 的默认目录。"""
+    if session_dir is not None:
+        return SessionManager.open(path, session_dir)
+    return SessionManager.open(
+        path,
+        None,
+        None,
+        default_session_dir=resolve_default_session_dir(path, cwd),
+    )
+
+
 async def create_session_manager(
     parsed: Args,
     cwd: str,
@@ -356,7 +379,7 @@ async def create_session_manager(
         resolved = await resolve_session_path(parsed["session"], cwd, session_dir)
 
         if resolved["type"] == "path" or resolved["type"] == "local":
-            return SessionManager.open(resolved["path"], session_dir)
+            return open_session_with_default_dir(resolved["path"], cwd, session_dir)
 
         if resolved["type"] == "global":
             print(
@@ -394,7 +417,7 @@ async def create_session_manager(
             if not selected_path:
                 print(chalk.dim("No session selected"))
                 sys.exit(0)
-            return SessionManager.open(selected_path, session_dir)
+            return open_session_with_default_dir(selected_path, cwd, session_dir)
         finally:
             stop_theme_watcher()
 
@@ -408,8 +431,8 @@ async def create_session_manager(
             parsed["sessionId"], cwd, session_dir
         )
         if existing_session:
-            return SessionManager.open(
-                cast(str, existing_session.get("path")), session_dir
+            return open_session_with_default_dir(
+                cast(str, existing_session.get("path")), cwd, session_dir
             )
 
     session_id = parsed.get("sessionId")
@@ -516,8 +539,21 @@ def build_session_options(
         options["noTools"] = "all"
     elif parsed.get("noBuiltinTools"):
         options["noTools"] = "builtin"
-    if parsed.get("tools"):
-        options["tools"] = list(parsed["tools"])
+    cli_tools = parsed.get("tools")
+    settings_tools = settings_manager.get_default_tools()
+    if cli_tools:
+        try:
+            if all(entry.startswith(("+", "-")) for entry in cli_tools):
+                options["tools"] = resolve_tool_selection(cli_tools, settings_tools)
+            else:
+                options["tools"] = list(cli_tools)
+        except ValueError as error:
+            diagnostics.append({"type": "error", "message": str(error)})
+    elif settings_tools is not None:
+        try:
+            options["tools"] = resolve_tool_selection(settings_tools)
+        except ValueError as error:
+            diagnostics.append({"type": "error", "message": str(error)})
     if parsed.get("excludeTools"):
         options["excludeTools"] = list(parsed["excludeTools"])
 
@@ -539,16 +575,17 @@ def resolve_cli_paths(cwd: str, paths: list[str] | None) -> list[str] | None:
 async def prompt_for_missing_session_cwd(
     issue: SessionCwdIssue,
     settings_manager: SettingsManager,
-) -> str | None:
+) -> Literal["continue", "fork"] | None:
     result = await show_startup_selector(
         settings_manager,
         format_missing_session_cwd_prompt(issue),
         [
-            {"label": "Continue", "value": issue["fallbackCwd"]},
+            {"label": "Continue", "value": "continue"},
+            {"label": "Fork into this directory", "value": "fork"},
             {"label": "Cancel", "value": None},
         ],
     )
-    return result if isinstance(result, str) else None
+    return result if result in ("continue", "fork") else None
 
 
 class MainOptions(TypedDict, total=False):
@@ -651,6 +688,12 @@ def _print_seed_env_vars() -> None:
 
 async def main(args: list[str], options: MainOptions | None = None) -> None:
     options = options or {}
+    args, agent_dir_override = extract_agent_dir(args)
+    if agent_dir_override:
+        set_agent_dir_override(agent_dir_override)
+    auth_exit = await run_auth_command(args)
+    if auth_exit is not None:
+        sys.exit(auth_exit)
     offline_mode = "--offline" in args or offline_mode_enabled()
     if offline_mode:
         os.environ[SEED_OFFLINE] = "1"
@@ -768,16 +811,29 @@ async def main(args: list[str], options: MainOptions | None = None) -> None:
     missing_session_cwd_issue = get_missing_session_cwd_issue(session_manager, cwd)
     if missing_session_cwd_issue:
         if app_mode == "interactive":
-            selected_cwd = await prompt_for_missing_session_cwd(
+            missing_cwd_action = await prompt_for_missing_session_cwd(
                 missing_session_cwd_issue, startup_settings_manager
             )
-            if not selected_cwd:
+            if missing_cwd_action is None:
                 sys.exit(0)
-            session_manager = SessionManager.open(
-                cast(str, missing_session_cwd_issue.get("sessionFile")),
-                session_dir,
-                selected_cwd,
+            missing_session_file = cast(
+                str, missing_session_cwd_issue.get("sessionFile")
             )
+            if missing_cwd_action == "fork":
+                session_manager = fork_session_or_exit(
+                    missing_session_file, cwd, session_dir
+                )
+            else:
+                session_manager = SessionManager.open(
+                    missing_session_file,
+                    session_dir,
+                    cwd,
+                    default_session_dir=(
+                        None
+                        if session_dir is not None
+                        else get_default_session_dir(cwd)
+                    ),
+                )
         else:
             print(
                 chalk.red(str(MissingSessionCwdError(missing_session_cwd_issue))),

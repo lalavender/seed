@@ -231,7 +231,13 @@ def create_grep_tool_definition(
                 file_cache[file_path] = lines
             return lines
 
-        args: list[str] = ["--json", "--line-number", "--color=never", "--hidden"]
+        args: list[str] = [
+            "--no-config",
+            "--json",
+            "--line-number",
+            "--color=never",
+            "--hidden",
+        ]
         if ignore_case:
             args.append("--ignore-case")
         if literal:

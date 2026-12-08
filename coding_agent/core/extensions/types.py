@@ -684,6 +684,13 @@ class AgentEndEvent(TypedDict):
     messages: list[AgentMessage]
 
 
+class AgentSettledEvent(TypedDict):
+    """一次运行及其重试、队列与压缩全部结束。"""
+
+    type: Literal["agent_settled"]
+    aborted: bool
+
+
 class TurnStartEvent(TypedDict):
     """每个轮次开始时触发。"""
 
@@ -1010,6 +1017,7 @@ ExtensionEvent = (
     | BeforeAgentStartEvent
     | AgentStartEvent
     | AgentEndEvent
+    | AgentSettledEvent
     | TurnStartEvent
     | TurnEndEvent
     | MessageStartEvent
@@ -1205,6 +1213,14 @@ class ExtensionAPI(Protocol):
         """为 CustomMessageEntry 注册自定义渲染器。"""
         ...
 
+    def registerToolRenderer(  # noqa: N802 - 扩展 API/协议名
+        self,
+        toolName: str,  # noqa: N803 - 扩展 API/协议名
+        renderer: Any,  # noqa: N803 - 扩展 API/协议名
+    ) -> None:
+        """为指定工具注册调用与结果渲染器。"""
+        ...
+
     # ------------------------------------------------------------------
     # 动作
     # ------------------------------------------------------------------
@@ -1226,6 +1242,10 @@ class ExtensionAPI(Protocol):
 
     def appendEntry(self, customType: str, data: Any = None) -> None:  # noqa: N802, N803 - 扩展 API/协议名
         """追加自定义条目到会话以持久化状态（不发送给 LLM）。"""
+        ...
+
+    def appendUsage(self, record: AppendUsageRecord) -> None:  # noqa: N802 - 扩展 API/协议名
+        """记录会话消息之外的模型用量（子代理、分类器等）。"""
         ...
 
     # ------------------------------------------------------------------
@@ -1444,6 +1464,19 @@ SendUserMessageHandler = Callable[..., None]
 AppendEntryHandler = Callable[..., None]
 """``<T = unknown>(customType, data?) -> void``。"""
 
+
+class AppendUsageRecord(TypedDict, total=False):
+    """``appendUsage`` 的参数；记录不进入模型上下文的模型用量。"""
+
+    kind: Required[str]
+    provider: Required[str]
+    model: Required[str]
+    usage: Required[Any]
+    note: str
+
+
+AppendUsageHandler = Callable[[AppendUsageRecord], None]
+
 SetSessionNameHandler = Callable[[str], None]
 
 GetSessionNameHandler = Callable[[], "str | None"]
@@ -1495,6 +1528,7 @@ class ExtensionActions(TypedDict, total=False):
     sendMessage: SendMessageHandler
     sendUserMessage: SendUserMessageHandler
     appendEntry: AppendEntryHandler
+    appendUsage: AppendUsageHandler
     setSessionName: SetSessionNameHandler
     getSessionName: GetSessionNameHandler
     setLabel: SetLabelHandler
@@ -1589,6 +1623,7 @@ class ExtensionRuntime:
             "sendMessage": _notInitialized,
             "sendUserMessage": _notInitialized,
             "appendEntry": _notInitialized,
+            "appendUsage": _notInitialized,
             "setSessionName": _notInitialized,
             "getSessionName": _notInitialized,
             "setLabel": _notInitialized,
@@ -1640,6 +1675,10 @@ class ExtensionRuntime:
     @property
     def appendEntry(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
         return self._actions["appendEntry"]
+
+    @property
+    def appendUsage(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
+        return self._actions["appendUsage"]
 
     @property
     def setSessionName(self) -> Callable[..., Any]:  # noqa: N802 - 扩展协议方法名，扩展作者按此签名调用
@@ -1744,6 +1783,7 @@ class Extension(TypedDict, total=False):
     handlers: Required[dict[str, list[Callable[..., Any]]]]
     tools: Required[dict[str, RegisteredTool]]
     messageRenderers: Required[dict[str, MessageRenderer]]
+    toolRenderers: Required[dict[str, Any]]
     commands: Required[dict[str, RegisteredCommand]]
     flags: Required[dict[str, ExtensionFlag]]
     shortcuts: Required[dict[str, ExtensionShortcut]]

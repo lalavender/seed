@@ -77,3 +77,38 @@ def test_find_reports_result_limit(tmp_path: Path) -> None:
 
     assert result["details"]["resultLimitReached"] == 2
     assert "2 results limit reached. Use limit=4 for more" in _text(result)
+
+
+def test_path_pattern_is_relative_to_search_directory() -> None:
+    from coding_agent.core.tools.find import prepare_fd_pattern
+
+    prepared = prepare_fd_pattern("src/*.ts", "/repo")
+
+    assert prepared["pattern"] == "/repo/src/*.ts"
+    assert prepared["fullPath"] is True
+    assert prepared["ignoreCase"] is True
+
+
+def test_basename_pattern_stays_unprefixed() -> None:
+    from coding_agent.core.tools.find import prepare_fd_pattern
+
+    prepared = prepare_fd_pattern("*.ts", "/repo")
+
+    assert prepared["pattern"] == "*.ts"
+    assert prepared["fullPath"] is False
+
+
+def test_leading_dot_slash_is_ignored() -> None:
+    from coding_agent.core.tools.find import prepare_fd_pattern
+
+    prepared = prepare_fd_pattern("./src/*.ts", "/repo")
+
+    assert prepared["pattern"] == "/repo/src/*.ts"
+
+
+def test_search_root_glob_characters_are_escaped() -> None:
+    from coding_agent.core.tools.find import prepare_fd_pattern
+
+    prepared = prepare_fd_pattern("src/*.ts", "/tmp/a[b]")
+
+    assert prepared["pattern"] == "/tmp/a\\[b\\]/src/*.ts"

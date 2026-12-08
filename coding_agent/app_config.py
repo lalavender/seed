@@ -72,7 +72,7 @@ def get_docs_path() -> str:
 
 def get_examples_path() -> str:
     """返回示例目录。"""
-    return str(_PROJECT_ROOT / "examples")
+    return str(_PROJECT_ROOT / "example")
 
 
 def get_changelog_path() -> str:
@@ -103,7 +103,7 @@ def _package_version(project: dict[str, object]) -> str:
     try:
         return importlib.metadata.version("seed")
     except importlib.metadata.PackageNotFoundError:
-        return "0.1.7"
+        return "0.1.8"
 
 
 _pkg = _read_package_toml()
@@ -139,8 +139,19 @@ def get_share_viewer_url(gist_id: str) -> str:
 # =============================================================================
 
 
+_agent_dir_override: str | None = None
+
+
+def set_agent_dir_override(path: str | None) -> None:
+    """设置进程级配置目录，优先于环境变量；``None`` 恢复默认解析。"""
+    global _agent_dir_override
+    _agent_dir_override = expand_tilde_path(path) if path else None
+
+
 def get_agent_dir() -> str:
-    """返回用户配置目录，可通过环境变量覆盖。"""
+    """返回用户配置目录，优先命令行覆盖，其次环境变量。"""
+    if _agent_dir_override is not None:
+        return _agent_dir_override
     env_dir = os.environ.get(ENV_AGENT_DIR)
     if env_dir:
         return expand_tilde_path(env_dir)

@@ -536,8 +536,9 @@ class InteractiveModeCore(InteractiveModeSurface):
         fd_path, _rg_path = await asyncio.gather(ensure_tool("fd"), ensure_tool("rg"))
         self.fd_path = fd_path
 
+        quiet_mode = self.settings_manager.get_quiet_startup_mode()
         if self.session.scopedModels and (
-            self.options.get("verbose") or not self.settings_manager.get_quiet_startup()
+            self.options.get("verbose") or quiet_mode == "off"
         ):
             model_list = ", ".join(
                 f"{sm['model']['id']}{':' + str(sm['thinkingLevel']) if sm.get('thinkingLevel') else ''}"
@@ -577,7 +578,7 @@ class InteractiveModeCore(InteractiveModeSurface):
         await self.theme_controller.apply_from_settings()
 
         # 添加包含配置中按键绑定的标头（除非设置quiet）
-        if self.options.get("verbose") or not self.settings_manager.get_quiet_startup():
+        if self.options.get("verbose") or quiet_mode != "all":
             logo = theme.bold(theme.fg("accent", APP_NAME)) + theme.fg(
                 "dim", f" v{self.version}"
             )
@@ -1306,7 +1307,7 @@ class InteractiveModeCore(InteractiveModeSurface):
         show_listing = (
             bool(options.get("force"))
             or bool(self.options.get("verbose"))
-            or not self.settings_manager.get_quiet_startup()
+            or self.settings_manager.get_quiet_startup_mode() == "off"
         )
         show_diagnostics = (
             show_listing or options.get("showDiagnosticsWhenQuiet") is True

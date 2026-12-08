@@ -508,6 +508,7 @@ class ExtensionRunner:
         self.runtime.set_action("sendMessage", actions["sendMessage"])
         self.runtime.set_action("sendUserMessage", actions["sendUserMessage"])
         self.runtime.set_action("appendEntry", actions["appendEntry"])
+        self.runtime.set_action("appendUsage", actions["appendUsage"])
         self.runtime.set_action("setSessionName", actions["setSessionName"])
         self.runtime.set_action("getSessionName", actions["getSessionName"])
         self.runtime.set_action("setLabel", actions["setLabel"])
@@ -741,6 +742,13 @@ class ExtensionRunner:
     def get_message_renderer(self, custom_type: str) -> MessageRenderer | None:
         for ext in self.extensions:
             renderer = ext["messageRenderers"].get(custom_type)
+            if renderer is not None:
+                return renderer
+        return None
+
+    def get_tool_renderer(self, tool_name: str) -> Any | None:
+        for ext in self.extensions:
+            renderer = ext["toolRenderers"].get(tool_name)
             if renderer is not None:
                 return renderer
         return None

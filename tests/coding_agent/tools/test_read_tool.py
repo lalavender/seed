@@ -93,3 +93,38 @@ def test_read_image_returns_attachment(tmp_path: Path) -> None:
     assert image["type"] == "image"
     assert image["mimeType"] == "image/png"
     assert image["data"] == base64.b64encode(b"fake-image").decode("ascii")
+
+
+def test_read_empty_file_returns_empty_line(tmp_path: Path) -> None:
+    target = tmp_path / "empty.txt"
+    target.write_text("", encoding="utf-8")
+
+    result = _execute(create_read_tool(str(tmp_path)), {"path": "empty.txt"})
+
+    assert _text(result) == ""
+
+
+def test_read_empty_file_with_offset_returns_empty_line(tmp_path: Path) -> None:
+    target = tmp_path / "empty.txt"
+    target.write_text("", encoding="utf-8")
+
+    result = _execute(
+        create_read_tool(str(tmp_path)), {"path": "empty.txt", "offset": 1}
+    )
+
+    assert _text(result) == ""
+
+
+def test_read_streams_offset_window_and_reports_total(tmp_path: Path) -> None:
+    target = tmp_path / "lines.txt"
+    target.write_text("".join(f"{i}\n" for i in range(10)), encoding="utf-8")
+
+    result = _execute(
+        create_read_tool(str(tmp_path)),
+        {"path": "lines.txt", "offset": 3, "limit": 2},
+    )
+
+    text = _text(result)
+    assert "2\n3" in text
+    assert "7 more lines in file" in text
+    assert "4\n5" not in text

@@ -83,3 +83,14 @@ def test_grep_stops_at_limit(tmp_path: Path) -> None:
 
     assert result["details"]["matchLimitReached"] == 2
     assert "2 matches limit reached" in _text(result)
+
+
+def test_grep_ignores_ripgreprc(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "target.txt").write_text("abc123\n", encoding="utf-8")
+    config = tmp_path / "ripgreprc"
+    config.write_text("--fixed-strings\n", encoding="utf-8")
+    monkeypatch.setenv("RIPGREP_CONFIG_PATH", str(config))
+
+    text = _text(_execute(create_grep_tool(str(tmp_path)), {"pattern": "abc\\d+"}))
+
+    assert "abc123" in text

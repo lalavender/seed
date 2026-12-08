@@ -165,7 +165,12 @@ async def generate_branch_summary(
 
     if not messages:
         return ok(
-            {"summary": "No content to summarize", "readFiles": [], "modifiedFiles": []}
+            {
+                "summary": "No content to summarize",
+                "readFiles": [],
+                "modifiedFiles": [],
+                "usage": None,
+            }
         )
 
     llm_messages = convert_to_llm(messages)
@@ -195,7 +200,7 @@ async def generate_branch_summary(
             "systemPrompt": SUMMARIZATION_SYSTEM_PROMPT,
             "messages": summarization_messages,
         },
-        {"signal": signal, "maxTokens": 2048},
+        {"signal": signal},
     )
     if response.get("stopReason") == "aborted":
         return err(
@@ -227,5 +232,6 @@ async def generate_branch_summary(
             "summary": summary or "No summary generated",
             "readFiles": read_files,
             "modifiedFiles": modified_files,
+            "usage": response.get("usage"),
         }
     )

@@ -199,6 +199,8 @@ def estimate_tokens(message: object) -> int:
         return math.ceil(chars / 4)
 
     if role == "bashExecution":
+        if message.get("excludeFromContext"):
+            return 0
         command = message.get("command")
         output = message.get("output")
         chars = utf16_len(command) if isinstance(command, str) else 0
@@ -396,7 +398,37 @@ Use this EXACT format:
 Keep each section concise. Preserve exact file paths, function names, and error messages."""
 
 
-async def generate_summary(
+_USAGE_TOKEN_FIELDS = ("input", "output", "cacheRead", "cacheWrite")
+_USAGE_COST_FIELDS = ("input", "output", "cacheRead", "cacheWrite", "total")
+
+
+def sum_usage(usages: list[Any]) -> dict[str, Any] | None:
+    """合并多次摘要调用的用量；全部缺失时返回 ``None``。"""
+    total: dict[str, Any] = {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": dict.fromkeys(_USAGE_COST_FIELDS, 0),
+    }
+    found = False
+    for usage in usages:
+        if not isinstance(usage, dict):
+            continue
+        found = True
+        for field in _USAGE_TOKEN_FIELDS:
+            total[field] += usage.get(field) or 0
+        cost = usage.get("cost") or {}
+        for field in _USAGE_COST_FIELDS:
+            total["cost"][field] += cost.get(field) or 0
+    if not found:
+        return None
+    total["totalTokens"] = sum(total[field] for field in _USAGE_TOKEN_FIELDS)
+    return total
+
+
+async def generate_summary_with_usage(
     current_messages: list[Any],
     models: Any,
     model: Model,
@@ -407,9 +439,6 @@ async def generate_summary(
     thinking_level: str | None = None,
 ) -> Result:
     """为压缩生成或更新会话摘要。"""
-    max_tokens = int(0.8 * reserve_tokens)
-    if model.get("maxTokens", 0) > 0:
-        max_tokens = min(max_tokens, int(model["maxTokens"]))
     base_prompt = (
         UPDATE_SUMMARIZATION_PROMPT if previous_summary else SUMMARIZATION_PROMPT
     )
@@ -428,11 +457,36 @@ async def generate_summary(
         models,
         model,
         prompt_text,
-        max_tokens,
         signal,
         thinking_level,
         "Summarization",
     )
+
+
+async def generate_summary(
+    current_messages: list[Any],
+    models: Any,
+    model: Model,
+    reserve_tokens: int,
+    signal: Any = None,
+    custom_instructions: str | None = None,
+    previous_summary: str | None = None,
+    thinking_level: str | None = None,
+) -> Result:
+    """返回摘要文本；需要用量时用 :func:`generate_summary_with_usage`。"""
+    result = await generate_summary_with_usage(
+        current_messages,
+        models,
+        model,
+        reserve_tokens,
+        signal,
+        custom_instructions,
+        previous_summary,
+        thinking_level,
+    )
+    if not result["ok"]:
+        return result
+    return ok(result["value"]["text"])
 
 
 class CompactionPreparation(TypedDict):
@@ -579,7 +633,7 @@ async def compact(
 
     if is_split_turn and turn_prefix_messages:
         history_result, turn_prefix_result = await asyncio.gather(
-            generate_summary(
+            generate_summary_with_usage(
                 messages_to_summarize,
                 models,
                 model,
@@ -590,7 +644,9 @@ async def compact(
                 thinking_level,
             )
             if messages_to_summarize
-            else asyncio.sleep(0, result=ok("No prior history.")),
+            else asyncio.sleep(
+                0, result=ok({"text": "No prior history.", "usage": None})
+            ),
             generate_turn_prefix_summary(
                 turn_prefix_messages,
                 models,
@@ -604,9 +660,18 @@ async def compact(
             return err(history_result["error"])
         if not turn_prefix_result["ok"]:
             return err(turn_prefix_result["error"])
-        summary = f"{history_result['value']}\n\n---\n\n**Turn Context (split turn):**\n\n{turn_prefix_result['value']}"
+        summary = (
+            f"{history_result['value']['text']}\n\n---\n\n"
+            f"**Turn Context (split turn):**\n\n{turn_prefix_result['value']['text']}"
+        )
+        usage = sum_usage(
+            [
+                history_result["value"].get("usage"),
+                turn_prefix_result["value"].get("usage"),
+            ]
+        )
     else:
-        summary_result = await generate_summary(
+        summary_result = await generate_summary_with_usage(
             messages_to_summarize,
             models,
             model,
@@ -618,7 +683,8 @@ async def compact(
         )
         if not summary_result["ok"]:
             return err(summary_result["error"])
-        summary = summary_result["value"]
+        summary = summary_result["value"]["text"]
+        usage = summary_result["value"].get("usage")
 
     file_lists = compute_file_lists(file_ops)
     read_files = file_lists["readFiles"]
@@ -631,6 +697,7 @@ async def compact(
             "firstKeptEntryId": first_kept_entry_id,
             "tokensBefore": tokens_before,
             "details": {"readFiles": read_files, "modifiedFiles": modified_files},
+            "usage": usage,
         }
     )
 
@@ -644,9 +711,6 @@ async def generate_turn_prefix_summary(
     thinking_level: str | None = None,
 ) -> Result:
     """为被截断回合的前半部分生成摘要。"""
-    max_tokens = int(0.5 * reserve_tokens)
-    if model.get("maxTokens", 0) > 0:
-        max_tokens = min(max_tokens, int(model["maxTokens"]))
     llm_messages = convert_to_llm(messages)
     conversation_text = serialize_conversation(llm_messages)
     prompt_text = f"<conversation>\n{conversation_text}\n</conversation>\n\n{TURN_PREFIX_SUMMARIZATION_PROMPT}"
@@ -654,7 +718,6 @@ async def generate_turn_prefix_summary(
         models,
         model,
         prompt_text,
-        max_tokens,
         signal,
         thinking_level,
         "Turn prefix summarization",
@@ -665,7 +728,6 @@ async def _complete_summarization(
     models: Any,
     model: Model,
     prompt_text: str,
-    max_tokens: int,
     signal: Any,
     thinking_level: str | None,
     description: str,
@@ -678,7 +740,7 @@ async def _complete_summarization(
             "timestamp": now_ms(),
         },
     ]
-    completion_options: dict[str, Any] = {"maxTokens": max_tokens, "signal": signal}
+    completion_options: dict[str, Any] = {"signal": signal}
     if model.get("reasoning") and thinking_level and thinking_level != "off":
         completion_options["reasoning"] = thinking_level
 
@@ -704,10 +766,9 @@ async def _complete_summarization(
             )
         )
 
-    return ok(
-        "\n".join(
-            block["text"]
-            for block in response.get("content") or []
-            if block.get("type") == "text"
-        )
+    text = "\n".join(
+        block["text"]
+        for block in response.get("content") or []
+        if block.get("type") == "text"
     )
+    return ok({"text": text, "usage": response.get("usage")})

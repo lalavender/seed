@@ -111,7 +111,7 @@ class EntryFactory:
         }
 
 
-class CompactionTest(unittest.IsolatedAsyncioTestCase):
+class TestCompaction(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.entries = EntryFactory()
 
@@ -477,6 +477,22 @@ class CompactionTest(unittest.IsolatedAsyncioTestCase):
             get_or_throw(prepare_compaction([], DEFAULT_COMPACTION_SETTINGS))
         )
 
+    async def test_serialize_omits_thinking_blocks(self) -> None:
+        message = assistant_message(
+            "visible",
+            content=[
+                {"type": "thinking", "thinking": "hidden reasoning"},
+                {"type": "text", "text": "visible"},
+            ],
+            usage=usage(1, 1),
+        )
+
+        serialized = serialize_conversation([message])
+
+        self.assertNotIn("hidden reasoning", serialized)
+        self.assertNotIn("[Assistant thinking]", serialized)
+        self.assertIn("visible", serialized)
+
     async def test_serializes_conversation_with_truncated_tool_results(self) -> None:
         long_content = "x" * 5000
         result = serialize_conversation(
@@ -562,7 +578,7 @@ class CompactionTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["error"].code, "aborted")
         self.assertEqual(str(result["error"]), "stopped")
 
-    async def test_compact_clamps_max_tokens_to_model_cap(self) -> None:
+    async def test_compact_leaves_output_limit_to_provider(self) -> None:
         messages = [user_message("Summarize this.")]
         capped_model = model(maxTokens=128000)
         models = FauxModels(
@@ -586,9 +602,39 @@ class CompactionTest(unittest.IsolatedAsyncioTestCase):
         }
         get_or_throw(await compact(preparation, models, capped_model))
         self.assertEqual(
-            [call["options"]["maxTokens"] for call in models.complete_calls],
-            [128000, 128000],
+            [("maxTokens" in call["options"]) for call in models.complete_calls],
+            [False, False],
         )
+
+    async def test_compact_reports_summary_usage(self) -> None:
+        messages = [user_message("Summarize this.")]
+        models = FauxModels(
+            completions=[
+                assistant_message("## Goal\nTest summary", usage=usage(10, 5, 3, 2)),
+                assistant_message("## Original Request\nPrefix", usage=usage(1, 1)),
+            ]
+        )
+        preparation = {
+            "firstKeptEntryId": "entry-keep",
+            "messagesToSummarize": messages,
+            "turnPrefixMessages": messages,
+            "isSplitTurn": True,
+            "tokensBefore": 1000,
+            "fileOps": {"read": set(), "written": set(), "edited": set()},
+            "settings": {
+                "enabled": True,
+                "reserveTokens": 2000,
+                "keepRecentTokens": 100,
+            },
+        }
+
+        result = get_or_throw(await compact(preparation, models, model()))
+
+        self.assertEqual(result["usage"]["input"], 11)
+        self.assertEqual(result["usage"]["output"], 6)
+        self.assertEqual(result["usage"]["cacheRead"], 3)
+        self.assertEqual(result["usage"]["cacheWrite"], 2)
+        self.assertEqual(result["usage"]["totalTokens"], 22)
 
     async def test_compact_error_results(self) -> None:
         messages = [user_message("Summarize this.")]
@@ -705,6 +751,23 @@ class CompactionTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["firstKeptEntryId"])
         self.assertIn("readFiles", result["details"])
 
+    def test_excluded_bash_execution_does_not_count_toward_context(self) -> None:
+        bash = {
+            "role": "bashExecution",
+            "command": "ls",
+            "output": "x" * 4000,
+            "excludeFromContext": True,
+            "timestamp": 1,
+        }
+        included = {**bash, "excludeFromContext": False}
+        assistant = assistant_message("ok", usage=usage(10, 5))
+
+        self.assertEqual(estimate_tokens(bash), 0)
+        self.assertGreater(estimate_tokens(included), 0)
+        self.assertEqual(
+            estimate_context_tokens([assistant, bash])["trailingTokens"], 0
+        )
+
 
 class BranchSummaryTest(unittest.IsolatedAsyncioTestCase):
     async def test_collects_entries_and_common_ancestor(self) -> None:
@@ -767,7 +830,26 @@ class BranchSummaryTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(
             "The user explored a different conversation branch", result["summary"]
         )
-        self.assertEqual(models.complete_calls[0]["options"]["maxTokens"], 2048)
+        self.assertNotIn("maxTokens", models.complete_calls[0]["options"])
+
+    async def test_generate_branch_summary_reports_usage(self) -> None:
+        session = SessionManager.in_memory()
+        session.append_message(user_message("explore this"))
+        session.append_message(assistant_message("did it"))
+        models = FauxModels(
+            completions=[
+                assistant_message("## Goal\nBranch summary", usage=usage(7, 3))
+            ]
+        )
+        result = get_or_throw(
+            await generate_branch_summary(
+                session.get_branch(),
+                {"models": models, "model": model(), "signal": None},
+            )
+        )
+
+        self.assertEqual(result["usage"]["input"], 7)
+        self.assertEqual(result["usage"]["output"], 3)
 
     async def test_generate_branch_summary_no_content(self) -> None:
         result = get_or_throw(

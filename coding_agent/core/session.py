@@ -38,6 +38,7 @@ from .tools import (
 from .workspace import (
     assert_session_cwd_exists,
     get_default_session_dir,
+    resolve_default_session_dir,
 )
 
 if TYPE_CHECKING:
@@ -256,7 +257,14 @@ class AgentSessionRuntime:
 
         previous_session_file = self.session.sessionFile
         session_manager = SessionManager.open(
-            session_path, None, options.get("cwdOverride")
+            session_path,
+            None,
+            options.get("cwdOverride"),
+            default_session_dir=resolve_default_session_dir(
+                session_path,
+                options.get("cwdOverride") or self.cwd,
+                self.services["agentDir"],
+            ),
         )
         assert_session_cwd_exists(session_manager, self.cwd)
         await self._teardown_current("resume", session_manager.get_session_file())

@@ -50,7 +50,7 @@ from ai.providers.schema.model import (
 )
 from ai.types import AnyModel, Api, ProviderStreams
 
-from ..app_config import get_agent_dir, get_docs_path
+from ..app_config import get_agent_dir
 from ..utils.paths import normalize_path
 from ..utils.serialization import strip_json_comments
 from ..utils.shell import get_shell_config
@@ -966,13 +966,7 @@ UNKNOWN_PROVIDER = "unknown"
 
 
 def get_provider_login_help() -> str:
-    return "\n".join(
-        [
-            "Use /login to log into a provider via OAuth or API key. See:",
-            f"  {os.path.join(get_docs_path(), 'providers.md')}",
-            f"  {os.path.join(get_docs_path(), 'models.md')}",
-        ]
-    )
+    return "Use /login to log into a provider via OAuth or API key."
 
 
 def format_no_models_available_message() -> str:
@@ -1102,7 +1096,7 @@ BUILT_IN_PROVIDER_DISPLAY_NAMES: dict[str, str] = {
     "anthropic": "Anthropic",
     "amazon-bedrock": "Amazon Bedrock",
     "ant-ling": "Ant Ling",
-    "azure-openai-responses": "Azure OpenAI Responses",
+    "azure": "Azure OpenAI",
     "cerebras": "Cerebras",
     "cloudflare-ai-gateway": "Cloudflare AI Gateway",
     "cloudflare-workers-ai": "Cloudflare Workers AI",

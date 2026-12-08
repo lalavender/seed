@@ -138,6 +138,14 @@ class _ExtensionAPI:
         self._runtime.assertActive()
         self._extension["messageRenderers"][customType] = renderer
 
+    def registerToolRenderer(  # noqa: N802 - 扩展 API/协议名
+        self,
+        toolName: str,  # noqa: N803 - 扩展 API/协议名
+        renderer: Any,  # noqa: N803 - 扩展 API/协议名
+    ) -> None:
+        self._runtime.assertActive()
+        self._extension["toolRenderers"][toolName] = renderer
+
     # ---------------------------------------------------------------- flag access
 
     def getFlag(self, name: str) -> bool | str | None:  # noqa: N802 - 扩展 API/协议名
@@ -159,6 +167,10 @@ class _ExtensionAPI:
     def appendEntry(self, customType: str, data: Any = None) -> None:  # noqa: N802, N803 - 扩展 API/协议名
         self._runtime.assertActive()
         self._runtime.appendEntry(customType, data)
+
+    def appendUsage(self, record: Any) -> None:  # noqa: N802 - 扩展 API/协议名
+        self._runtime.assertActive()
+        self._runtime.appendUsage(record)
 
     def setSessionName(self, name: str) -> None:  # noqa: N802 - 扩展 API/协议名
         self._runtime.assertActive()
@@ -309,6 +321,7 @@ def create_extension(extension_path: str, resolved_path: str) -> Extension:
         "handlers": {},
         "tools": {},
         "messageRenderers": {},
+        "toolRenderers": {},
         "commands": {},
         "flags": {},
         "shortcuts": {},

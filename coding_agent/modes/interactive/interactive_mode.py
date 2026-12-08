@@ -18,6 +18,7 @@ import sys
 import tempfile
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
+from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -25,12 +26,14 @@ from typing import (
     cast,
 )
 
+import httpx
+
+from ai.providers.radius_config import DEFAULT_RADIUS_GATEWAY
 from ai.utils.async_utils import iso_now
 from coding_agent.app_config import (
     get_auth_path,
     get_changelog_path,
     get_debug_log_path,
-    get_docs_path,
     get_share_viewer_url,
 )
 from coding_agent.core.model_resolution import default_model_per_provider
@@ -76,6 +79,7 @@ from .components.selectors.oauth_selector import (
     OAuthSelectorComponent,
 )
 from .components.tool_ui.bash_execution import BashExecutionComponent
+from .program_status import report_program_status
 
 if TYPE_CHECKING:
     pass
@@ -242,10 +246,6 @@ class InteractiveMode(InteractiveModeCommands):
                 theme.fg(
                     "text",
                     "Configure an AWS profile, IAM keys, bearer token, or role-based credentials.",
-                ),
-                theme.fg("muted", "See:"),
-                theme.fg(
-                    "accent", f"  {os.path.join(get_docs_path(), 'providers.md')}"
                 ),
             ]
         )
@@ -661,6 +661,18 @@ class InteractiveMode(InteractiveModeCommands):
             await self.handle_fatal_runtime_error("Failed to import session", error)
 
     async def handle_share_command(self) -> None:
+        destination = self.settings_manager.get_session_share_destination()
+        if destination != "gist":
+            token = await self.session.modelRegistry.auth_storage.get_api_key("radius")
+            if token:
+                await self._share_via_radius(token)
+                return
+            if destination == "radius":
+                self.show_error(
+                    "Radius authentication is not configured. Run '/login radius' first."
+                )
+                return
+
         # Check if gh is available and logged in
         try:
             auth_result = await asyncio.to_thread(
@@ -766,6 +778,57 @@ class InteractiveMode(InteractiveModeCommands):
                     f"Failed to create gist: {str(error) if isinstance(error, Exception) else 'Unknown error'}"
                 )
 
+    async def _share_via_radius(self, token: str) -> None:
+        tmp_file = os.path.join(tempfile.gettempdir(), "seed-session-share.jsonl")
+        try:
+            self.session.exportToJsonl(tmp_file)
+        except Exception as error:  # noqa: BLE001
+            self.show_error(f"Failed to export session: {error}")
+            return
+
+        loader = BorderedLoader(self.ui, theme, "Uploading to Radius...")
+        self.editor_container.clear()
+        self.editor_container.add_child(loader)
+        self.ui.set_focus(loader)
+        self.ui.request_render()
+
+        def restore_editor() -> None:
+            loader.dispose()
+            self.editor_container.clear()
+            self.editor_container.add_child(self.editor)
+            self.ui.set_focus(self.editor)
+            with suppress(OSError):
+                os.unlink(tmp_file)
+
+        try:
+            body = await asyncio.to_thread(Path(tmp_file).read_bytes)
+            async with httpx.AsyncClient(timeout=120) as client:
+                response = await client.post(
+                    f"{DEFAULT_RADIUS_GATEWAY}/v1/artifacts",
+                    params={
+                        "visibility": "organization",
+                        "title": "Seed session",
+                    },
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/x-ndjson",
+                    },
+                    content=body,
+                )
+            data = response.json()
+            artifact = data.get("artifact") if isinstance(data, dict) else None
+            restore_editor()
+            if not response.is_success or not artifact:
+                self.show_error(
+                    f"Failed to upload Radius artifact: {response.status_code}"
+                )
+                return
+            url = artifact.get("canonical_url") or ""
+            self.show_status(f"Share URL: {url}" if url else "Shared to Radius")
+        except Exception as error:  # noqa: BLE001
+            restore_editor()
+            self.show_error(f"Failed to upload Radius artifact: {error}")
+
     async def handle_copy_command(self) -> None:
         text = self.session.getLastAssistantText()
         if not text:
@@ -843,6 +906,16 @@ class InteractiveMode(InteractiveModeCommands):
         if stats.get("cost", 0) > 0:
             info += f"\n{theme.bold('Cost')}\n"
             info += f"{theme.fg('dim', 'Total:')} {stats['cost']:.4f}"
+
+        per_model = stats.get("perModel") or {}
+        if per_model:
+            info += f"\n\n{theme.bold('Per Model')}"
+            for key in sorted(per_model):
+                item = per_model[key]
+                info += (
+                    f"\n{theme.fg('dim', key)}: ${item['cost']:.4f}"
+                    f" ({item['total']:,} tokens)"
+                )
 
         self.chat_container.add_child(Spacer(1))
         self.chat_container.add_child(Text(info, 1, 0))
@@ -1196,6 +1269,7 @@ class InteractiveMode(InteractiveModeCommands):
             await self.session.compact(custom_instructions)
 
     def stop(self) -> None:
+        report_program_status("clear")
         if self.settings_manager.get_show_terminal_progress():
             self.ui.set_progress(False)
         if self.loading_animation:

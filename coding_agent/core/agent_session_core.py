@@ -231,6 +231,7 @@ class SessionStats(TypedDict, total=False):
     totalMessages: int
     tokens: dict[str, int]  # input/output/cacheRead/cacheWrite/total
     cost: float
+    perModel: dict[str, dict[str, Any]]
     contextUsage: ContextUsage | None
 
 
@@ -376,6 +377,7 @@ class AgentSessionCore(ABC):
         # Retry state
         self._retry_abort_controller: AbortController | None = None
         self._retry_attempt = 0
+        self._run_aborted = False
 
         # Bash execution state
         self._bash_abort_controller: AbortController | None = None
@@ -713,6 +715,13 @@ class AgentSessionCore(ABC):
                 {
                     "type": "agent_end",
                     "messages": cast("list[AgentMessage]", event.get("messages") or []),
+                }
+            )
+        elif event_type == "agent_settled":
+            await self._extension_runner.emit(
+                {
+                    "type": "agent_settled",
+                    "aborted": bool(event.get("aborted")),
                 }
             )
         elif event_type == "turn_start":
@@ -1054,12 +1063,16 @@ class AgentSessionCore(ABC):
     async def _run_agent_prompt(
         self, messages: AgentMessage | list[AgentMessage]
     ) -> None:
+        self._run_aborted = False
         try:
             await self.agent.prompt(messages)
             while await self._handle_post_agent_run():
                 await self.agent.continue_()
         finally:
             self._flush_pending_bash_messages()
+            settled = {"type": "agent_settled", "aborted": self._run_aborted}
+            await self._emit_extension_event(settled)
+            self._emit(settled)
 
     async def _handle_post_agent_run(self) -> bool:
         msg = self._last_assistant_message
@@ -1539,6 +1552,7 @@ class AgentSessionCore(ABC):
 
     async def abort(self) -> None:
         """中止当前操作并等待 agent 空闲。"""
+        self._run_aborted = True
         self.abortRetry()
         self.agent.abort()
         await self.agent.wait_for_idle()

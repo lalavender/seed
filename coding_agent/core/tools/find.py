@@ -7,6 +7,7 @@ read line by line; ``node:readline`` has no direct twin.
 import asyncio
 import builtins
 import os
+import re
 from contextlib import suppress
 from typing import TYPE_CHECKING, Any, TypedDict, cast
 
@@ -159,6 +160,39 @@ def _build_find_output(
     }
 
 
+class FdPattern(TypedDict):
+    pattern: str
+    fullPath: bool
+    ignoreCase: bool
+
+
+def prepare_fd_pattern(pattern: str, search_path: str) -> FdPattern:
+    """把用户模式转成 fd 的调用参数。
+
+    Path patterns are relative to the search directory, matching grep's glob:
+    ``src/*.ts`` finds ``src/a.ts`` but not ``pkg/src/a.ts``. Patterns without
+    ``/`` match file names at any depth. fd matches absolute paths in
+    ``--full-path`` mode, so a relative path pattern is prefixed with the
+    glob-escaped search root.
+    """
+    effective = pattern.replace("\\", "/") if os.name == "nt" else pattern
+    effective = re.sub(r"^(?:\./)+", "", effective)
+    is_path_pattern = "/" in effective
+    is_relative_path_pattern = is_path_pattern and not os.path.isabs(effective)
+    ignore_case = effective == effective.lower()
+    if is_relative_path_pattern:
+        root = search_path.rstrip("/\\")
+        if os.name == "nt":
+            root = root.replace("\\", "/")
+        root = re.sub(r"([\\*?\[\]{}])", r"\\\1", root)
+        effective = f"{root}/{effective}"
+    return FdPattern(
+        pattern=effective,
+        fullPath=is_path_pattern,
+        ignoreCase=ignore_case and is_relative_path_pattern,
+    )
+
+
 def create_find_tool_definition(
     cwd: str, options: FindToolOptions | None = None
 ) -> ToolDefinition:
@@ -241,19 +275,12 @@ def create_find_tool_definition(
             args.append("--no-require-git")
         args.extend(["--max-results", builtins.str(effective_limit)])
 
-        # fd --glob matches against the basename unless --full-path is set; in --full-path
-        # mode it matches against the absolute candidate path, so a path-containing
-        # pattern like 'src/**/*.spec.py' needs a leading '**/' to match anything.
-        effective_pattern = pattern
-        if "/" in pattern:
+        prepared_pattern = prepare_fd_pattern(pattern, search_path)
+        if prepared_pattern["fullPath"]:
             args.append("--full-path")
-            if (
-                not pattern.startswith("/")
-                and not pattern.startswith("**/")
-                and pattern != "**"
-            ):
-                effective_pattern = f"**/{pattern}"
-        args.extend(["--", effective_pattern, search_path])
+        if prepared_pattern["ignoreCase"]:
+            args.append("--ignore-case")
+        args.extend(["--", prepared_pattern["pattern"], search_path])
 
         proc = await asyncio.create_subprocess_exec(
             fd_path,

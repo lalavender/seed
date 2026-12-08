@@ -15,12 +15,10 @@ from .edit_diff import (
     EditDiffResult,
     apply_edits_to_normalized_content,
     compute_edits_diff,
-    detect_line_ending,
     generate_diff_string,
     generate_unified_patch,
     node_error_code,
     normalize_to_lf,
-    restore_line_endings,
     strip_bom,
 )
 from .file_mutation_queue import with_file_mutation_queue
@@ -359,16 +357,13 @@ def create_edit_tool_definition(
             stripped = strip_bom(raw_content)
             bom = stripped["bom"]
             content = stripped["text"]
-            original_ending = detect_line_ending(content)
             normalized_content = normalize_to_lf(content)
             applied: AppliedEditsResult = apply_edits_to_normalized_content(
-                normalized_content, edits, path
+                normalized_content, edits, path, content
             )
             check_aborted(signal)
 
-            final_content = bom + restore_line_endings(
-                applied["newContent"], original_ending
-            )
+            final_content = bom + applied["newContent"]
             await ops["writeFile"](absolute_path, final_content)
             check_aborted(signal)
 

@@ -83,7 +83,18 @@ class BranchSummaryEntry(SessionEntryBase, total=False):
     fromId: str
     summary: str
     details: Any
+    usage: Any
     fromHook: bool
+
+
+class UsageEntry(SessionEntryBase, total=False):
+    """不进入模型上下文的用量记录（子代理、压缩、缓存保温等）。"""
+
+    kind: Required[str]
+    provider: Required[str]
+    model: Required[str]
+    usage: Required[Any]
+    note: str
 
 
 SessionEntry = dict[str, Any]
@@ -1003,6 +1014,25 @@ class SessionManager:
             "model_change", provider=provider, modelId=model_id
         )["id"]
 
+    def append_usage(
+        self,
+        kind: str,
+        provider: str,
+        model: str,
+        usage: Any,
+        note: str | None = None,
+    ) -> str:
+        """记录不随消息进入上下文的模型用量。"""
+        fields: dict[str, Any] = {
+            "kind": kind,
+            "provider": provider,
+            "model": model,
+            "usage": usage,
+        }
+        if note:
+            fields["note"] = note
+        return self._append_new_entry("usage", **fields)["id"]
+
     def append_compaction(
         self,
         summary: str,
@@ -1010,6 +1040,7 @@ class SessionManager:
         tokens_before: int,
         details: Any = None,
         from_hook: bool | None = None,
+        usage: Any = None,
     ) -> str:
         fields: dict[str, Any] = {
             "summary": summary,
@@ -1020,6 +1051,8 @@ class SessionManager:
             fields["details"] = details
         if from_hook is not None:
             fields["fromHook"] = from_hook
+        if usage is not None:
+            fields["usage"] = usage
         return self._append_new_entry("compaction", **fields)["id"]
 
     def append_custom_entry(self, custom_type: str, data: Any = None) -> str:
@@ -1164,6 +1197,7 @@ class SessionManager:
         summary: str,
         details: Any = None,
         from_hook: bool | None = None,
+        usage: Any = None,
     ) -> str:
         """以被放弃路径的摘要开始新分支。"""
         if branch_from_id is not None and branch_from_id not in self.by_id:
@@ -1181,6 +1215,8 @@ class SessionManager:
             entry["details"] = details
         if from_hook is not None:
             entry["fromHook"] = from_hook
+        if usage is not None:
+            entry["usage"] = usage
         self._append_entry(entry)
         return entry["id"]
 
@@ -1265,9 +1301,18 @@ class SessionManager:
 
     @staticmethod
     def open(
-        path: str, session_dir: str | None = None, cwd_override: str | None = None
+        path: str,
+        session_dir: str | None = None,
+        cwd_override: str | None = None,
+        default_session_dir: str | None = None,
     ) -> SessionManager:
-        """打开指定会话文件。"""
+        """打开指定会话文件。
+
+        ``session_dir`` 与 ``default_session_dir`` 都未给出时，沿用文件所在目录，
+        这是只读调用方（导出、改名）的兼容路径。写新会话的应用入口应传入
+        ``default_session_dir``，让 ``/new`` 落在会话 cwd 的默认目录，而不是
+        打开文件所在的目录。
+        """
         resolved_path = _resolve_path(path)
         header = read_session_header(resolved_path)
         header_cwd = header.get("cwd") if header else None
@@ -1276,12 +1321,13 @@ class SessionManager:
             or (header_cwd if isinstance(header_cwd, str) else None)
             or os.getcwd()
         )
-        dir = (
-            _normalize_path(session_dir)
-            if session_dir
+        explicit_dir = session_dir or default_session_dir
+        directory = (
+            _normalize_path(explicit_dir)
+            if explicit_dir
             else os.path.dirname(resolved_path)
         )
-        return SessionManager(cwd, dir, resolved_path, True)
+        return SessionManager(cwd, directory, resolved_path, True)
 
     @staticmethod
     def continue_recent(cwd: str, session_dir: str) -> SessionManager:
