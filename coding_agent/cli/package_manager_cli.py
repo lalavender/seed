@@ -10,6 +10,10 @@ from ui.tui import Markdown, MarkdownTheme
 
 from ..app_config import APP_NAME, CONFIG_DIR_NAME, VERSION, get_agent_dir
 from ..core.extensions.types import ExtensionFactory
+from ..core.package_changelog import (
+    package_version,
+    read_package_changelog,
+)
 from ..core.package_manager import (
     ConfiguredPackage,
     DefaultPackageManager,
@@ -767,7 +771,23 @@ async def handle_package_command(
                 update_source = (
                     target.get("source") if target["type"] == "extensions" else None
                 )
+                versions_before = {
+                    pkg["source"]: package_version(pkg["installedPath"] or "")
+                    for pkg in package_manager.list_configured_packages()
+                }
                 await package_manager.update(update_source)
+                for pkg in package_manager.list_configured_packages():
+                    installed_path = pkg.get("installedPath")
+                    if not installed_path:
+                        continue
+                    before = versions_before.get(pkg["source"])
+                    after = package_version(installed_path)
+                    if not before or not after or before == after:
+                        continue
+                    for entry in read_package_changelog(installed_path, before):
+                        print(chalk.bold(f"{pkg['source']} {entry['version']}"))
+                        if entry["content"]:
+                            print(entry["content"])
                 if update_source:
                     print(chalk.green(f"Updated {update_source}"))
                 else:

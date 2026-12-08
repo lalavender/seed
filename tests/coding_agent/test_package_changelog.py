@@ -37,3 +37,13 @@ def test_uses_package_json_changelog_path(tmp_path: Path) -> None:
 
     assert entries[0]["version"] == "1.0.0"
     assert "right" in entries[0]["content"]
+
+
+def test_reads_package_version(tmp_path: Path) -> None:
+    from coding_agent.core.package_changelog import package_version
+
+    (tmp_path / "package.json").write_text(
+        json.dumps({"name": "demo", "version": "1.2.3"}), encoding="utf-8"
+    )
+
+    assert package_version(str(tmp_path)) == "1.2.3"

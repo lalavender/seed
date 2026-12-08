@@ -37,3 +37,11 @@ def test_quiet_startup_header_mode() -> None:
     manager.set_quiet_startup(False)
     assert manager.get_quiet_startup_mode() == "off"
     assert manager.get_quiet_startup() is False
+
+
+def test_cache_warming_mode_round_trip() -> None:
+    manager = SettingsManager.in_memory()
+
+    assert manager.get_cache_warming() == "idle"
+    manager.set_cache_warming("off")
+    assert manager.get_cache_warming() == "off"

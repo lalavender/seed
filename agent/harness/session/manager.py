@@ -87,6 +87,10 @@ class BranchSummaryEntry(SessionEntryBase, total=False):
     fromHook: bool
 
 
+class ToolsChangeEntry(SessionEntryBase, total=False):
+    activeTools: Required[list[str]]
+
+
 class UsageEntry(SessionEntryBase, total=False):
     """不进入模型上下文的用量记录（子代理、压缩、缓存保温等）。"""
 
@@ -1013,6 +1017,21 @@ class SessionManager:
         return self._append_new_entry(
             "model_change", provider=provider, modelId=model_id
         )["id"]
+
+    def append_tools_change(self, active_tools: list[str]) -> str:
+        """记录当前激活工具集合，供恢复会话时还原。"""
+        return self._append_new_entry("tools_change", activeTools=list(active_tools))[
+            "id"
+        ]
+
+    def get_active_tools_state(self) -> list[str] | None:
+        """返回最后一次记录的工具集合。"""
+        for entry in reversed(self.file_entries):
+            if entry.get("type") == "tools_change":
+                tools = entry.get("activeTools")
+                if isinstance(tools, list):
+                    return [item for item in tools if isinstance(item, str)]
+        return None
 
     def append_usage(
         self,

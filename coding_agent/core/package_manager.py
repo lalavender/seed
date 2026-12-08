@@ -1075,9 +1075,42 @@ class DefaultPackageManager(PackageManager):
             existing = seen.get(identity)
             if existing is None:
                 seen[identity] = entry
+            elif existing["scope"] == "project" and entry["scope"] == "user":
+                project_pkg = existing["pkg"]
+                user_pkg = entry["pkg"]
+                if (
+                    isinstance(project_pkg, dict)
+                    and project_pkg.get("autoload") is False
+                ):
+                    merged = (
+                        dict(user_pkg)
+                        if isinstance(user_pkg, dict)
+                        else {"source": user_pkg}
+                    )
+                    for key in ("extensions", "skills", "prompts", "themes"):
+                        if key in project_pkg:
+                            merged[key] = project_pkg[key]
+                    seen[identity] = {"pkg": merged, "scope": "user"}
+                # Otherwise project wins and stays in place.
             elif entry["scope"] == "project" and existing["scope"] == "user":
-                # Project wins over user
-                seen[identity] = entry
+                project_pkg = entry["pkg"]
+                if (
+                    isinstance(project_pkg, dict)
+                    and project_pkg.get("autoload") is False
+                ):
+                    user_pkg = existing["pkg"]
+                    merged = (
+                        dict(user_pkg)
+                        if isinstance(user_pkg, dict)
+                        else {"source": user_pkg}
+                    )
+                    for key in ("extensions", "skills", "prompts", "themes"):
+                        if key in project_pkg:
+                            merged[key] = project_pkg[key]
+                    seen[identity] = {"pkg": merged, "scope": "user"}
+                else:
+                    # Project wins over user
+                    seen[identity] = entry
             # If existing is project and new is global, keep existing (project)
             # If both are same scope, keep first one
 

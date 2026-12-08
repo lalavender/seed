@@ -47,6 +47,9 @@ func Composer(c *myui.Context, m components.Model) {
 				Padding(12, 12, 0, 12).AutoFocus().
 				PlaceholderColor(p.Muted()).CaretColor(p.AccentInk()).
 				SelectionColor(p.Selection())
+			if _, end, ok := components.CommandToken(draftText(m.Current.Draft), m.Current.Commands); ok {
+				in.TextRanges(myui.TextRange{Start: 0, End: end, Color: p.Command()})
+			}
 			in.OnPaste(func(text string) bool {
 				if strings.TrimSpace(text) != "" || m.Actions.PasteImage == nil {
 					return false
@@ -72,15 +75,9 @@ func Composer(c *myui.Context, m components.Model) {
 						case k.Key == myui.KeyEscape && k.Mods == 0:
 							m.Actions.DismissSlash(k.Text())
 							return true
-						case k.Key == myui.KeyTab && k.Mods == 0:
+						case (k.Key == myui.KeyTab || k.Key == myui.KeyEnter) && k.Mods == 0:
 							if text := m.Actions.PickSlash(k.Text()); text != "" {
 								k.SetText(text)
-								return true
-							}
-						case k.Key == myui.KeyEnter && k.Mods == 0:
-							if text := m.Actions.PickSlash(k.Text()); text != "" {
-								m.Actions.Send(text)
-								k.SetText("")
 								return true
 							}
 						}
@@ -160,6 +157,14 @@ func Composer(c *myui.Context, m components.Model) {
 	})
 }
 
+// draftText 返回输入框的当前文本。
+func draftText(draft *string) string {
+	if draft == nil {
+		return ""
+	}
+	return *draft
+}
+
 // slashQuery 返回斜杠输入的前缀查询；非斜杠或已输入参数时 active 为 false。
 func slashQuery(m components.Model) (string, bool) {
 	draft := m.Current.Draft
@@ -178,7 +183,7 @@ func slashMatches(m components.Model) []session.Command {
 	return components.SlashMatches(m.Current.Commands, query)
 }
 
-// slashPalette 是输入区上方的斜杠命令候选；↑↓ 选择，Tab 补全，Enter 执行。
+// slashPalette 是输入区上方的斜杠命令候选；↑↓ 选择，Tab/Enter 补全。
 func slashPalette(c *myui.Context, m components.Model, commands []session.Command) {
 	view := m.Current.Slash
 	if view == nil {
@@ -200,7 +205,7 @@ func slashPalette(c *myui.Context, m components.Model, commands []session.Comman
 			slashRow(c, m, commands[i], i == selected)
 		}).Height(float32(visible) * candidateRowHeight).Clip()
 		myui.Row(c).FillWidth().Padding(4, 8, 2, 8).Children(func() {
-			hint := fmt.Sprintf("%d 项 · ↑↓ 选择 · Tab 补全 · Enter 执行 · Esc 关闭", len(commands))
+			hint := fmt.Sprintf("%d 项 · ↑↓ 选择 · Tab/Enter 补全 · Esc 关闭", len(commands))
 			if len(commands) > candidateVisibleRows {
 				hint += " · 滚轮查看"
 			}

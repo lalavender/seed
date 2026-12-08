@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"strings"
+
 	myui "github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
@@ -10,19 +12,66 @@ import (
 )
 
 // userMessage 是右对齐的用户气泡，和正文共用 760px 阅读列；复制入口在气泡左下。
+// 技能展开块显示成它原来的 /skill:<名字> 命令，不把 SKILL.md 正文铺进会话。
 func userMessage(c *myui.Context, m components.Model, b domain.Block) {
 	p := m.Palette
+	text, end, doc := userText(m, b)
 	components.ContentColumn(c).Children(func() {
 		myui.Row(c).FillWidth().Justify(myui.End).Children(func() {
 			myui.Column(c).AlignItems(myui.Start).Gap(2).Children(func() {
-				myui.Text(c, b.Text).Selectable().FontSize(14.5).LineHeight(1.55).
-					Padding(8, 12).Radius(10).MaxWidth(540).
-					Background(p.UserBubble()).Border(1, p.UserBorder()).
-					SelectionColor(p.Selection())
-				components.CopyButton(c, m, b.Text, "复制消息", p)
+				userBubble(c, m, text, end, doc)
+				components.CopyButton(c, m, text, "复制消息", p)
 			})
 		})
 	})
+}
+
+// userText 返回会话页显示的文本、开头命令名结束的符文下标与技能文档路径。
+// 技能展开块还原成 /skill:<名字> 加参数；普通消息以 / 开头时触发一次命令加载，
+// 加载完的下一帧才能着色与点击。
+func userText(m components.Model, b domain.Block) (text string, end int, doc string) {
+	if skill, ok := components.ParseSkillMessage(b.Text); ok {
+		command := skill.Command()
+		text = command
+		if skill.Args != "" {
+			text += " " + skill.Args
+		}
+		return text, len([]rune(command)), skill.Path
+	}
+	if strings.HasPrefix(b.Text, "/") && m.Actions.EnsureCommands != nil {
+		m.Actions.EnsureCommands()
+	}
+	command, end, ok := components.CommandToken(b.Text, m.Current.Commands)
+	if !ok {
+		return b.Text, 0, ""
+	}
+	return b.Text, end, components.CommandDoc(command)
+}
+
+// userBubble 渲染消息正文：开头命令用命令色，doc 非空时可点击打开技能文档。
+func userBubble(c *myui.Context, m components.Model, text string, end int, doc string) {
+	p := m.Palette
+	if end == 0 {
+		bubbleStyle(myui.Text(c, text), p)
+		return
+	}
+	runes := []rune(text)
+	bubbleStyle(myui.RichText(c).Children(func() {
+		token := myui.Text(c, string(runes[:end])).TextColor(p.Command())
+		if doc != "" && m.Actions.OpenPanelFile != nil {
+			token.Tooltip("打开技能文档")
+			token.OnClick(func() { m.Actions.OpenPanelFile(doc) })
+		}
+		myui.Text(c, string(runes[end:]))
+	}), p)
+}
+
+// bubbleStyle 是用户气泡的统一排版，正文与命令着色共用。
+func bubbleStyle(e myui.Element, p components.Palette) myui.Element {
+	return e.Selectable().FontSize(14.5).LineHeight(1.55).
+		Padding(8, 12).Radius(10).MaxWidth(540).
+		Background(p.UserBubble()).Border(1, p.UserBorder()).
+		SelectionColor(p.Selection())
 }
 
 // assistantMessage 用类型标签替代重复头像，正文保持单一阅读列。

@@ -33,6 +33,18 @@ def _changelog_path(package_root: str) -> str:
     return os.path.join(package_root, "CHANGELOG.md")
 
 
+def package_version(package_root: str) -> str | None:
+    """读取包的 package.json 版本。"""
+    package_json = os.path.join(package_root, "package.json")
+    try:
+        with open(package_json, encoding="utf-8") as file:
+            manifest = json.load(file)
+        version = manifest.get("version") if isinstance(manifest, dict) else None
+        return version if isinstance(version, str) else None
+    except OSError, ValueError:
+        return None
+
+
 def _version_tuple(version: str) -> tuple[int, int, int] | None:
     parts = version.split(".")
     if len(parts) != 3 or not all(part.isdigit() for part in parts):

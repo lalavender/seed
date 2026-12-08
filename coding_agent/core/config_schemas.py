@@ -5,6 +5,8 @@
 
 from typing import Any
 
+from jsonschema import Draft202012Validator
+
 SCHEMA_BASE = "https://seed.dev/schemas"
 
 
@@ -68,3 +70,13 @@ def models_schema() -> dict[str, Any]:
         },
         "additionalProperties": True,
     }
+
+
+def validate_settings_schema(settings: dict[str, Any]) -> list[str]:
+    """用内置 schema 校验设置对象，返回可读错误。"""
+    validator = Draft202012Validator(settings_schema())
+    errors: list[str] = []
+    for error in validator.iter_errors(settings):
+        path = "/".join(str(part) for part in error.path) or "<root>"
+        errors.append(f"{path}: {error.message}")
+    return errors

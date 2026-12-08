@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"image"
 	"testing"
 	"time"
 
@@ -35,6 +36,47 @@ func TestSlashMatches(t *testing.T) {
 	m.Current.Draft = draftPtr("普通文本")
 	if got := slashMatches(m); got != nil {
 		t.Fatalf("非斜杠输入不应显示候选：%v", got)
+	}
+}
+
+// bluePixels 统计输入区里命令色（偏蓝）的像素数；当前调色板其余颜色都不偏蓝。
+func bluePixels(img *image.RGBA) int {
+	count := 0
+	bounds := img.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			pixel := img.RGBAAt(x, y)
+			if int(pixel.B)-int(pixel.R) > 30 && int(pixel.B)-int(pixel.G) > 12 && pixel.B > 120 {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+// 已识别的斜杠命令在输入框里着色，拼错的名字不着色。
+func TestComposerColorsRecognizedCommand(t *testing.T) {
+	commands := []session.Command{{Name: "poteto-mode"}, {Name: "model"}}
+	render := func(draft string) *image.RGBA {
+		value := draft
+		m := components.Model{
+			Palette:     components.NewPalette(myui.DarkTheme()),
+			ModelLabels: []string{"模型"},
+			Current:     components.SessionView{Draft: &value, Commands: commands},
+		}
+		tt := myui.NewTester(func(c *myui.Context) { Composer(c, m) }, 800, 300)
+		tt.SetDark(true)
+		tt.Frame()
+		return tt.Image()
+	}
+	if got := bluePixels(render("/poteto-mode 修一下")); got < 20 {
+		t.Fatalf("已识别命令应着色，蓝色像素 = %d", got)
+	}
+	if got := bluePixels(render("/nope 修一下")); got != 0 {
+		t.Fatalf("未识别命令不应着色，蓝色像素 = %d", got)
+	}
+	if got := bluePixels(render("/poteto 修一下")); got != 0 {
+		t.Fatalf("未补全的命令不应着色，蓝色像素 = %d", got)
 	}
 }
 
@@ -462,7 +504,7 @@ func TestComposerSlashKeys(t *testing.T) {
 	}
 }
 
-func TestComposerSlashEnterExecutes(t *testing.T) {
+func TestComposerSlashEnterCompletes(t *testing.T) {
 	draft := "/"
 	commands := []session.Command{{Name: "compact"}, {Name: "session"}}
 	selected := 1
@@ -478,8 +520,12 @@ func TestComposerSlashEnterExecutes(t *testing.T) {
 		Composer(c, m)
 	}, 800, 500)
 	tt.Key(0, myui.KeyEnter)
+	if sent != "" || draft != "/session " {
+		t.Fatalf("Enter 只应补全选中命令：sent=%q draft=%q", sent, draft)
+	}
+	tt.Key(0, myui.KeyEnter)
 	if sent != "/session " || draft != "" {
-		t.Fatalf("Enter 应执行选中命令：sent=%q draft=%q", sent, draft)
+		t.Fatalf("再次 Enter 应发送补全后的命令：sent=%q draft=%q", sent, draft)
 	}
 }
 

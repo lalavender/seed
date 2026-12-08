@@ -146,6 +146,20 @@ class _ExtensionAPI:
         self._runtime.assertActive()
         self._extension["toolRenderers"][toolName] = renderer
 
+    def registerMarkdownTransformer(  # noqa: N802 - 扩展 API/协议名
+        self, transformer: Any, options: dict[str, Any] | None = None
+    ) -> None:
+        self._runtime.assertActive()
+        self._extension["markdownTransformers"].append((transformer, options or {}))
+
+    def registerEntryRenderer(  # noqa: N802 - 扩展 API/协议名
+        self,
+        customType: str,  # noqa: N803 - 扩展 API/协议名
+        renderer: Any,  # noqa: N803 - 扩展 API/协议名
+    ) -> None:
+        self._runtime.assertActive()
+        self._extension["entryRenderers"][customType] = renderer
+
     # ---------------------------------------------------------------- flag access
 
     def getFlag(self, name: str) -> bool | str | None:  # noqa: N802 - 扩展 API/协议名
@@ -322,6 +336,8 @@ def create_extension(extension_path: str, resolved_path: str) -> Extension:
         "tools": {},
         "messageRenderers": {},
         "toolRenderers": {},
+        "markdownTransformers": [],
+        "entryRenderers": {},
         "commands": {},
         "flags": {},
         "shortcuts": {},

@@ -376,3 +376,13 @@ class TestUsageEntries(unittest.TestCase):
         assert compaction is not None and branch is not None
         self.assertEqual(compaction["usage"], payload)
         self.assertEqual(branch["usage"], payload)
+
+
+class TestToolsState(unittest.TestCase):
+    def test_records_and_reads_last_tools_change(self) -> None:
+        manager = SessionManager.in_memory()
+
+        manager.append_tools_change(["read"])
+        manager.append_tools_change(["read", "grep"])
+
+        self.assertEqual(manager.get_active_tools_state(), ["read", "grep"])

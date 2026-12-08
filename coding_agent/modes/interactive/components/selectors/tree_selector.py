@@ -11,6 +11,9 @@ from typing import Any, Literal, TypedDict
 
 from agent.harness.session import SessionTreeNode
 from coding_agent.keybinding_hints import format_key_text, key_hint
+from coding_agent.modes.interactive.components.messages.entry_renderers import (
+    get_entry_renderer,
+)
 from coding_agent.theme import theme
 from ui.tui import (
     Component,
@@ -872,6 +875,15 @@ class TreeList(Component):
             return re.sub(r"[\n\t]", " ", s).strip()
 
         entry_type = entry.get("type")
+        if entry_type in ("custom", "custom_message"):
+            renderer = get_entry_renderer(str(entry.get("customType") or ""))
+            if renderer is not None:
+                rendered = renderer(entry)
+                if isinstance(rendered, str):
+                    return theme.fg(
+                        "customMessageLabel",
+                        f"[{entry.get('customType')}]: ",
+                    ) + normalize(rendered)
         if entry_type == "message":
             msg = entry["message"]
             role = msg.get("role")

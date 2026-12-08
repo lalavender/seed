@@ -534,6 +534,8 @@ class InteractiveModeCommands(InteractiveModeExtensions):
                     "editorPaddingX": self.settings_manager.get_editor_padding_x(),
                     "autocompleteMaxVisible": self.settings_manager.get_autocomplete_max_visible(),
                     "quietStartup": self.settings_manager.get_quiet_startup(),
+                    "outputPad": self.settings_manager.get_output_pad(),
+                    "sessionShareDestination": self.settings_manager.get_session_share_destination(),
                     "clearOnShrink": self.settings_manager.get_clear_on_shrink(),
                     "showTerminalProgress": self.settings_manager.get_show_terminal_progress(),
                     "warnings": self.settings_manager.get_warnings(),
@@ -615,6 +617,9 @@ class InteractiveModeCommands(InteractiveModeExtensions):
                     ),
                     "onEnableInstallTelemetryChange": lambda enabled: (
                         self.settings_manager.set_enable_install_telemetry(enabled)
+                    ),
+                    "onSessionShareDestinationChange": lambda destination: (
+                        self.settings_manager.set_session_share_destination(destination)
                     ),
                     "onQuietStartupChange": lambda enabled: (
                         self.settings_manager.set_quiet_startup(enabled)

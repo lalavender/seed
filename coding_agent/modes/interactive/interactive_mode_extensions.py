@@ -1293,6 +1293,7 @@ class InteractiveModeExtensions(InteractiveModeCore):
         self.pending_tools.clear()
 
         await self.check_shutdown_requested()
+        self._report_program_resume()
 
         self.ui.request_render()
 

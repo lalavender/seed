@@ -39,6 +39,7 @@ type Palette struct {
 	selection    myui.Color
 	userBubble   myui.Color
 	userBorder   myui.Color
+	command      myui.Color
 	codeBg       myui.Color
 	shadow       myui.Color
 	success      myui.Color
@@ -67,6 +68,7 @@ func NewPalette(t *myui.Theme) Palette {
 			selection:    myui.Hex("#393A41"),
 			userBubble:   myui.Hex("#2F3037"),
 			userBorder:   myui.Hex("#4B4C52"),
+			command:      myui.Hex("#8FA9E4"),
 			codeBg:       myui.Hex("#1C1C21"),
 			shadow:       myui.RGBA(0, 0, 0, 0.45),
 			success:      myui.Hex("#8FCB9B"),
@@ -92,6 +94,7 @@ func NewPalette(t *myui.Theme) Palette {
 		selection:    myui.Hex("#CCD5AE"),
 		userBubble:   myui.Hex("#E9EDC9"),
 		userBorder:   myui.Hex("#CCD5AE"),
+		command:      myui.Hex("#4557A8"),
 		codeBg:       myui.Hex("#E9EDC9"),
 		shadow:       myui.RGBA(90, 70, 40, 0.10),
 		success:      myui.Hex("#4F6B3A"),
@@ -126,6 +129,9 @@ func (p Palette) Text() myui.Color { return p.text }
 
 // Muted 返回次要文字颜色。
 func (p Palette) Muted() myui.Color { return p.muted }
+
+// Command 返回斜杠命令名在输入框与已发送消息里的颜色。
+func (p Palette) Command() myui.Color { return p.command }
 
 // AccentInk 返回强调图标与链接的墨色。
 func (p Palette) AccentInk() myui.Color { return p.accentInk }

@@ -347,7 +347,7 @@ func (c *Client) Commands(ctx context.Context) ([]session.Command, error) {
 	}
 	return []session.Command{
 		{Name: "review", Description: "审查当前改动", Source: "extension"},
-		{Name: "skill:pdf", Description: "处理 PDF 文档", Source: "skill"},
+		{Name: "skill:pdf", Description: "处理 PDF 文档", Source: "skill", SourcePath: "README.md"},
 		{Name: "summarize", Description: "总结当前对话", Source: "prompt"},
 	}, nil
 }

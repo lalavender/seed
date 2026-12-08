@@ -746,6 +746,28 @@ class ExtensionRunner:
                 return renderer
         return None
 
+    def transform_markdown(self, text: str, surface: str) -> str:
+        for ext in self.extensions:
+            for transformer, options in ext["markdownTransformers"]:
+                surfaces = options.get("messageTypes")
+                if surfaces and surface not in surfaces:
+                    continue
+                text = transformer(text, {"surface": surface}) or text
+        return text
+
+    def get_entry_renderers(self) -> dict[str, Any]:
+        renderers: dict[str, Any] = {}
+        for ext in self.extensions:
+            renderers.update(ext["entryRenderers"])
+        return renderers
+
+    def get_entry_renderer(self, custom_type: str) -> Any | None:
+        for ext in self.extensions:
+            renderer = ext["entryRenderers"].get(custom_type)
+            if renderer is not None:
+                return renderer
+        return None
+
     def get_tool_renderer(self, tool_name: str) -> Any | None:
         for ext in self.extensions:
             renderer = ext["toolRenderers"].get(tool_name)

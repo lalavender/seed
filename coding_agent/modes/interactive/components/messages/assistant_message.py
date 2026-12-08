@@ -15,6 +15,8 @@ from ui.tui import (
 from ui.tui.terminal_base import mouse_reporting_enabled
 
 from .....utils.text import OSC133_ZONE_END, OSC133_ZONE_FINAL, OSC133_ZONE_START
+from ...output_layout import get_output_pad
+from .transforms import apply_markdown_transforms
 
 if TYPE_CHECKING:
     from ai.types import AssistantMessage, TextContent, ThinkingContent, ToolCall
@@ -68,7 +70,7 @@ class ThinkingBlockComponent:
             return
         hint = "double-click to expand" if mouse_reporting_enabled() else "expand"
         label = theme.italic(theme.fg("thinkingText", self.collapsed_label))
-        self.header = Text(label + theme.fg("dim", f" ({hint})"), 1, 0)
+        self.header = Text(label + theme.fg("dim", f" ({hint})"), get_output_pad(), 0)
         self.content = None
 
     def handle_click(self, _x: int, _y: int, _width: int) -> bool:
@@ -190,9 +192,10 @@ class AssistantMessageComponent(Container):
                 text = block["text"].strip()
                 if not text:
                     continue
+                text = apply_markdown_transforms(text, "assistant")
                 # assistant 文本无背景；paddingY=0 避免工具执行前的额外空行。
                 self.contentContainer.add_child(
-                    Markdown(text, 1, 0, self.markdown_theme)
+                    Markdown(text, get_output_pad(), 0, self.markdown_theme)
                 )
             elif block["type"] == "thinking":
                 thinking = block["thinking"].strip()
@@ -233,11 +236,11 @@ class AssistantMessageComponent(Container):
                 else:
                     self.contentContainer.add_child(Spacer(1))
                 self.contentContainer.add_child(
-                    Text(theme.fg("error", abort_message or ""), 1, 0)
+                    Text(theme.fg("error", abort_message or ""), get_output_pad(), 0)
                 )
             elif message.get("stopReason") == "error":
                 error_msg = message.get("errorMessage") or "Unknown error"
                 self.contentContainer.add_child(Spacer(1))
                 self.contentContainer.add_child(
-                    Text(theme.fg("error", f"Error: {error_msg}"), 1, 0)
+                    Text(theme.fg("error", f"Error: {error_msg}"), get_output_pad(), 0)
                 )

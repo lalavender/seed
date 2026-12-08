@@ -51,6 +51,7 @@ from ai.types import (
     SimpleStreamOptions,
     TextContent,
 )
+from ai.utils.cache_warming import cache_lifetime_seconds, should_warm_cache
 from coding_agent.utils.serialization import strip_frontmatter
 
 from ..app_config import DEFAULT_THINKING_LEVEL
@@ -378,6 +379,9 @@ class AgentSessionCore(ABC):
         self._retry_abort_controller: AbortController | None = None
         self._retry_attempt = 0
         self._run_aborted = False
+        self._tools_state_bound = False
+        self._cache_warm_task: asyncio.Task[None] | None = None
+        self._tools_state_bound = False
 
         # Bash execution state
         self._bash_abort_controller: AbortController | None = None
@@ -397,11 +401,11 @@ class AgentSessionCore(ABC):
         self._initial_active_tool_names: list[str] | None = opts.get(
             "initialActiveToolNames"
         )
-        self._allowed_tool_names: set[str] | None = (
-            set(opts["allowedToolNames"]) if opts.get("allowedToolNames") else None
+        self._allowed_tool_names: list[str] | None = (
+            list(opts["allowedToolNames"]) if opts.get("allowedToolNames") else None
         )
-        self._excluded_tool_names: set[str] | None = (
-            set(opts["excludedToolNames"]) if opts.get("excludedToolNames") else None
+        self._excluded_tool_names: list[str] | None = (
+            list(opts["excludedToolNames"]) if opts.get("excludedToolNames") else None
         )
         self._base_tools_override: dict[str, AgentTool] | None = opts.get(
             "baseToolsOverride"
@@ -849,6 +853,7 @@ class AgentSessionCore(ABC):
 
         会话完全结束后调用。
         """
+        self._cancel_cache_warm()
         try:
             self.abortRetry()
             self.abortCompaction()
@@ -950,6 +955,8 @@ class AgentSessionCore(ABC):
         # Rebuild base system prompt with new tool set
         self._base_system_prompt = self._rebuild_system_prompt(valid_tool_names)
         self.agent.set_system_prompt(self._base_system_prompt)
+        if getattr(self, "_tools_state_bound", False):
+            self.sessionManager.append_tools_change(valid_tool_names)
 
     @property
     def isCompacting(self) -> bool:  # noqa: N802 - AgentSession 公共 API/待全仓同步
@@ -1063,6 +1070,7 @@ class AgentSessionCore(ABC):
     async def _run_agent_prompt(
         self, messages: AgentMessage | list[AgentMessage]
     ) -> None:
+        self._cancel_cache_warm()
         self._run_aborted = False
         try:
             await self.agent.prompt(messages)
@@ -1073,6 +1081,98 @@ class AgentSessionCore(ABC):
             settled = {"type": "agent_settled", "aborted": self._run_aborted}
             await self._emit_extension_event(settled)
             self._emit(settled)
+            self._schedule_cache_warm()
+
+    def _cancel_cache_warm(self) -> None:
+        task = self._cache_warm_task
+        self._cache_warm_task = None
+        if task is not None and not task.done():
+            task.cancel()
+
+    def _cache_warm_delay(self, model: Any) -> float | None:
+        lifetime = cache_lifetime_seconds(model)
+        if lifetime is None:
+            return None
+        delay = min(1800.0, max(1.0, lifetime * 0.8))
+        tokens = estimate_messages_tokens(self.messages)
+        cost = model.get("cost") or {}
+        avoided = (
+            tokens
+            * (float(cost.get("input") or 0) - float(cost.get("cacheRead") or 0))
+            / 1_000_000
+        )
+        if not should_warm_cache(model, delay, avoided):
+            return None
+        return delay
+
+    def _schedule_cache_warm(self) -> None:
+        if self.settingsManager.get_cache_warming() == "off":
+            return
+        model = self.model
+        if not model:
+            return
+        delay = self._cache_warm_delay(model)
+        if delay is None:
+            return
+        self._cancel_cache_warm()
+        self._cache_warm_task = asyncio.create_task(self._warm_cache_after(delay))
+
+    async def _warm_cache_after(self, delay: float) -> None:
+        try:
+            await asyncio.sleep(delay)
+            await self._warm_cache_now()
+        except asyncio.CancelledError:
+            return
+        except Exception:  # noqa: BLE001, S110
+            return
+        finally:
+            self._cache_warm_task = None
+
+    async def _warm_cache_now(self) -> None:
+        model = self.model
+        if model is None or self.isStreaming:
+            return
+        messages = list(self.agent.convert_to_llm(self.agent.state.messages))
+        messages.append(
+            {
+                "role": "user",
+                "content": [{"type": "text", "text": "."}],
+                "timestamp": now_ms(),
+            }
+        )
+        auth = await self.modelRegistry.get_api_key_and_headers(model)
+        if not auth.get("ok"):
+            return
+        models = _CompactionModels(
+            auth.get("apiKey"),
+            auth.get("headers"),
+            auth.get("env"),
+            self.agent.stream_fn,
+        )
+        response = await models.complete_simple(
+            model,
+            {
+                "systemPrompt": self.agent.state.system_prompt,
+                "messages": messages,
+                "tools": [
+                    {
+                        "name": tool.name,
+                        "description": tool.description,
+                        "parameters": tool.parameters,
+                    }
+                    for tool in self.agent.state.tools
+                ],
+            },
+            {"maxTokens": 1},
+        )
+        usage = response.get("usage")
+        if usage:
+            self.sessionManager.append_usage(
+                "cache_warm",
+                str(model.get("provider") or ""),
+                str(model.get("id") or ""),
+                usage,
+            )
 
     async def _handle_post_agent_run(self) -> bool:
         msg = self._last_assistant_message

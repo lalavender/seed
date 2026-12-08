@@ -6,6 +6,7 @@ from coding_agent.app_config import get_bundled_interactive_asset_path
 from coding_agent.theme import theme
 from ui.tui import Container, Image, ImageOptions, ImageTheme, Spacer, Text
 
+from ...output_layout import get_output_pad
 from ..layout.dynamic_border import DynamicBorder
 
 BLOG_URL = "https://mariozechner.at/posts/2026-04-08-ive-sold-out/"
@@ -39,11 +40,17 @@ class EarendilAnnouncementComponent(Container):
 
         self.add_child(DynamicBorder(lambda text: theme.fg("accent", text)))
         self.add_child(
-            Text(theme.bold(theme.fg("accent", "seed has joined Earendil")), 1, 0)
+            Text(
+                theme.bold(theme.fg("accent", "seed has joined Earendil")),
+                get_output_pad(),
+                0,
+            )
         )
         self.add_child(Spacer(1))
-        self.add_child(Text(theme.fg("muted", "Read the blog post:"), 1, 0))
-        self.add_child(Text(theme.fg("mdLink", BLOG_URL), 1, 0))
+        self.add_child(
+            Text(theme.fg("muted", "Read the blog post:"), get_output_pad(), 0)
+        )
+        self.add_child(Text(theme.fg("mdLink", BLOG_URL), get_output_pad(), 0))
         self.add_child(Spacer(1))
 
         image_base64 = load_image_base64()

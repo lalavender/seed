@@ -79,6 +79,7 @@ TransportSetting = Transport
 
 TreeFilterMode = Literal["default", "no-tools", "user-only", "labeled-only", "all"]
 QuietStartupMode = Literal["off", "header", "all"]
+CacheWarmingMode = Literal["off", "streaming", "idle"]
 
 
 class Settings(TypedDict, total=False):
@@ -119,6 +120,8 @@ class Settings(TypedDict, total=False):
     treeFilterMode: TreeFilterMode
     thinkingBudgets: ThinkingBudgets
     editorPaddingX: int
+    outputPad: int
+    cacheWarming: CacheWarmingMode
     autocompleteMaxVisible: int
     showHardwareCursor: bool
     markdown: MarkdownSettings
@@ -232,7 +235,7 @@ class FileSettingsStorage:
         resolved_cwd = resolve_path(cwd)
         resolved_agent_dir = resolve_path(agent_dir)
         self.globalSettingsPath = os.path.join(resolved_agent_dir, "settings.json")
-        self.projectSettingsPath = os.path.join(
+        self.project_settingsPath = os.path.join(
             resolved_cwd, CONFIG_DIR_NAME, "settings.json"
         )
 
@@ -244,7 +247,7 @@ class FileSettingsStorage:
 
     def withLock(self, scope: SettingsScope, fn: SettingsLockFn) -> None:  # noqa: N802 - SettingsStorage 协议方法名
         path = (
-            self.globalSettingsPath if scope == "global" else self.projectSettingsPath
+            self.globalSettingsPath if scope == "global" else self.project_settingsPath
         )
         dir = os.path.dirname(path)
 
@@ -304,7 +307,7 @@ class SettingsManager:
         self.project_settings: Settings = initial_project
         self.project_trusted: bool = project_trusted
         self.globalSettingsLoadError = global_load_error
-        self.projectSettingsLoadError = project_load_error
+        self.project_settingsLoadError = project_load_error
         self.errors: list[SettingsError] = list(initial_errors or [])
         self.modified_fields: set[str] = set()
         self.modified_nested_fields: dict[str, set[str]] = {}
@@ -465,7 +468,7 @@ class SettingsManager:
 
         if not trusted:
             self.project_settings = {}
-            self.projectSettingsLoadError = None
+            self.project_settingsLoadError = None
             self.settings = deep_merge_settings(
                 self.globalSettings, self.project_settings
             )
@@ -475,7 +478,7 @@ class SettingsManager:
             self.storage, "project", trusted
         )
         self.project_settings = project_load["settings"]
-        self.projectSettingsLoadError = project_load["error"]
+        self.project_settingsLoadError = project_load["error"]
         if project_load["error"] is not None:
             self.record_error("project", project_load["error"])
         self.settings = deep_merge_settings(self.globalSettings, self.project_settings)
@@ -500,9 +503,9 @@ class SettingsManager:
         )
         if project_load["error"] is None:
             self.project_settings = project_load["settings"]
-            self.projectSettingsLoadError = None
+            self.project_settingsLoadError = None
         else:
-            self.projectSettingsLoadError = project_load["error"]
+            self.project_settingsLoadError = project_load["error"]
             self.record_error("project", project_load["error"])
 
         self.settings = deep_merge_settings(self.globalSettings, self.project_settings)
@@ -616,7 +619,7 @@ class SettingsManager:
         self.project_settings = copy.deepcopy(settings)
         self.settings = deep_merge_settings(self.globalSettings, self.project_settings)
 
-        if self.projectSettingsLoadError:
+        if self.project_settingsLoadError:
             return
 
         snapshot_project_settings = copy.deepcopy(self.project_settings)
@@ -879,8 +882,27 @@ class SettingsManager:
         self.settings["sessionShareDestination"] = destination
         self.mark_modified("sessionShareDestination")
 
+    def get_schema_errors(self) -> list[str]:
+        from .config_schemas import validate_settings_schema
+
+        return validate_settings_schema(cast("dict[str, Any]", self.settings))
+
     def get_default_tools(self) -> list[str] | None:
-        value = self.settings.get("defaultTools")
+        global_tools = self._string_list(self.globalSettings.get("defaultTools"))
+        project_tools = self._string_list(self.project_settings.get("defaultTools"))
+        if project_tools is None:
+            return global_tools
+        if not project_tools:
+            return []
+        if all(entry.startswith(("+", "-")) for entry in project_tools):
+            from .tool_selection import resolve_tool_selection
+
+            base = resolve_tool_selection(global_tools) if global_tools else None
+            return resolve_tool_selection(project_tools, base)
+        return project_tools
+
+    @staticmethod
+    def _string_list(value: object) -> list[str] | None:
         if not isinstance(value, list):
             return None
         return [item for item in value if isinstance(item, str)]
@@ -889,6 +911,26 @@ class SettingsManager:
         self.globalSettings["defaultTools"] = tools
         self.settings["defaultTools"] = tools
         self.mark_modified("defaultTools")
+
+    def get_cache_warming(self) -> CacheWarmingMode:
+        value = self.settings.get("cacheWarming")
+        return value if value in ("off", "streaming", "idle") else "idle"
+
+    def set_cache_warming(self, mode: CacheWarmingMode) -> None:
+        self.globalSettings["cacheWarming"] = mode
+        self.settings["cacheWarming"] = mode
+        self.mark_modified("cacheWarming")
+
+    def get_output_pad(self) -> int:
+        value = self.settings.get("outputPad")
+        if isinstance(value, int) and 0 <= value <= 2:
+            return value
+        return 1
+
+    def set_output_pad(self, pad: int) -> None:
+        self.globalSettings["outputPad"] = min(2, max(0, pad))
+        self.settings["outputPad"] = min(2, max(0, pad))
+        self.mark_modified("outputPad")
 
     def get_notices(self) -> dict[str, bool]:
         """返回 4 个通知开关的当前值；缺省为关闭。"""

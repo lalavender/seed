@@ -211,7 +211,8 @@ func TestHelperProcess(t *testing.T) {
 		case "get_commands":
 			write(response{ID: command.ID, Type: "response", Command: "get_commands", Success: true,
 				Data: map[string]any{"commands": []any{
-					map[string]any{"name": "review", "description": "审查改动", "source": "extension"},
+					map[string]any{"name": "review", "description": "审查改动", "source": "extension",
+						"sourceInfo": map[string]any{"path": "/tmp/skills/pdf/SKILL.md"}},
 					map[string]any{"name": "summarize", "description": "总结对话", "source": "prompt"},
 				}}})
 		case "list_plugins":
@@ -474,6 +475,12 @@ func TestCommands(t *testing.T) {
 	if len(commands) != 2 || commands[0].Name != "review" ||
 		commands[0].Description != "审查改动" || commands[1].Source != "prompt" {
 		t.Fatalf("命令列表不符：%+v", commands)
+	}
+	if commands[0].SourcePath != "/tmp/skills/pdf/SKILL.md" {
+		t.Fatalf("命令来源路径不符：%+v", commands[0])
+	}
+	if commands[1].SourcePath != "" {
+		t.Fatalf("缺 sourceInfo 时应留空：%+v", commands[1])
 	}
 }
 

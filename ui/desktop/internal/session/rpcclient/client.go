@@ -503,6 +503,9 @@ func (c *Client) Commands(ctx context.Context) ([]session.Command, error) {
 			Name        string `json:"name"`
 			Description string `json:"description"`
 			Source      string `json:"source"`
+			SourceInfo  struct {
+				Path string `json:"path"`
+			} `json:"sourceInfo"`
 		} `json:"commands"`
 	}
 	if err := json.Unmarshal(resp.Data, &data); err != nil {
@@ -517,6 +520,7 @@ func (c *Client) Commands(ctx context.Context) ([]session.Command, error) {
 			Name:        cmd.Name,
 			Description: cmd.Description,
 			Source:      cmd.Source,
+			SourcePath:  cmd.SourceInfo.Path,
 		})
 	}
 	return commands, nil

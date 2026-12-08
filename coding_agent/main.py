@@ -99,13 +99,18 @@ def collect_settings_diagnostics(
     settings_manager: SettingsManager,
     context: str,
 ) -> list[AgentSessionRuntimeDiagnostic]:
-    return [
+    diagnostics: list[AgentSessionRuntimeDiagnostic] = [
         {
             "type": "warning",
             "message": f"({context}, {entry['scope']} settings) {entry['error']}",
         }
         for entry in settings_manager.drain_errors()
     ]
+    for message in settings_manager.get_schema_errors():
+        diagnostics.append(
+            {"type": "warning", "message": f"({context}) settings schema: {message}"}
+        )
+    return diagnostics
 
 
 def report_diagnostics(diagnostics: list[AgentSessionRuntimeDiagnostic]) -> None:

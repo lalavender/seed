@@ -16,6 +16,7 @@ from ui.tui import (
 )
 
 from .....utils.text import BOLD_OFF, BOLD_ON
+from ...output_layout import get_output_pad
 
 if TYPE_CHECKING:
     from coding_agent.core.runtime import CustomMessage
@@ -45,7 +46,7 @@ class CustomMessageComponent(Container):
         self.add_child(Spacer(1))
 
         # Create box with purple background (used for default rendering)
-        self.box = Box(1, 1, lambda t: theme.bg("customMessageBg", t))
+        self.box = Box(get_output_pad(), 1, lambda t: theme.bg("customMessageBg", t))
 
         self.rebuild()
 

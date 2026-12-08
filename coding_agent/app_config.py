@@ -103,7 +103,7 @@ def _package_version(project: dict[str, object]) -> str:
     try:
         return importlib.metadata.version("seed")
     except importlib.metadata.PackageNotFoundError:
-        return "0.1.8"
+        return "0.1.9"
 
 
 _pkg = _read_package_toml()

@@ -18,6 +18,8 @@ from coding_agent.theme import (
 from coding_agent.utils.text import BRACKETED_PASTE_END, BRACKETED_PASTE_START
 from ui.tui import LoaderIndicatorOptions
 
+from .program_status import report_program_status
+
 
 class ExtensionUIContextImpl:
     """``ExtensionUIContext`` backed by the interactive TUI.
@@ -36,12 +38,24 @@ class ExtensionUIContextImpl:
         options: list[str],
         opts: ExtensionUIDialogOptions | None = None,
     ) -> str | None:
-        return await self._mode.show_extension_selector(title, options, opts)
+        report_program_status("blocked", title.splitlines()[0])
+        try:
+            return await self._mode.show_extension_selector(title, options, opts)
+        finally:
+            report_program_status(
+                "working" if self._mode.session.isStreaming else "idle"
+            )
 
     async def confirm(
         self, title: str, message: str, opts: ExtensionUIDialogOptions | None = None
     ) -> bool:
-        return await self._mode.show_extension_confirm(title, message, opts)
+        report_program_status("blocked", title.splitlines()[0])
+        try:
+            return await self._mode.show_extension_confirm(title, message, opts)
+        finally:
+            report_program_status(
+                "working" if self._mode.session.isStreaming else "idle"
+            )
 
     async def input(
         self,
@@ -49,7 +63,13 @@ class ExtensionUIContextImpl:
         placeholder: str | None = None,
         opts: ExtensionUIDialogOptions | None = None,
     ) -> str | None:
-        return await self._mode.show_extension_input(title, placeholder, opts)
+        report_program_status("blocked", title.splitlines()[0])
+        try:
+            return await self._mode.show_extension_input(title, placeholder, opts)
+        finally:
+            report_program_status(
+                "working" if self._mode.session.isStreaming else "idle"
+            )
 
     def notify(self, message: str, type: str | None = None) -> None:
         self._mode.show_extension_notify(message, type)
@@ -98,7 +118,17 @@ class ExtensionUIContextImpl:
         self._mode.ui.set_title(title)
 
     async def custom(self, factory: Any, options: dict[str, Any] | None = None) -> Any:
-        return await self._mode.show_extension_custom(factory, options)
+        blocked = (options or {}).get("blocked") if isinstance(options, dict) else None
+        title = blocked.get("message") if isinstance(blocked, dict) else None
+        if title:
+            report_program_status("blocked", str(title).splitlines()[0])
+        try:
+            return await self._mode.show_extension_custom(factory, options)
+        finally:
+            if title:
+                report_program_status(
+                    "working" if self._mode.session.isStreaming else "idle"
+                )
 
     def pasteToEditor(self, text: str) -> None:  # noqa: N802 - ExtensionUIContext 协议方法
         self._mode.editor.handle_input(

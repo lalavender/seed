@@ -39,3 +39,42 @@ def test_auth_print_api_key(capsys) -> None:
 
 def test_non_auth_command_is_ignored() -> None:
     assert asyncio.run(run_auth_command(["list"], _storage())) is None
+
+
+def test_auth_logout_removes_credential() -> None:
+    storage = _storage()
+
+    code = asyncio.run(
+        run_auth_command(["auth", "logout", "--provider", "faux"], storage)
+    )
+
+    assert code == 0
+    assert asyncio.run(storage.get_api_key("faux")) is None
+
+
+def test_auth_login_api_key(monkeypatch) -> None:
+    storage = AuthStorage.in_memory({})
+    monkeypatch.setattr("coding_agent.cli.auth_cli.getpass.getpass", lambda _p: "k")
+
+    code = asyncio.run(
+        run_auth_command(["auth", "login", "--provider", "faux", "--api-key"], storage)
+    )
+
+    assert code == 0
+    assert asyncio.run(storage.get_api_key("faux")) == "k"
+
+
+def test_cli_oauth_callbacks_read_input(monkeypatch) -> None:
+    from coding_agent.cli.auth_cli import _CliOAuthCallbacks
+
+    callbacks = _CliOAuthCallbacks(no_browser=True)
+    answers = iter(["value", "2"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
+
+    assert asyncio.run(callbacks.on_prompt({"message": "Value"})) == "value"
+    selected = asyncio.run(
+        callbacks.on_select(
+            {"options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]}
+        )
+    )
+    assert selected == "b"

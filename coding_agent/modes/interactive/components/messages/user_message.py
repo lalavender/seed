@@ -11,6 +11,8 @@ from ui.tui import (
 )
 
 from .....utils.text import OSC133_ZONE_END, OSC133_ZONE_FINAL, OSC133_ZONE_START
+from ...output_layout import get_output_pad
+from .transforms import apply_markdown_transforms
 
 
 class UserMessageComponent(Container):
@@ -20,10 +22,12 @@ class UserMessageComponent(Container):
         super().__init__()
         if markdown_theme is None:
             markdown_theme = get_markdown_theme()
-        self.contentBox = Box(1, 1, lambda content: theme.bg("userMessageBg", content))
+        self.contentBox = Box(
+            get_output_pad(), 1, lambda content: theme.bg("userMessageBg", content)
+        )
         self.contentBox.add_child(
             Markdown(
-                text,
+                apply_markdown_transforms(text, "user"),
                 0,
                 0,
                 markdown_theme,

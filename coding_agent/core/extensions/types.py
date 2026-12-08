@@ -1784,6 +1784,8 @@ class Extension(TypedDict, total=False):
     tools: Required[dict[str, RegisteredTool]]
     messageRenderers: Required[dict[str, MessageRenderer]]
     toolRenderers: Required[dict[str, Any]]
+    markdownTransformers: Required[list[Any]]
+    entryRenderers: Required[dict[str, Any]]
     commands: Required[dict[str, RegisteredCommand]]
     flags: Required[dict[str, ExtensionFlag]]
     shortcuts: Required[dict[str, ExtensionShortcut]]

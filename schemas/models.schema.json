@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seed.dev/schemas/models.schema.json",
+  "type": "object",
+  "properties": {
+    "providers": {
+      "type": "object"
+    },
+    "models": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": true
+}

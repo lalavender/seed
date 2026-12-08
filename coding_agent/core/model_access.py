@@ -42,6 +42,10 @@ from ai.providers.all import (
     get_builtin_models,
     get_builtin_providers,
 )
+from ai.providers.openrouter_models import (
+    load_cached_openrouter_models,
+    model_from_openrouter,
+)
 from ai.providers.schema.compat import ProviderCompatSchema
 from ai.providers.schema.model import (
     ModelCostSchema,
@@ -378,6 +382,17 @@ class ModelRegistry:
             ):
                 combined = oauth_provider.modify_models(combined, cred)
 
+        cached_openrouter = load_cached_openrouter_models(
+            os.path.join(get_agent_dir(), "openrouter-models.json")
+        )
+        if cached_openrouter:
+            existing = {(model.get("provider"), model.get("id")) for model in combined}
+            for entry in cached_openrouter:
+                model = model_from_openrouter(entry)
+                key = (model["provider"], model["id"])
+                if model["id"] and key not in existing:
+                    combined.append(model)
+                    existing.add(key)
         self.models = combined
 
     def _rebuild_dispatcher(self) -> None:

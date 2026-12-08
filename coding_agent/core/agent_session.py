@@ -55,6 +55,7 @@ from .model_access import (
     format_no_model_selected_message,
 )
 from .runtime import BashExecutionMessage, BashResult, execute_bash_with_operations
+from .tool_selection import tool_name_matches
 from .tools import ToolsOptions, create_all_tool_definitions
 from .tools.bash import BashToolOptions, create_local_bash_operations
 from .tools.support.tool_definition_wrapper import (
@@ -646,6 +647,10 @@ class AgentSession(AgentSessionCore):
             self._extension_error_listener = bindings["onError"]
 
         self._apply_extension_bindings(self._extension_runner)
+        saved_tools = self.sessionManager.get_active_tools_state()
+        if saved_tools is not None:
+            self.setActiveToolsByName(saved_tools)
+        self._tools_state_bound = True
         await self._extension_runner.emit(self._session_start_event)
         await self.extendResourcesFromExtensions(
             "reload"
@@ -923,9 +928,13 @@ class AgentSession(AgentSessionCore):
         excluded_tool_names = self._excluded_tool_names
 
         def is_allowed_tool(name: str) -> bool:
-            return (not allowed_tool_names or name in allowed_tool_names) and (
-                excluded_tool_names is None or name not in excluded_tool_names
+            allowed = not allowed_tool_names or tool_name_matches(
+                name, allowed_tool_names
             )
+            excluded = excluded_tool_names is not None and tool_name_matches(
+                name, excluded_tool_names
+            )
+            return allowed and not excluded
 
         registered_tools = self._extension_runner.get_all_registered_tools()
         sdk_tools: list[RegisteredTool] = [
@@ -1009,7 +1018,7 @@ class AgentSession(AgentSessionCore):
 
         if allowed_tool_names:
             for tool_name in self._tool_registry:
-                if tool_name in allowed_tool_names:
+                if is_allowed_tool(tool_name):
                     next_active_tool_names.append(tool_name)
         elif options.get("includeAllExtensionTools"):
             for tool in wrapped_extension_tools:

@@ -4,6 +4,7 @@ import asyncio
 import os
 import posixpath
 import re
+import shlex
 from collections.abc import Callable
 from contextlib import suppress
 from typing import (
@@ -18,6 +19,10 @@ import httpx
 from agent.agent import Agent
 from agent.harness.session import (
     SessionManager,
+)
+from ai.providers.openrouter_models import (
+    cache_openrouter_models,
+    fetch_openrouter_user_models,
 )
 from coding_agent.app_config import (
     APP_NAME,
@@ -102,6 +107,8 @@ from .components.layout.countdown_timer import CountdownTimer
 from .components.layout.dynamic_border import DynamicBorder
 from .components.layout.footer import FooterComponent
 from .components.messages.assistant_message import AssistantMessageComponent
+from .components.messages.entry_renderers import set_entry_renderers
+from .components.messages.transforms import set_markdown_transformer
 from .components.selectors.extension_selector import ExtensionSelectorComponent
 from .components.tool_ui.bash_execution import BashExecutionComponent
 from .components.tool_ui.tool_execution import (
@@ -111,9 +118,12 @@ from .interactive_mode_shared import (
     CompactionQueuedMessage,
     ExpandableText,
     InteractiveModeOptions,
+    format_resume_command,
 )
 from .interactive_mode_surface import InteractiveModeSurface
 from .model_search import ModelSearchItem, get_model_search_text
+from .output_layout import set_output_pad
+from .program_resume import report_program_resume
 from .theme.theme_controller import InteractiveThemeController
 
 
@@ -576,6 +586,7 @@ class InteractiveModeCore(InteractiveModeSurface):
         self.is_initialized = True
 
         await self.theme_controller.apply_from_settings()
+        set_output_pad(self.settings_manager.get_output_pad())
 
         # 添加包含配置中按键绑定的标头（除非设置quiet）
         if self.options.get("verbose") or quiet_mode != "all":
@@ -686,9 +697,32 @@ class InteractiveModeCore(InteractiveModeSurface):
             self.ui.set_title(f"{APP_TITLE} - {cwd_basename}")
 
     # ── 交互主循环：get_user_input → session.prompt（阻塞，但 UI 靠事件异步刷新） ──
+    async def _refresh_openrouter_models(self) -> None:
+        try:
+            token = await self.session.modelRegistry.auth_storage.get_api_key(
+                "openrouter"
+            )
+            if not token:
+                return
+            models = await fetch_openrouter_user_models(token)
+            if models:
+                cache_openrouter_models(
+                    models, os.path.join(get_agent_dir(), "openrouter-models.json")
+                )
+                self.session.modelRegistry.refresh()
+        except Exception:  # noqa: BLE001, S110
+            return
+
+    def _report_program_resume(self) -> None:
+        command = format_resume_command(self.session_manager)
+        if command:
+            report_program_resume(shlex.split(command))
+
     async def run(self) -> None:
         """interactive mode运行入口"""
         await self.init()
+        self._report_program_resume()
+        asyncio.ensure_future(self._refresh_openrouter_models())
 
         # 版本检查
         asyncio.ensure_future(self._run_version_check())
@@ -1585,6 +1619,12 @@ class InteractiveModeCore(InteractiveModeSurface):
     async def bind_current_session_extensions(self) -> None:
         """Initialize the extension system with TUI-based UI context."""
         ui_context = self.create_extension_ui_context()
+        set_markdown_transformer(
+            lambda text, surface: self.session.extensionRunner.transform_markdown(
+                text, surface
+            )
+        )
+        set_entry_renderers(self.session.extensionRunner.get_entry_renderers())
         await self.session.bindExtensions(
             {
                 "uiContext": ui_context,

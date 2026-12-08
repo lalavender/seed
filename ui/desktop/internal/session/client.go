@@ -45,6 +45,8 @@ type Command struct {
 	Name        string
 	Description string
 	Source      string
+	// SourcePath 是命令定义来源文件路径，技能为 SKILL.md；服务端未提供时为空。
+	SourcePath string
 }
 
 // PluginKind 是可管理资源的类别。

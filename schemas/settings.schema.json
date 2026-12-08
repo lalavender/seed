@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seed.dev/schemas/settings.schema.json",
+  "type": "object",
+  "properties": {
+    "theme": {
+      "type": "string"
+    },
+    "defaultProvider": {
+      "type": "string"
+    },
+    "defaultModel": {
+      "type": "string"
+    },
+    "quietStartup": {
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "const": "header"
+        }
+      ]
+    },
+    "defaultTools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notices": {
+      "type": "object",
+      "properties": {
+        "cacheMisses": {
+          "type": "boolean"
+        },
+        "cacheWarming": {
+          "type": "boolean"
+        },
+        "compactionCosts": {
+          "type": "boolean"
+        },
+        "reasoningDrops": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sessionShareDestination": {
+      "enum": [
+        "auto",
+        "gist",
+        "radius"
+      ]
+    }
+  },
+  "additionalProperties": true
+}

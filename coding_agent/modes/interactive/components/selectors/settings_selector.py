@@ -89,8 +89,10 @@ class SettingsConfig(TypedDict, total=False):
     treeFilterMode: TreeFilterMode
     showHardwareCursor: bool
     editorPaddingX: int
+    outputPad: int
     autocompleteMaxVisible: int
     quietStartup: bool
+    sessionShareDestination: Literal["auto", "gist", "radius"]
     defaultProjectTrust: DefaultProjectTrust
     clearOnShrink: bool
     showTerminalProgress: bool
@@ -118,8 +120,10 @@ class SettingsCallbacks(TypedDict, total=False):
     onTreeFilterModeChange: Callable[[TreeFilterMode], Any]
     onShowHardwareCursorChange: Callable[[bool], Any]
     onEditorPaddingXChange: Callable[[int], Any]
+    onOutputPadChange: Callable[[int], Any]
     onAutocompleteMaxVisibleChange: Callable[[int], Any]
     onQuietStartupChange: Callable[[bool], Any]
+    onSessionShareDestinationChange: Callable[[Literal["auto", "gist", "radius"]], Any]
     onDefaultProjectTrustChange: Callable[[DefaultProjectTrust], Any]
     onClearOnShrinkChange: Callable[[bool], Any]
     onShowTerminalProgressChange: Callable[[bool], Any]
@@ -617,6 +621,20 @@ class SettingsSelectorComponent(Container):
                 values=["true", "false"],
             ),
             SettingItem(
+                id="share-destination",
+                label="Share destination",
+                description="Where /share uploads the session",
+                current_value=config["sessionShareDestination"],
+                values=["auto", "gist", "radius"],
+            ),
+            SettingItem(
+                id="output-pad",
+                label="Output padding",
+                description="Horizontal padding around transcript messages",
+                current_value=str(config.get("outputPad", 1)),
+                values=["0", "1", "2"],
+            ),
+            SettingItem(
                 id="install-telemetry",
                 label="Install telemetry",
                 description="Send an anonymous version/update ping after changelog-detected updates",
@@ -878,6 +896,12 @@ class SettingsSelectorComponent(Container):
                 callbacks["onCollapseChangelogChange"](new_value == "true")
             elif id == "quiet-startup":
                 callbacks["onQuietStartupChange"](new_value == "true")
+            elif id == "share-destination":
+                callbacks["onSessionShareDestinationChange"](
+                    cast('Literal["auto", "gist", "radius"]', new_value)
+                )
+            elif id == "output-pad":
+                callbacks["onOutputPadChange"](int(new_value))
             elif id == "install-telemetry":
                 callbacks["onEnableInstallTelemetryChange"](new_value == "true")
             elif id == "default-project-trust":

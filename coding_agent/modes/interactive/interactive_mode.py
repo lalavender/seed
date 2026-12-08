@@ -800,6 +800,14 @@ class InteractiveMode(InteractiveModeCommands):
             with suppress(OSError):
                 os.unlink(tmp_file)
 
+        task = asyncio.current_task()
+
+        def abort_upload() -> None:
+            if task is not None:
+                task.cancel()
+
+        loader.on_abort = abort_upload
+
         try:
             body = await asyncio.to_thread(Path(tmp_file).read_bytes)
             async with httpx.AsyncClient(timeout=120) as client:
@@ -825,6 +833,9 @@ class InteractiveMode(InteractiveModeCommands):
                 return
             url = artifact.get("canonical_url") or ""
             self.show_status(f"Share URL: {url}" if url else "Shared to Radius")
+        except asyncio.CancelledError:
+            restore_editor()
+            self.show_status("Share cancelled")
         except Exception as error:  # noqa: BLE001
             restore_editor()
             self.show_error(f"Failed to upload Radius artifact: {error}")
