@@ -49,8 +49,8 @@ func (a *app) layout(c *myui.Context) {
 		}
 		return
 	}
-	// 草稿也立即附着，这样新会话在首条消息前就能显示设置里的默认模型与思考强度。
-	a.ensure(s)
+	// 渲染只读本地会话文件；RPC 进程等首次发送时再起。
+	a.loadHistory(s)
 	a.drainNotices(c, s)
 	a.syncMarkdown(p)
 	m := a.model(s, p)
@@ -192,16 +192,7 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 				a.plugins.Close()
 				a.newSession()
 			},
-			SelectSession: func(id string) {
-				a.plugins.Close()
-				a.dropPending()
-				// 切换会话时清掉详情页标记，避免再次进入时自动弹页。
-				if target := a.findChat(id); target != nil {
-					target.subagentOpenID = ""
-				}
-				a.selected = id
-				a.refresh()
-			},
+			SelectSession: a.selectSession,
 			OpenProject: func(index int) {
 				if index < 0 || index >= len(projects) {
 					return

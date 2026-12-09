@@ -1,6 +1,7 @@
 """会话 JSONL 存储、分支、查找与上下文构建。"""
 
 import asyncio
+import contextlib
 import json
 import math
 import os
@@ -647,60 +648,182 @@ def _stat_and_read_session_info_fields(
     return os.stat(file_path), _read_session_info_fields(file_path)
 
 
+def _session_info_from_fields(
+    file_path: str, stats: os.stat_result, fields: SessionInfoFields
+) -> SessionInfo:
+    header = fields["header"]
+    cwd_value = header.get("cwd")
+    cwd = cwd_value if isinstance(cwd_value, str) else ""
+    parent_session_path = header.get("parentSession")
+    parent_session_kind = header.get("parentSessionKind")
+    header_timestamp = header.get("timestamp")
+    header_time = (
+        _parse_date(header_timestamp) if isinstance(header_timestamp, str) else None
+    )
+    created = (
+        header_time
+        if header_time is not None
+        else datetime.fromtimestamp(stats.st_mtime, UTC)
+    )
+    last_activity_time = fields["last_activity_time"]
+    if last_activity_time is not None and last_activity_time > 0:
+        modified = datetime.fromtimestamp(last_activity_time, UTC)
+    elif header_time is not None:
+        modified = header_time
+    else:
+        modified = datetime.fromtimestamp(stats.st_mtime, UTC)
+
+    info: SessionInfo = {
+        "path": file_path,
+        "id": header["id"],
+        "cwd": cwd,
+        "created": created,
+        "modified": modified,
+        "messageCount": fields["message_count"],
+        "firstMessage": fields["first_message"] or "(no messages)",
+        "allMessagesText": " ".join(fields["all_messages"]),
+        "status": fields["status"],
+    }
+    name = fields["name"]
+    if name is not None:
+        info["name"] = name
+    if isinstance(parent_session_path, str):
+        info["parentSessionPath"] = parent_session_path
+    if isinstance(parent_session_kind, str):
+        info["parentSessionKind"] = parent_session_kind
+    model = fields["model"]
+    if model is not None:
+        info["model"] = model
+    return info
+
+
 async def build_session_info(file_path: str) -> SessionInfo | None:
     try:
         stats, fields = await asyncio.to_thread(
             _stat_and_read_session_info_fields, file_path
         )
-        if fields is None:
-            return None
-        header = fields["header"]
-
-        cwd_value = header.get("cwd")
-        cwd = cwd_value if isinstance(cwd_value, str) else ""
-        parent_session_path = header.get("parentSession")
-        parent_session_kind = header.get("parentSessionKind")
-        header_timestamp = header.get("timestamp")
-        header_time = (
-            _parse_date(header_timestamp) if isinstance(header_timestamp, str) else None
-        )
-        created = (
-            header_time
-            if header_time is not None
-            else datetime.fromtimestamp(stats.st_mtime, UTC)
-        )
-        last_activity_time = fields["last_activity_time"]
-        if last_activity_time is not None and last_activity_time > 0:
-            modified = datetime.fromtimestamp(last_activity_time, UTC)
-        elif header_time is not None:
-            modified = header_time
-        else:
-            modified = datetime.fromtimestamp(stats.st_mtime, UTC)
-
-        info: SessionInfo = {
-            "path": file_path,
-            "id": header["id"],
-            "cwd": cwd,
-            "created": created,
-            "modified": modified,
-            "messageCount": fields["message_count"],
-            "firstMessage": fields["first_message"] or "(no messages)",
-            "allMessagesText": " ".join(fields["all_messages"]),
-            "status": fields["status"],
-        }
-        name = fields["name"]
-        if name is not None:
-            info["name"] = name
-        if isinstance(parent_session_path, str):
-            info["parentSessionPath"] = parent_session_path
-        if isinstance(parent_session_kind, str):
-            info["parentSessionKind"] = parent_session_kind
-        model = fields["model"]
-        if model is not None:
-            info["model"] = model
-        return info
     except OSError:
         return None
+    return (
+        None if fields is None else _session_info_from_fields(file_path, stats, fields)
+    )
+
+
+SESSION_INFO_CACHE_VERSION = 1
+SESSION_INFO_CACHE_NAME = ".session-info-cache.json"
+
+
+def _session_info_cache_path(directory: str) -> str:
+    return os.path.join(directory, SESSION_INFO_CACHE_NAME)
+
+
+def _load_session_info_cache(directory: str) -> dict[str, dict[str, Any]]:
+    try:
+        with open(_session_info_cache_path(directory), encoding="utf-8") as file:
+            data = json.load(file)
+    except OSError, ValueError:
+        return {}
+    if not isinstance(data, dict) or data.get("version") != SESSION_INFO_CACHE_VERSION:
+        return {}
+    files = data.get("files")
+    if not isinstance(files, dict):
+        return {}
+    return {
+        name: entry
+        for name, entry in files.items()
+        if isinstance(name, str) and isinstance(entry, dict)
+    }
+
+
+def _encode_cached_info(info: SessionInfo) -> dict[str, Any]:
+    data = dict(info)
+    data["created"] = info["created"].isoformat()
+    data["modified"] = info["modified"].isoformat()
+    return data
+
+
+def _decode_cached_info(entry: dict[str, Any]) -> SessionInfo | None:
+    raw = entry.get("info")
+    if not isinstance(raw, dict):
+        return None
+    try:
+        info = cast("SessionInfo", dict(raw))
+        info["created"] = datetime.fromisoformat(raw["created"])
+        info["modified"] = datetime.fromisoformat(raw["modified"])
+    except KeyError, TypeError, ValueError:
+        return None
+    if not isinstance(info.get("messageCount"), int):
+        return None
+    return info
+
+
+def _entry_matches(entry: dict[str, Any], stats: os.stat_result) -> bool:
+    return (
+        entry.get("size") == stats.st_size
+        and entry.get("mtime_ns") == stats.st_mtime_ns
+        and entry.get("inode", 0) == getattr(stats, "st_ino", 0)
+    )
+
+
+async def _build_session_info_cached(
+    file_path: str, entry: dict[str, Any] | None
+) -> SessionInfo | None:
+    try:
+        stats = await asyncio.to_thread(os.stat, file_path)
+    except OSError:
+        return None
+    if entry is not None and _entry_matches(entry, stats):
+        cached = _decode_cached_info(entry)
+        if cached is not None:
+            cached["path"] = file_path
+            return cached
+    fields = await asyncio.to_thread(_read_session_info_fields, file_path)
+    return (
+        None if fields is None else _session_info_from_fields(file_path, stats, fields)
+    )
+
+
+def _try_save_session_info_cache(
+    directory: str, files: dict[str, dict[str, Any]]
+) -> None:
+    if not directory:
+        return
+    path = _session_info_cache_path(directory)
+    temporary = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(temporary, "w", encoding="utf-8") as file:
+            json.dump(
+                {"version": SESSION_INFO_CACHE_VERSION, "files": files},
+                file,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+        os.replace(temporary, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
+
+
+def _cache_entries_for_results(
+    files: list[str], results: list[SessionInfo | None]
+) -> dict[str, dict[str, dict[str, Any]]]:
+    by_directory: dict[str, dict[str, dict[str, Any]]] = {}
+    for file_path, info in zip(files, results, strict=True):
+        if info is None:
+            continue
+        directory = os.path.dirname(os.path.abspath(file_path))
+        try:
+            stats = os.stat(file_path)
+        except OSError:
+            continue
+        name = os.path.basename(file_path)
+        by_directory.setdefault(directory, {})[name] = {
+            "size": stats.st_size,
+            "mtime_ns": stats.st_mtime_ns,
+            "inode": getattr(stats, "st_ino", 0),
+            "info": _encode_cached_info(info),
+        }
+    return by_directory
 
 
 MAX_CONCURRENT_SESSION_INFO_LOADS = 10
@@ -718,6 +841,7 @@ class SessionListError(RuntimeError):
 async def build_session_infos_with_concurrency(
     files: list[str],
     on_loaded: Callable[[], None],
+    cache: Mapping[str, dict[str, Any] | None] | None = None,
 ) -> list[SessionInfo | None]:
     results: list[SessionInfo | None] = [None] * len(files)
     errors: list[tuple[str, BaseException]] = []
@@ -726,8 +850,9 @@ async def build_session_infos_with_concurrency(
     async def load(index: int, file: str) -> None:
         async with semaphore:
             try:
-                results[index] = await build_session_info(file)
-            except Exception as error:  # noqa: BLE001 - 记录后统一决策
+                entry = cache.get(os.path.abspath(file)) if cache is not None else None
+                results[index] = await _build_session_info_cached(file, entry)
+            except (OSError, ValueError, OverflowError) as error:
                 errors.append((file, error))
                 results[index] = None
             finally:
@@ -761,7 +886,21 @@ async def _load_session_infos(
         if on_progress is not None:
             on_progress(progress_offset + loaded, total)
 
-    results = await build_session_infos_with_concurrency(files, on_loaded)
+    directories = {os.path.dirname(os.path.abspath(file_path)) for file_path in files}
+    cache_by_directory = {
+        directory: _load_session_info_cache(directory) for directory in directories
+    }
+    cache = {
+        os.path.abspath(file_path): cache_by_directory[
+            os.path.dirname(os.path.abspath(file_path))
+        ].get(os.path.basename(file_path))
+        for file_path in files
+    }
+    results = await build_session_infos_with_concurrency(files, on_loaded, cache)
+    updates = _cache_entries_for_results(files, results)
+    for directory, entries in updates.items():
+        if entries != cache_by_directory.get(directory, {}):
+            _try_save_session_info_cache(directory, entries)
     return [info for info in results if info is not None]
 
 

@@ -1,0 +1,24 @@
+TLC2 Version 2.16 of 31 December 2020 (rev: cdddf55)
+Warning: Please run the Java VM which executes TLC with a throughput optimized garbage collector by passing the "-XX:+UseParallelGC" property.
+(Use the -nowarning option to disable this warning.)
+Running breadth-first search Model-Checking with fp 17 and seed -8728310103596600468 with 1 worker on 12 cores with 4096MB heap and 64MB offheap memory [pid: 9361] (Mac OS X 27.2.1 aarch64, Homebrew 25.0.2 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /Users/lavender/Documents/my-pi/formal/session/SessionTree.tla
+Parsing file /private/var/folders/wg/gztfcj_51wn0682t_c68087c0000gn/T/Naturals.tla
+Parsing file /private/var/folders/wg/gztfcj_51wn0682t_c68087c0000gn/T/Sequences.tla
+Parsing file /private/var/folders/wg/gztfcj_51wn0682t_c68087c0000gn/T/FiniteSets.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module SessionTree
+Starting... (2026-12-09 23:33:28)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-09 23:33:28.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 3.1E-10
+  based on the actual fingerprints:  val = 1.2E-10
+151415 states generated, 67036 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 7.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 12 and the 95th percentile is 9).
+Finished in 02s at (2026-12-09 23:33:30)

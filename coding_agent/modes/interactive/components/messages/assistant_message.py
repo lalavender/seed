@@ -118,6 +118,8 @@ class AssistantMessageComponent(Container):
         self.thinking_expanded = (
             thinking_expanded if thinking_expanded is not None else {}
         )
+        # 按内容块下标复用 Markdown，流式追加时保留增量解析缓存。
+        self._text_components: dict[int, Markdown] = {}
 
         # Container for text/thinking content
         self.contentContainer = Container()
@@ -186,6 +188,7 @@ class AssistantMessageComponent(Container):
 
         # Render content in order
         content = message.get("content") or []
+        next_text_components: dict[int, Markdown] = {}
         for i in range(len(content)):
             block = content[i]
             if block["type"] == "text":
@@ -193,10 +196,14 @@ class AssistantMessageComponent(Container):
                 if not text:
                     continue
                 text = apply_markdown_transforms(text, "assistant")
-                # assistant 文本无背景；paddingY=0 避免工具执行前的额外空行。
-                self.contentContainer.add_child(
-                    Markdown(text, get_output_pad(), 0, self.markdown_theme)
-                )
+                markdown = self._text_components.get(i)
+                if markdown is not None and text.startswith(markdown.text):
+                    markdown.set_text(text)
+                else:
+                    # assistant 文本无背景；paddingY=0 避免工具执行前的额外空行。
+                    markdown = Markdown(text, get_output_pad(), 0, self.markdown_theme)
+                next_text_components[i] = markdown
+                self.contentContainer.add_child(markdown)
             elif block["type"] == "thinking":
                 thinking = block["thinking"].strip()
                 if not thinking:
@@ -218,6 +225,8 @@ class AssistantMessageComponent(Container):
                 )
                 if has_visible_content_after:
                     self.contentContainer.add_child(Spacer(1))
+
+        self._text_components = next_text_components
 
         # Check if aborted - show after partial content
         # But only if there are no tool calls (tool execution components will show the error)

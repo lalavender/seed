@@ -1,0 +1,11 @@
+workload/
+results/*.prof
+results/*.json
+results/*.profile.txt
+!results/session.json
+!results/markdown.json
+!results/markdown_prototype.json
+!results/coverage_summary.json
+!results/profile.json
+!results/callgraph.json
+!results/*.profile.txt

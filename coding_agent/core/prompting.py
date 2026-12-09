@@ -557,6 +557,43 @@ def build_system_prompt(options: BuildSystemPromptOptions) -> str:
     docs_path = get_docs_path()
     examples_path = get_examples_path()
 
+    # 安装包不一定带仓库根目录的文档；只列出真实存在的路径，避免模型读空气。
+    documentation_lines: list[str] = []
+    if os.path.isfile(readme_path):
+        documentation_lines.append(f"- Main documentation: {readme_path}")
+    has_docs = os.path.isdir(docs_path)
+    if has_docs:
+        documentation_lines.append(f"- Additional docs: {docs_path}")
+    has_examples = os.path.isdir(examples_path)
+    if has_examples:
+        documentation_lines.append(f"- Examples: {examples_path}")
+    if documentation_lines:
+        documentation = (
+            "\nSeed documentation (read only when the user asks about seed "
+            "itself, its SDK, extensions, themes, skills, or TUI):\n"
+            + "\n".join(documentation_lines)
+            + "\n- The paths above are absolute."
+        )
+        descriptions: list[str] = []
+        if has_docs:
+            descriptions.append(
+                "The docs directory covers the architecture, session manager, "
+                "TUI design, and desktop release process"
+            )
+        if has_examples:
+            descriptions.append("runnable examples live under the examples directory")
+        if descriptions:
+            documentation += " " + "; ".join(descriptions) + "."
+        documentation += (
+            "\n- When working on seed topics, read the relevant files completely "
+            "and follow their links before implementing."
+        )
+    else:
+        documentation = (
+            "\nSeed documentation is not bundled with this installation; "
+            "do not look for local docs or examples."
+        )
+
     # Build tools list based on selected tools.
     # A tool appears in Available tools only when the caller provides a one-line snippet.
     tools = (
@@ -613,13 +650,7 @@ In addition to the tools above, you may have access to other custom tools depend
 
 Guidelines:
 {guidelines}
-
-Seed documentation (read only when the user asks about seed itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: {readme_path}
-- Additional docs: {docs_path}
-- Examples: {examples_path}
-- The paths above are absolute. The docs directory covers the architecture, session manager, TUI design, and desktop release process; runnable examples live under the examples directory.
-- When working on seed topics, read the relevant files completely and follow their links before implementing."""
+{documentation}"""
 
     if append_section:
         prompt += append_section

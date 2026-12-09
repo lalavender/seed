@@ -379,6 +379,8 @@ class AgentSessionCore(ABC):
         self._retry_abort_controller: AbortController | None = None
         self._retry_attempt = 0
         self._run_aborted = False
+        #: 每次 abort 递增；prompt 在 preflight 开始时捕获，用于阻止 abort 后仍启动回合。
+        self._abort_generation = 0
         self._tools_state_bound = False
         self._cache_warm_task: asyncio.Task[None] | None = None
         self._tools_state_bound = False
@@ -1068,14 +1070,24 @@ class AgentSessionCore(ABC):
     # =========================================================================
 
     async def _run_agent_prompt(
-        self, messages: AgentMessage | list[AgentMessage]
+        self,
+        messages: AgentMessage | list[AgentMessage],
+        start_generation: int | None = None,
     ) -> None:
         self._cancel_cache_warm()
-        self._run_aborted = False
+        # preflight 期间被 abort 时，abort 已经返回；这里不再启动新的 agent 回合。
+        self._run_aborted = (
+            start_generation is not None and start_generation != self._abort_generation
+        )
         try:
-            await self.agent.prompt(messages)
-            while await self._handle_post_agent_run():
-                await self.agent.continue_()
+            if not self._run_aborted:
+                await self.agent.prompt(messages)
+                while not self._run_aborted and await self._handle_post_agent_run(
+                    start_generation
+                ):
+                    if self._run_aborted:
+                        break
+                    await self.agent.continue_()
         finally:
             self._flush_pending_bash_messages()
             settled = {"type": "agent_settled", "aborted": self._run_aborted}
@@ -1174,7 +1186,9 @@ class AgentSessionCore(ABC):
                 usage,
             )
 
-    async def _handle_post_agent_run(self) -> bool:
+    async def _handle_post_agent_run(self, start_generation: int | None = None) -> bool:
+        if start_generation is not None and start_generation != self._abort_generation:
+            return False
         msg = self._last_assistant_message
         self._last_assistant_message = None
         if not msg:
@@ -1194,7 +1208,7 @@ class AgentSessionCore(ABC):
             )
             self._retry_attempt = 0
 
-        if await self._check_compaction(msg):
+        if await self._check_compaction(msg, start_generation=start_generation):
             return True
 
         # The agent loop drains both queues before emitting agent_end. Any messages
@@ -1228,6 +1242,8 @@ class AgentSessionCore(ABC):
             expand_prompt_templates = True
         preflight_result = options.get("preflightResult")  # noqa: N806 - AgentSession 公共 API/待全仓同步
         messages: list[AgentMessage] | None = None
+        # 捕获 preflight 前的 abort 代数；任何 await 期间发生 abort，都不再启动回合。
+        start_generation = self._abort_generation
 
         try:
             # Handle extension commands first (execute immediately, even during streaming)
@@ -1303,10 +1319,22 @@ class AgentSessionCore(ABC):
 
             # Check if we need to compact before sending (catches aborted responses)
             last_assistant = self._find_last_assistant_message()
-            if last_assistant and await self._check_compaction(last_assistant, False):
+            if (
+                start_generation == self._abort_generation
+                and last_assistant
+                and await self._check_compaction(
+                    last_assistant, False, start_generation
+                )
+            ):
                 try:
-                    await self.agent.continue_()
-                    while await self._handle_post_agent_run():
+                    if start_generation == self._abort_generation:
+                        await self.agent.continue_()
+                    while (
+                        start_generation == self._abort_generation
+                        and await self._handle_post_agent_run(start_generation)
+                    ):
+                        if start_generation != self._abort_generation:
+                            break
                         await self.agent.continue_()
                 finally:
                     self._flush_pending_bash_messages()
@@ -1371,7 +1399,7 @@ class AgentSessionCore(ABC):
 
         if preflight_result:
             preflight_result(True)
-        await self._run_agent_prompt(messages)
+        await self._run_agent_prompt(messages, start_generation)
 
     async def _try_execute_extension_command(self, text: str) -> bool:
         """尝试执行扩展命令。找到并执行时返回 True。"""
@@ -1549,6 +1577,7 @@ class AgentSessionCore(ABC):
         ``options.deliverAs``：投递模式："steer"、"followUp" 或 "nextTurn"。
         """
         options = options or {}
+        start_generation = self._abort_generation
         app_message = cast(
             AgentCustomMessage,
             {
@@ -1568,7 +1597,7 @@ class AgentSessionCore(ABC):
             else:
                 self.agent.steer(app_message)
         elif options.get("triggerTurn"):
-            await self._run_agent_prompt(app_message)
+            await self._run_agent_prompt(app_message, start_generation)
         else:
             self.agent.append_message(app_message)
             self.sessionManager.append_custom_message_entry(
@@ -1652,8 +1681,10 @@ class AgentSessionCore(ABC):
 
     async def abort(self) -> None:
         """中止当前操作并等待 agent 空闲。"""
+        self._abort_generation += 1
         self._run_aborted = True
         self.abortRetry()
+        self.abortCompaction()
         self.agent.abort()
         await self.agent.wait_for_idle()
 
@@ -1947,6 +1978,7 @@ class AgentSessionCore(ABC):
         self,
         assistant_message: dict[str, Any],
         skip_aborted_check: bool = True,
+        start_generation: int | None = None,
     ) -> bool:
         raise NotImplementedError
 

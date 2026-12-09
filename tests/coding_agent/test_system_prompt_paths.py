@@ -3,6 +3,7 @@
 import os
 
 from coding_agent.app_config import get_docs_path, get_examples_path, get_readme_path
+from coding_agent.core import prompting
 from coding_agent.core.prompting import build_system_prompt
 
 
@@ -28,3 +29,39 @@ class TestSystemPromptPaths:
         assert "docs/extensions.md" not in prompt
         assert "docs/sdk.md" not in prompt
         assert "docs/packages.md" not in prompt
+
+    def test_prompt_skips_missing_documentation_paths(
+        self, tmp_path, monkeypatch
+    ) -> None:
+        readme = tmp_path / "README.md"
+        readme.write_text("seed")
+        missing_docs = tmp_path / "docs"
+        missing_examples = tmp_path / "example"
+        monkeypatch.setattr(prompting, "get_readme_path", lambda: str(readme))
+        monkeypatch.setattr(prompting, "get_docs_path", lambda: str(missing_docs))
+        monkeypatch.setattr(
+            prompting, "get_examples_path", lambda: str(missing_examples)
+        )
+
+        prompt = build_system_prompt({"cwd": os.getcwd()})
+
+        assert str(readme) in prompt
+        assert str(missing_docs) not in prompt
+        assert str(missing_examples) not in prompt
+
+    def test_prompt_says_docs_are_not_bundled_when_all_paths_are_missing(
+        self, tmp_path, monkeypatch
+    ) -> None:
+        missing = tmp_path / "missing"
+        monkeypatch.setattr(
+            prompting, "get_readme_path", lambda: str(missing / "README.md")
+        )
+        monkeypatch.setattr(prompting, "get_docs_path", lambda: str(missing / "docs"))
+        monkeypatch.setattr(
+            prompting, "get_examples_path", lambda: str(missing / "example")
+        )
+
+        prompt = build_system_prompt({"cwd": os.getcwd()})
+
+        assert str(missing) not in prompt
+        assert "not bundled with this installation" in prompt

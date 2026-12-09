@@ -1,0 +1,1557 @@
+{
+  "total_loc": 117327,
+  "files": [
+    {
+      "path": "agent/agent_loop.py",
+      "loc": 930
+    },
+    {
+      "path": "agent/abort.py",
+      "loc": 80
+    },
+    {
+      "path": "agent/__init__.py",
+      "loc": 10
+    },
+    {
+      "path": "agent/types.py",
+      "loc": 378
+    },
+    {
+      "path": "agent/utils.py",
+      "loc": 85
+    },
+    {
+      "path": "agent/agent.py",
+      "loc": 565
+    },
+    {
+      "path": "agent/harness/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "agent/harness/types.py",
+      "loc": 92
+    },
+    {
+      "path": "agent/harness/messages.py",
+      "loc": 154
+    },
+    {
+      "path": "agent/harness/compaction/compactor.py",
+      "loc": 774
+    },
+    {
+      "path": "agent/harness/compaction/__init__.py",
+      "loc": 31
+    },
+    {
+      "path": "agent/harness/compaction/branch_summarization.py",
+      "loc": 237
+    },
+    {
+      "path": "agent/harness/compaction/utils.py",
+      "loc": 168
+    },
+    {
+      "path": "agent/harness/compaction/messages.py",
+      "loc": 68
+    },
+    {
+      "path": "agent/harness/utils/truncate.py",
+      "loc": 311
+    },
+    {
+      "path": "agent/harness/utils/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "agent/harness/session/__init__.py",
+      "loc": 45
+    },
+    {
+      "path": "agent/harness/session/uuid.py",
+      "loc": 8
+    },
+    {
+      "path": "agent/harness/session/manager.py",
+      "loc": 1447
+    },
+    {
+      "path": "ai/env_api_keys.py",
+      "loc": 182
+    },
+    {
+      "path": "ai/_exports.py",
+      "loc": 329
+    },
+    {
+      "path": "ai/session_resources.py",
+      "loc": 30
+    },
+    {
+      "path": "ai/images_api_registry.py",
+      "loc": 85
+    },
+    {
+      "path": "ai/__init__.py",
+      "loc": 386
+    },
+    {
+      "path": "ai/types.py",
+      "loc": 1201
+    },
+    {
+      "path": "ai/images.py",
+      "loc": 27
+    },
+    {
+      "path": "ai/oauth.py",
+      "loc": 347
+    },
+    {
+      "path": "ai/auth/resolve.py",
+      "loc": 275
+    },
+    {
+      "path": "ai/auth/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ai/auth/types.py",
+      "loc": 318
+    },
+    {
+      "path": "ai/auth/credential_store.py",
+      "loc": 105
+    },
+    {
+      "path": "ai/auth/extension_oauth_types.py",
+      "loc": 68
+    },
+    {
+      "path": "ai/auth/context.py",
+      "loc": 29
+    },
+    {
+      "path": "ai/auth/helpers.py",
+      "loc": 100
+    },
+    {
+      "path": "ai/auth/oauth/pkce.py",
+      "loc": 23
+    },
+    {
+      "path": "ai/auth/oauth/openai_codex.py",
+      "loc": 489
+    },
+    {
+      "path": "ai/auth/oauth/openai_chatgpt.py",
+      "loc": 446
+    },
+    {
+      "path": "ai/auth/oauth/openrouter.py",
+      "loc": 222
+    },
+    {
+      "path": "ai/auth/oauth/github_copilot.py",
+      "loc": 584
+    },
+    {
+      "path": "ai/auth/oauth/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ai/auth/oauth/kimi_coding.py",
+      "loc": 331
+    },
+    {
+      "path": "ai/auth/oauth/shared.py",
+      "loc": 48
+    },
+    {
+      "path": "ai/auth/oauth/device_code.py",
+      "loc": 145
+    },
+    {
+      "path": "ai/auth/oauth/anthropic.py",
+      "loc": 346
+    },
+    {
+      "path": "ai/auth/oauth/xai.py",
+      "loc": 280
+    },
+    {
+      "path": "ai/auth/oauth/radius.py",
+      "loc": 388
+    },
+    {
+      "path": "ai/auth/oauth/load.py",
+      "loc": 77
+    },
+    {
+      "path": "ai/auth/oauth/meta.py",
+      "loc": 242
+    },
+    {
+      "path": "ai/auth/oauth/http/callback_server.py",
+      "loc": 304
+    },
+    {
+      "path": "ai/auth/oauth/http/oauth_http.py",
+      "loc": 38
+    },
+    {
+      "path": "ai/auth/oauth/http/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ai/auth/oauth/http/trusted_url.py",
+      "loc": 30
+    },
+    {
+      "path": "ai/providers/cloudflare_stream.py",
+      "loc": 71
+    },
+    {
+      "path": "ai/providers/cloudflare_auth.py",
+      "loc": 136
+    },
+    {
+      "path": "ai/providers/amazon_bedrock.py",
+      "loc": 120
+    },
+    {
+      "path": "ai/providers/radius_config.py",
+      "loc": 139
+    },
+    {
+      "path": "ai/providers/github_copilot.py",
+      "loc": 22
+    },
+    {
+      "path": "ai/providers/openrouter_models.py",
+      "loc": 83
+    },
+    {
+      "path": "ai/providers/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ai/providers/all.py",
+      "loc": 63
+    },
+    {
+      "path": "ai/providers/google_vertex.py",
+      "loc": 135
+    },
+    {
+      "path": "ai/providers/anthropic.py",
+      "loc": 89
+    },
+    {
+      "path": "ai/providers/radius.py",
+      "loc": 160
+    },
+    {
+      "path": "ai/providers/builtin.py",
+      "loc": 672
+    },
+    {
+      "path": "ai/providers/opencode_headers.py",
+      "loc": 45
+    },
+    {
+      "path": "ai/providers/faux.py",
+      "loc": 902
+    },
+    {
+      "path": "ai/providers/images/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ai/providers/images/register_builtins.py",
+      "loc": 74
+    },
+    {
+      "path": "ai/providers/schema/builders.py",
+      "loc": 179
+    },
+    {
+      "path": "ai/providers/schema/compat.py",
+      "loc": 1206
+    },
+    {
+      "path": "ai/providers/schema/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ai/providers/schema/model.py",
+      "loc": 163
+    },
+    {
+      "path": "ai/utils/google_auth.py",
+      "loc": 281
+    },
+    {
+      "path": "ai/utils/async_utils.py",
+      "loc": 29
+    },
+    {
+      "path": "ai/utils/diagnostics.py",
+      "loc": 65
+    },
+    {
+      "path": "ai/utils/abort.py",
+      "loc": 184
+    },
+    {
+      "path": "ai/utils/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ai/utils/aws.py",
+      "loc": 577
+    },
+    {
+      "path": "ai/utils/url.py",
+      "loc": 136
+    },
+    {
+      "path": "ai/utils/http.py",
+      "loc": 447
+    },
+    {
+      "path": "ai/utils/text.py",
+      "loc": 261
+    },
+    {
+      "path": "ai/utils/model_support.py",
+      "loc": 542
+    },
+    {
+      "path": "ai/utils/json_parsing.py",
+      "loc": 663
+    },
+    {
+      "path": "ai/utils/streaming.py",
+      "loc": 240
+    },
+    {
+      "path": "ai/utils/identity.py",
+      "loc": 128
+    },
+    {
+      "path": "ai/utils/cache_warming.py",
+      "loc": 40
+    },
+    {
+      "path": "ai/utils/validation.py",
+      "loc": 374
+    },
+    {
+      "path": "ai/model/store.py",
+      "loc": 77
+    },
+    {
+      "path": "ai/model/registry.py",
+      "loc": 1386
+    },
+    {
+      "path": "ai/model/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ai/model/thinking.py",
+      "loc": 58
+    },
+    {
+      "path": "ai/model/cost.py",
+      "loc": 36
+    },
+    {
+      "path": "ai/api/transport.py",
+      "loc": 438
+    },
+    {
+      "path": "ai/api/__init__.py",
+      "loc": 15
+    },
+    {
+      "path": "ai/api/transform_messages.py",
+      "loc": 265
+    },
+    {
+      "path": "ai/api/constrained_sampling.py",
+      "loc": 386
+    },
+    {
+      "path": "ai/api/retry.py",
+      "loc": 21
+    },
+    {
+      "path": "ai/api/lifecycle.py",
+      "loc": 47
+    },
+    {
+      "path": "ai/api/simple_options.py",
+      "loc": 161
+    },
+    {
+      "path": "ai/api/google/__init__.py",
+      "loc": 47
+    },
+    {
+      "path": "ai/api/google/vertex.py",
+      "loc": 327
+    },
+    {
+      "path": "ai/api/google/stream.py",
+      "loc": 568
+    },
+    {
+      "path": "ai/api/google/shared.py",
+      "loc": 503
+    },
+    {
+      "path": "ai/api/google/generative_ai.py",
+      "loc": 142
+    },
+    {
+      "path": "ai/api/image/openrouter.py",
+      "loc": 231
+    },
+    {
+      "path": "ai/api/image/__init__.py",
+      "loc": 28
+    },
+    {
+      "path": "ai/api/bedrock/__init__.py",
+      "loc": 15
+    },
+    {
+      "path": "ai/api/bedrock/converse_stream.py",
+      "loc": 1404
+    },
+    {
+      "path": "ai/api/classifier/__init__.py",
+      "loc": 30
+    },
+    {
+      "path": "ai/api/classifier/llama_cpp.py",
+      "loc": 520
+    },
+    {
+      "path": "ai/api/classifier/system_one.py",
+      "loc": 272
+    },
+    {
+      "path": "ai/api/classifier/typesafe.py",
+      "loc": 51
+    },
+    {
+      "path": "ai/api/classifier/cloudflare_workers_ai.py",
+      "loc": 79
+    },
+    {
+      "path": "ai/api/pi/__init__.py",
+      "loc": 17
+    },
+    {
+      "path": "ai/api/pi/messages.py",
+      "loc": 502
+    },
+    {
+      "path": "ai/api/anthropic/transport.py",
+      "loc": 114
+    },
+    {
+      "path": "ai/api/anthropic/client.py",
+      "loc": 150
+    },
+    {
+      "path": "ai/api/anthropic/convert.py",
+      "loc": 881
+    },
+    {
+      "path": "ai/api/anthropic/__init__.py",
+      "loc": 16
+    },
+    {
+      "path": "ai/api/anthropic/shared.py",
+      "loc": 77
+    },
+    {
+      "path": "ai/api/anthropic/threads.py",
+      "loc": 290
+    },
+    {
+      "path": "ai/api/anthropic/messages.py",
+      "loc": 653
+    },
+    {
+      "path": "ai/api/mistral/__init__.py",
+      "loc": 5
+    },
+    {
+      "path": "ai/api/mistral/conversations.py",
+      "loc": 1015
+    },
+    {
+      "path": "ai/api/openai/responses.py",
+      "loc": 486
+    },
+    {
+      "path": "ai/api/openai/azure_config.py",
+      "loc": 118
+    },
+    {
+      "path": "ai/api/openai/compat.py",
+      "loc": 291
+    },
+    {
+      "path": "ai/api/openai/prompt_cache.py",
+      "loc": 12
+    },
+    {
+      "path": "ai/api/openai/__init__.py",
+      "loc": 54
+    },
+    {
+      "path": "ai/api/openai/reasoning_details.py",
+      "loc": 128
+    },
+    {
+      "path": "ai/api/openai/completions.py",
+      "loc": 1725
+    },
+    {
+      "path": "ai/api/openai/azure_responses.py",
+      "loc": 282
+    },
+    {
+      "path": "ai/api/openai/codex_responses.py",
+      "loc": 1028
+    },
+    {
+      "path": "ai/api/openai/responses_shared.py",
+      "loc": 1226
+    },
+    {
+      "path": "ai/api/openai/github_copilot_headers.py",
+      "loc": 32
+    },
+    {
+      "path": "ai/api/openai/strict_tool_limits.py",
+      "loc": 48
+    },
+    {
+      "path": "coding_agent/env.py",
+      "loc": 62
+    },
+    {
+      "path": "coding_agent/theme.py",
+      "loc": 1394
+    },
+    {
+      "path": "coding_agent/self_update.py",
+      "loc": 206
+    },
+    {
+      "path": "coding_agent/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/keybinding_hints.py",
+      "loc": 70
+    },
+    {
+      "path": "coding_agent/diff.py",
+      "loc": 290
+    },
+    {
+      "path": "coding_agent/source_info.py",
+      "loc": 58
+    },
+    {
+      "path": "coding_agent/main.py",
+      "loc": 1144
+    },
+    {
+      "path": "coding_agent/__main__.py",
+      "loc": 24
+    },
+    {
+      "path": "coding_agent/path_utils.py",
+      "loc": 49
+    },
+    {
+      "path": "coding_agent/app_config.py",
+      "loc": 188
+    },
+    {
+      "path": "coding_agent/core/package_changelog.py",
+      "loc": 72
+    },
+    {
+      "path": "coding_agent/core/agent_session.py",
+      "loc": 1918
+    },
+    {
+      "path": "coding_agent/core/package_manager.py",
+      "loc": 2021
+    },
+    {
+      "path": "coding_agent/core/tool_selection.py",
+      "loc": 43
+    },
+    {
+      "path": "coding_agent/core/package_sources.py",
+      "loc": 1039
+    },
+    {
+      "path": "coding_agent/core/prompting.py",
+      "loc": 676
+    },
+    {
+      "path": "coding_agent/core/config_schemas.py",
+      "loc": 82
+    },
+    {
+      "path": "coding_agent/core/session.py",
+      "loc": 1191
+    },
+    {
+      "path": "coding_agent/core/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/core/runtime.py",
+      "loc": 572
+    },
+    {
+      "path": "coding_agent/core/model_access.py",
+      "loc": 1931
+    },
+    {
+      "path": "coding_agent/core/model_resolution.py",
+      "loc": 613
+    },
+    {
+      "path": "coding_agent/core/settings.py",
+      "loc": 1598
+    },
+    {
+      "path": "coding_agent/core/resources.py",
+      "loc": 1970
+    },
+    {
+      "path": "coding_agent/core/workspace.py",
+      "loc": 946
+    },
+    {
+      "path": "coding_agent/core/agent_session_core.py",
+      "loc": 1971
+    },
+    {
+      "path": "coding_agent/core/tools/output_accumulator.py",
+      "loc": 222
+    },
+    {
+      "path": "coding_agent/core/tools/write.py",
+      "loc": 370
+    },
+    {
+      "path": "coding_agent/core/tools/bash.py",
+      "loc": 580
+    },
+    {
+      "path": "coding_agent/core/tools/__init__.py",
+      "loc": 214
+    },
+    {
+      "path": "coding_agent/core/tools/edit.py",
+      "loc": 541
+    },
+    {
+      "path": "coding_agent/core/tools/grep.py",
+      "loc": 439
+    },
+    {
+      "path": "coding_agent/core/tools/tool_types.py",
+      "loc": 184
+    },
+    {
+      "path": "coding_agent/core/tools/ls.py",
+      "loc": 247
+    },
+    {
+      "path": "coding_agent/core/tools/file_mutation_queue.py",
+      "loc": 47
+    },
+    {
+      "path": "coding_agent/core/tools/edit_diff.py",
+      "loc": 677
+    },
+    {
+      "path": "coding_agent/core/tools/render_utils.py",
+      "loc": 115
+    },
+    {
+      "path": "coding_agent/core/tools/find.py",
+      "loc": 388
+    },
+    {
+      "path": "coding_agent/core/tools/read.py",
+      "loc": 473
+    },
+    {
+      "path": "coding_agent/core/tools/async_abort.py",
+      "loc": 19
+    },
+    {
+      "path": "coding_agent/core/tools/support/tool_definition_wrapper.py",
+      "loc": 78
+    },
+    {
+      "path": "coding_agent/core/tools/support/truncate.py",
+      "loc": 15
+    },
+    {
+      "path": "coding_agent/core/tools/support/tool_paths.py",
+      "loc": 75
+    },
+    {
+      "path": "coding_agent/core/tools/support/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/core/tools/support/text_output.py",
+      "loc": 21
+    },
+    {
+      "path": "coding_agent/core/tools/support/file_operations.py",
+      "loc": 54
+    },
+    {
+      "path": "coding_agent/core/extensions/runner.py",
+      "loc": 1267
+    },
+    {
+      "path": "coding_agent/core/extensions/wrapper.py",
+      "loc": 28
+    },
+    {
+      "path": "coding_agent/core/extensions/__init__.py",
+      "loc": 306
+    },
+    {
+      "path": "coding_agent/core/extensions/types.py",
+      "loc": 1817
+    },
+    {
+      "path": "coding_agent/core/extensions/loader.py",
+      "loc": 439
+    },
+    {
+      "path": "coding_agent/core/export_html/tool_renderer.py",
+      "loc": 236
+    },
+    {
+      "path": "coding_agent/core/export_html/__init__.py",
+      "loc": 400
+    },
+    {
+      "path": "coding_agent/core/export_html/ansi_to_html.py",
+      "loc": 226
+    },
+    {
+      "path": "coding_agent/modes/print_mode.py",
+      "loc": 219
+    },
+    {
+      "path": "coding_agent/modes/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/interactive_mode_shared.py",
+      "loc": 201
+    },
+    {
+      "path": "coding_agent/modes/interactive/interactive_mode_extensions.py",
+      "loc": 1989
+    },
+    {
+      "path": "coding_agent/modes/interactive/interactive_ui_context.py",
+      "loc": 185
+    },
+    {
+      "path": "coding_agent/modes/interactive/interactive_mode_commands.py",
+      "loc": 1347
+    },
+    {
+      "path": "coding_agent/modes/interactive/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/program_status.py",
+      "loc": 40
+    },
+    {
+      "path": "coding_agent/modes/interactive/interactive_mode_surface.py",
+      "loc": 232
+    },
+    {
+      "path": "coding_agent/modes/interactive/model_search.py",
+      "loc": 27
+    },
+    {
+      "path": "coding_agent/modes/interactive/output_layout.py",
+      "loc": 12
+    },
+    {
+      "path": "coding_agent/modes/interactive/program_resume.py",
+      "loc": 34
+    },
+    {
+      "path": "coding_agent/modes/interactive/interactive_mode.py",
+      "loc": 1298
+    },
+    {
+      "path": "coding_agent/modes/interactive/interactive_mode_core.py",
+      "loc": 1864
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/custom_editor.py",
+      "loc": 119
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/login_dialog.py",
+      "loc": 218
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/transforms.py",
+      "loc": 18
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/skill_invocation_message.py",
+      "loc": 76
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/armin.py",
+      "loc": 499
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/entry_renderers.py",
+      "loc": 14
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/compaction_summary_message.py",
+      "loc": 80
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/branch_summary_message.py",
+      "loc": 76
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/custom_message.py",
+      "loc": 122
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/daxnuts.py",
+      "loc": 228
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/assistant_message.py",
+      "loc": 255
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/user_message.py",
+      "loc": 50
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/messages/earendil_announcement.py",
+      "loc": 68
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/tool_ui/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/tool_ui/tool_execution.py",
+      "loc": 422
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/tool_ui/bash_execution.py",
+      "loc": 241
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/layout/countdown_timer.py",
+      "loc": 56
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/layout/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/layout/dynamic_border.py",
+      "loc": 31
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/layout/footer.py",
+      "loc": 286
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/layout/bordered_loader.py",
+      "loc": 99
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/editors/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/editors/extension_input.py",
+      "loc": 97
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/editors/extension_editor.py",
+      "loc": 161
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/session_selector_search.py",
+      "loc": 227
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/extension_selector.py",
+      "loc": 122
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/oauth_selector.py",
+      "loc": 228
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/first_time_setup.py",
+      "loc": 197
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/config_selector.py",
+      "loc": 696
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/scoped_models_selector.py",
+      "loc": 475
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/tree_selector.py",
+      "loc": 1578
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/trust_selector.py",
+      "loc": 166
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/session_selector.py",
+      "loc": 1221
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/user_message_selector.py",
+      "loc": 195
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/settings_selector.py",
+      "loc": 943
+    },
+    {
+      "path": "coding_agent/modes/interactive/components/selectors/model_selector.py",
+      "loc": 408
+    },
+    {
+      "path": "coding_agent/modes/interactive/theme/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/interactive/theme/theme_controller.py",
+      "loc": 155
+    },
+    {
+      "path": "coding_agent/modes/rpc/rpc_types.py",
+      "loc": 200
+    },
+    {
+      "path": "coding_agent/modes/rpc/desktop_rpc.py",
+      "loc": 206
+    },
+    {
+      "path": "coding_agent/modes/rpc/rpc_mode.py",
+      "loc": 1137
+    },
+    {
+      "path": "coding_agent/modes/rpc/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/modes/rpc/rpc_client.py",
+      "loc": 478
+    },
+    {
+      "path": "coding_agent/modes/rpc/jsonl.py",
+      "loc": 110
+    },
+    {
+      "path": "coding_agent/utils/tools_manager.py",
+      "loc": 254
+    },
+    {
+      "path": "coding_agent/utils/git.py",
+      "loc": 301
+    },
+    {
+      "path": "coding_agent/utils/open_browser.py",
+      "loc": 24
+    },
+    {
+      "path": "coding_agent/utils/version.py",
+      "loc": 343
+    },
+    {
+      "path": "coding_agent/utils/paths.py",
+      "loc": 69
+    },
+    {
+      "path": "coding_agent/utils/async_utils.py",
+      "loc": 40
+    },
+    {
+      "path": "coding_agent/utils/shell.py",
+      "loc": 255
+    },
+    {
+      "path": "coding_agent/utils/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/utils/visual_truncate.py",
+      "loc": 45
+    },
+    {
+      "path": "coding_agent/utils/text.py",
+      "loc": 427
+    },
+    {
+      "path": "coding_agent/utils/clipboard.py",
+      "loc": 370
+    },
+    {
+      "path": "coding_agent/utils/image.py",
+      "loc": 436
+    },
+    {
+      "path": "coding_agent/utils/serialization.py",
+      "loc": 64
+    },
+    {
+      "path": "coding_agent/utils/fs_watch.py",
+      "loc": 102
+    },
+    {
+      "path": "coding_agent/cli/startup_ui.py",
+      "loc": 328
+    },
+    {
+      "path": "coding_agent/cli/session_picker.py",
+      "loc": 65
+    },
+    {
+      "path": "coding_agent/cli/package_manager_cli.py",
+      "loc": 849
+    },
+    {
+      "path": "coding_agent/cli/initial_message.py",
+      "loc": 51
+    },
+    {
+      "path": "coding_agent/cli/project_trust.py",
+      "loc": 82
+    },
+    {
+      "path": "coding_agent/cli/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "coding_agent/cli/config_selector.py",
+      "loc": 63
+    },
+    {
+      "path": "coding_agent/cli/file_processor.py",
+      "loc": 104
+    },
+    {
+      "path": "coding_agent/cli/list_models.py",
+      "loc": 83
+    },
+    {
+      "path": "coding_agent/cli/args.py",
+      "loc": 441
+    },
+    {
+      "path": "coding_agent/cli/auth_cli.py",
+      "loc": 163
+    },
+    {
+      "path": "ui/tui/image_protocols.py",
+      "loc": 445
+    },
+    {
+      "path": "ui/tui/__init__.py",
+      "loc": 194
+    },
+    {
+      "path": "ui/tui/container.py",
+      "loc": 35
+    },
+    {
+      "path": "ui/tui/terminal_base.py",
+      "loc": 78
+    },
+    {
+      "path": "ui/tui/editor_component.py",
+      "loc": 33
+    },
+    {
+      "path": "ui/tui/tui.py",
+      "loc": 1683
+    },
+    {
+      "path": "ui/tui/terminal_colors.py",
+      "loc": 91
+    },
+    {
+      "path": "ui/tui/component.py",
+      "loc": 40
+    },
+    {
+      "path": "ui/tui/autocomplete/files.py",
+      "loc": 296
+    },
+    {
+      "path": "ui/tui/autocomplete/provider.py",
+      "loc": 489
+    },
+    {
+      "path": "ui/tui/autocomplete/paths.py",
+      "loc": 263
+    },
+    {
+      "path": "ui/tui/autocomplete/__init__.py",
+      "loc": 75
+    },
+    {
+      "path": "ui/tui/terminals/unix.py",
+      "loc": 490
+    },
+    {
+      "path": "ui/tui/terminals/virtual.py",
+      "loc": 122
+    },
+    {
+      "path": "ui/tui/terminals/__init__.py",
+      "loc": 10
+    },
+    {
+      "path": "ui/tui/terminals/windows.py",
+      "loc": 283
+    },
+    {
+      "path": "ui/tui/images/__init__.py",
+      "loc": 55
+    },
+    {
+      "path": "ui/tui/images/image.py",
+      "loc": 118
+    },
+    {
+      "path": "ui/tui/input/keybindings.py",
+      "loc": 169
+    },
+    {
+      "path": "ui/tui/input/__init__.py",
+      "loc": 45
+    },
+    {
+      "path": "ui/tui/input/keys.py",
+      "loc": 815
+    },
+    {
+      "path": "ui/tui/input/native_modifiers.py",
+      "loc": 74
+    },
+    {
+      "path": "ui/tui/input/buffer.py",
+      "loc": 344
+    },
+    {
+      "path": "ui/tui/markdown/renderer.py",
+      "loc": 599
+    },
+    {
+      "path": "ui/tui/markdown/__init__.py",
+      "loc": 22
+    },
+    {
+      "path": "ui/tui/markdown/tokens.py",
+      "loc": 338
+    },
+    {
+      "path": "ui/tui/markdown/parser.py",
+      "loc": 117
+    },
+    {
+      "path": "ui/tui/components/settings_list.py",
+      "loc": 248
+    },
+    {
+      "path": "ui/tui/components/box.py",
+      "loc": 104
+    },
+    {
+      "path": "ui/tui/components/spacer.py",
+      "loc": 17
+    },
+    {
+      "path": "ui/tui/components/__init__.py",
+      "loc": 55
+    },
+    {
+      "path": "ui/tui/components/truncated_text.py",
+      "loc": 38
+    },
+    {
+      "path": "ui/tui/components/select_list.py",
+      "loc": 330
+    },
+    {
+      "path": "ui/tui/components/markdown.py",
+      "loc": 245
+    },
+    {
+      "path": "ui/tui/components/loader.py",
+      "loc": 106
+    },
+    {
+      "path": "ui/tui/components/input.py",
+      "loc": 396
+    },
+    {
+      "path": "ui/tui/components/text.py",
+      "loc": 162
+    },
+    {
+      "path": "ui/tui/components/editor_text.py",
+      "loc": 412
+    },
+    {
+      "path": "ui/tui/components/editor.py",
+      "loc": 1928
+    },
+    {
+      "path": "ui/tui/components/cancellable_loader.py",
+      "loc": 58
+    },
+    {
+      "path": "ui/tui/text/fuzzy.py",
+      "loc": 125
+    },
+    {
+      "path": "ui/tui/text/graphemes.py",
+      "loc": 24
+    },
+    {
+      "path": "ui/tui/text/undo_stack.py",
+      "loc": 25
+    },
+    {
+      "path": "ui/tui/text/slice.py",
+      "loc": 367
+    },
+    {
+      "path": "ui/tui/text/__init__.py",
+      "loc": 1
+    },
+    {
+      "path": "ui/tui/text/width.py",
+      "loc": 58
+    },
+    {
+      "path": "ui/tui/text/kill_ring.py",
+      "loc": 40
+    },
+    {
+      "path": "ui/tui/text/ansi.py",
+      "loc": 325
+    },
+    {
+      "path": "ui/tui/text/wrap.py",
+      "loc": 257
+    },
+    {
+      "path": "ui/tui/text/word_navigation.py",
+      "loc": 153
+    },
+    {
+      "path": "ui/desktop/cmd/seed-desktop/main_native.go",
+      "loc": 225
+    },
+    {
+      "path": "ui/desktop/cmd/seed-desktop/main_js.go",
+      "loc": 34
+    },
+    {
+      "path": "ui/desktop/internal/ui/slash.go",
+      "loc": 93
+    },
+    {
+      "path": "ui/desktop/internal/ui/sessions.go",
+      "loc": 308
+    },
+    {
+      "path": "ui/desktop/internal/ui/catalog.go",
+      "loc": 165
+    },
+    {
+      "path": "ui/desktop/internal/ui/fork.go",
+      "loc": 204
+    },
+    {
+      "path": "ui/desktop/internal/ui/layout.go",
+      "loc": 534
+    },
+    {
+      "path": "ui/desktop/internal/ui/plugin.go",
+      "loc": 198
+    },
+    {
+      "path": "ui/desktop/internal/ui/app.go",
+      "loc": 1727
+    },
+    {
+      "path": "ui/desktop/internal/ui/images.go",
+      "loc": 157
+    },
+    {
+      "path": "ui/desktop/internal/ui/assets.go",
+      "loc": 8
+    },
+    {
+      "path": "ui/desktop/internal/ui/workspaces.go",
+      "loc": 27
+    },
+    {
+      "path": "ui/desktop/internal/ui/history.go",
+      "loc": 91
+    },
+    {
+      "path": "ui/desktop/internal/ui/commands.go",
+      "loc": 147
+    },
+    {
+      "path": "ui/desktop/internal/ui/mentions.go",
+      "loc": 183
+    },
+    {
+      "path": "ui/desktop/internal/ui/settings/settings.go",
+      "loc": 309
+    },
+    {
+      "path": "ui/desktop/internal/ui/plugins/plugins.go",
+      "loc": 470
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/transcript.go",
+      "loc": 87
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/slash.go",
+      "loc": 144
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/design.go",
+      "loc": 362
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/icons.go",
+      "loc": 52
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/model.go",
+      "loc": 261
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/sidebar/theme_button.go",
+      "loc": 38
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/sidebar/sidebar.go",
+      "loc": 318
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/sidebar/splitter.go",
+      "loc": 26
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/sidebar/width.go",
+      "loc": 58
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/sidebar/rename_dialog.go",
+      "loc": 45
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/sidebar/state.go",
+      "loc": 146
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/sidebar/projects.go",
+      "loc": 31
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/sidebar/workspace.go",
+      "loc": 102
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/panel/view.go",
+      "loc": 308
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/panel/state.go",
+      "loc": 427
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/rail.go",
+      "loc": 117
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/transcript.go",
+      "loc": 61
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/header.go",
+      "loc": 191
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/subagent.go",
+      "loc": 137
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/message.go",
+      "loc": 139
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/composer.go",
+      "loc": 685
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/process.go",
+      "loc": 85
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/thinking.go",
+      "loc": 69
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/chat/tool.go",
+      "loc": 150
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/session/copy.go",
+      "loc": 34
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/session/jump.go",
+      "loc": 102
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/session/turns.go",
+      "loc": 24
+    },
+    {
+      "path": "ui/desktop/internal/ui/components/session/file.go",
+      "loc": 121
+    },
+    {
+      "path": "ui/desktop/internal/config/config.go",
+      "loc": 83
+    },
+    {
+      "path": "ui/desktop/internal/workspace/workspace.go",
+      "loc": 28
+    },
+    {
+      "path": "ui/desktop/internal/mention/mention.go",
+      "loc": 233
+    },
+    {
+      "path": "ui/desktop/internal/rpc/wire.go",
+      "loc": 377
+    },
+    {
+      "path": "ui/desktop/internal/rpc/decode.go",
+      "loc": 336
+    },
+    {
+      "path": "ui/desktop/internal/fonts/fonts.go",
+      "loc": 32
+    },
+    {
+      "path": "ui/desktop/internal/domain/types.go",
+      "loc": 414
+    },
+    {
+      "path": "ui/desktop/internal/domain/reducer.go",
+      "loc": 535
+    },
+    {
+      "path": "ui/desktop/internal/session/client.go",
+      "loc": 183
+    },
+    {
+      "path": "ui/desktop/internal/session/rpcclient/process_other.go",
+      "loc": 15
+    },
+    {
+      "path": "ui/desktop/internal/session/rpcclient/process_unix.go",
+      "loc": 23
+    },
+    {
+      "path": "ui/desktop/internal/session/rpcclient/client.go",
+      "loc": 915
+    },
+    {
+      "path": "ui/desktop/internal/session/rpcclient/process_windows.go",
+      "loc": 28
+    },
+    {
+      "path": "ui/desktop/internal/session/fake/fake.go",
+      "loc": 645
+    },
+    {
+      "path": "ui/desktop/internal/session/fake/preview_js.go",
+      "loc": 57
+    },
+    {
+      "path": "plugins/magpie/seed.agent.js",
+      "loc": 89
+    }
+  ]
+}

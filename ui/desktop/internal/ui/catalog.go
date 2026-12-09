@@ -40,9 +40,7 @@ func (a *app) applySessions(workspace string, entries []session.Entry, selectLat
 	}
 	fresh := make([]*chat, 0, len(entries))
 	for _, entry := range entries {
-		c := newChat(entry.ID, entry.Title, workspace, 0, true)
-		c.sessionPath = entry.Path
-		fresh = append(fresh, c)
+		fresh = append(fresh, chatFromEntry(entry, workspace))
 	}
 	a.chats = append(fresh, others...)
 	if selectLatest && a.pending != nil && a.selected == "" && len(fresh) > 0 &&
@@ -102,8 +100,7 @@ func (a *app) mergeSessions(workspace string, entries []session.Entry) {
 			matched[existing] = true
 			continue
 		}
-		c := newChat(entry.ID, entry.Title, workspace, 0, true)
-		c.sessionPath = entry.Path
+		c := chatFromEntry(entry, workspace)
 		ordered = append(ordered, c)
 	}
 	for _, c := range a.chats {
@@ -122,6 +119,17 @@ func (a *app) mergeSessions(workspace string, entries []session.Entry) {
 	}
 	a.chats = merged
 	a.refresh()
+}
+
+// chatFromEntry 用目录元数据创建会话；最后使用的模型先占一个标签，
+// 完整模型列表等首次附着时再补齐。
+func chatFromEntry(entry session.Entry, workspace string) *chat {
+	c := newChat(entry.ID, entry.Title, workspace, 0, true)
+	c.sessionPath = entry.Path
+	if entry.ModelProvider != "" && entry.ModelID != "" {
+		c.models = []session.Model{{Provider: entry.ModelProvider, ID: entry.ModelID}}
+	}
+	return c
 }
 
 // parentEntries 只保留用户可见的会话：parentSessionKind 非空的是内部子会话，

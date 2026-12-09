@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"seed-desktop/internal/ui/components"
@@ -64,5 +66,44 @@ func TestToolBlockCollapseButton(t *testing.T) {
 	tt.Frame()
 	if tt.HasText("-1 old") || tt.HasText("收起") {
 		t.Fatalf("收起后仍显示正文：%v", tt.Texts())
+	}
+}
+
+func TestToolBlockCapsLargeDiff(t *testing.T) {
+	expanded := map[string]bool{"b1": true}
+	m := components.Model{
+		Palette: components.NewPalette(myui.LightTheme()),
+		Current: components.SessionView{Expanded: expanded},
+	}
+	lines := make([]string, 1500)
+	for i := range lines {
+		lines[i] = "+line " + strconv.Itoa(i)
+	}
+	block := domain.Block{
+		ID:       "b1",
+		Kind:     domain.BlockTool,
+		ToolName: "edit",
+		ToolDiff: strings.Join(lines, "\n"),
+		Tool:     domain.ToolCompleted,
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		toolBlock(c, m, block)
+	}, 800, 20000)
+
+	if !tt.HasText("+line 999") {
+		t.Fatal("前 1000 行应直接显示")
+	}
+	if tt.HasText("+line 1499") {
+		t.Fatal("超出上限的行不应直接渲染")
+	}
+	if !tt.HasText("显示剩余 500 行") {
+		t.Fatalf("缺少展开入口：%v", tt.Texts())
+	}
+	if err := tt.Click("显示剩余 500 行"); err != nil {
+		t.Fatalf("点击展开：%v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("+line 1499") {
+		t.Fatal("展开后应显示完整 diff")
 	}
 }

@@ -7,15 +7,13 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import TypedDict
 
 from ...diff import _myers_diff
 from .support.tool_paths import resolve_to_cwd
 from .tool_types import Edit as Edit
 
-LineEnding = Literal["\r\n", "\n"]
-
-_LINE_SPLIT_RE = re.compile(r"[^\n]*\n|[^\n]+")
+_LINE_SPLIT_RE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
 _FUZZY_SINGLE_QUOTES_RE = re.compile("[\u2018\u2019\u201a\u201b]")
 _FUZZY_DOUBLE_QUOTES_RE = re.compile("[\u201c\u201d\u201e\u201f]")
 _FUZZY_DASHES_RE = re.compile("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]")
@@ -41,22 +39,8 @@ def node_error_code(error: BaseException) -> str | None:
     return _NODE_ERROR_CODES.get(code, errno.errorcode.get(code, str(code)))
 
 
-def detect_line_ending(content: str) -> LineEnding:
-    crlf_idx = content.find("\r\n")
-    lf_idx = content.find("\n")
-    if lf_idx == -1:
-        return "\n"
-    if crlf_idx == -1:
-        return "\n"
-    return "\r\n" if crlf_idx < lf_idx else "\n"
-
-
 def normalize_to_lf(text: str) -> str:
     return text.replace("\r\n", "\n").replace("\r", "\n")
-
-
-def restore_line_endings(text: str, ending: LineEnding) -> str:
-    return text.replace("\n", "\r\n") if ending == "\r\n" else text
 
 
 def normalize_for_fuzzy_match(text: str) -> str:

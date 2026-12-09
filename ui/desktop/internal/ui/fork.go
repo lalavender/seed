@@ -78,7 +78,8 @@ func (a *app) forkReply(c *chat, assistantID string) {
 	}
 	client := c.client
 	if client == nil {
-		a.fail(c, fmt.Errorf("分叉会话：会话尚未连接"))
+		c.pendingFork = assistantID
+		a.ensure(c)
 		return
 	}
 	plan, ok := branchPlanFor(c.state.Blocks, assistantID)
@@ -149,6 +150,10 @@ func (a *app) applyFork(c *chat, client session.Client, snap session.Snapshot) {
 	c.pendingModel = nil
 	c.pendingThinking = ""
 	c.pendingRename = nil
+	c.pendingCommands = nil
+	c.pendingCompact = nil
+	c.pendingFork = ""
+	c.historyLoaded = true
 	c.images = nil
 	c.pendingImages = nil
 	c.draft = ""

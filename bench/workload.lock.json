@@ -1,0 +1,67 @@
+{
+  "source": "/Users/lavender/.seed/agent/sessions/--Users-lavender-Documents-my-pi--",
+  "selection": "按文件大小降序取前 12 个 .jsonl",
+  "files": [
+    {
+      "name": "2026-11-30T11-54-29-728Z_01a22c4e-77e0-73d7-a6c6-3d45f6bd8f22.jsonl",
+      "bytes": 5768316,
+      "sha256": "a3ce17bee70d85b34c54796dc5cb86638ae182ee36700a181ff50c0941bf517d"
+    },
+    {
+      "name": "2026-12-04T06-37-03-613Z_01a23fc5-48fd-7305-b2eb-4b22f2305290.jsonl",
+      "bytes": 4443271,
+      "sha256": "77e5050db2dfa783249e3b6a099c692a5df0eb89d04d9fe372c4960de121d33f"
+    },
+    {
+      "name": "2026-11-20T02-41-25-668Z_01a1f6d4-86a4-71ba-b5e8-14b03761e322.jsonl",
+      "bytes": 3456650,
+      "sha256": "22119f4eaea7b69eceeb3e059ba6476580bba5900020cf93882f15b13eb983bf"
+    },
+    {
+      "name": "2026-11-20T19-53-22-996Z_01a1fa85-4f33-77d1-be79-e4605adf4d8c.jsonl",
+      "bytes": 3390243,
+      "sha256": "a788f112955bc5dca2ff9c860ff6594c1e30d6c0ea89aa66176d8e3a9b3f037d"
+    },
+    {
+      "name": "2026-12-02T18-00-05-225Z_01a237e9-e568-7794-9c69-367c87827468.jsonl",
+      "bytes": 3302884,
+      "sha256": "1b5b1756da74f8672198b03f80a0f644540dfde0190ec48e5b7cce72c786f32a"
+    },
+    {
+      "name": "2026-11-20T13-21-00-955Z_01a1f91e-161b-7fe8-a9c5-b573b7dbac87.jsonl",
+      "bytes": 3274133,
+      "sha256": "55dcb950589f814a8783f74aab15cb9c3590be4a116c23d637abf280eaa14e8b"
+    },
+    {
+      "name": "2026-11-20T15-30-10-158Z_01a1f994-546e-7f2c-87c7-8c28be5b50bb.jsonl",
+      "bytes": 3023802,
+      "sha256": "dc1720ac02c9d790ab4fe803e8ba7d4ddc8334075d12303631604a2c4f78812b"
+    },
+    {
+      "name": "2026-12-04T04-33-49-621Z_01a23f54-7635-7662-b5f2-284d4d8aa9ee.jsonl",
+      "bytes": 2774148,
+      "sha256": "8da1442e9a4e44e683c6fe321634e570e4f3370c7f7ae57a1c7846fdbeec1b0c"
+    },
+    {
+      "name": "2026-11-30T16-58-00-245Z_01a22d64-56b4-70aa-ae1d-adce2e36fffd.jsonl",
+      "bytes": 2539646,
+      "sha256": "1bdc5fa4fb2b2c56d1c56670d0ea65f40d0d0b5a1ac334772762fcb6577450b9"
+    },
+    {
+      "name": "2026-11-27T17-32-55-934Z_01a21e11-3cfe-77e5-9765-f1872c649bd3.jsonl",
+      "bytes": 2335820,
+      "sha256": "08979514fa3ba3529d47352f64e77b95ac66116cc85414a4941d903ea840bbae"
+    },
+    {
+      "name": "2026-11-29T06-47-07-988Z_01a2260e-b5d4-7bec-b43f-5e4a390b73bd.jsonl",
+      "bytes": 1925242,
+      "sha256": "a9c8125fe585eb378b586019a2a6bb2cd8cd8d9f29e0d1b61e0ce2279de952b6"
+    },
+    {
+      "name": "2026-11-23T07-09-38-863Z_01a2073d-2aaf-7f7c-b9e0-c093f7326cb4.jsonl",
+      "bytes": 1866710,
+      "sha256": "aa2fedc4a77986252a0de05c151c6b75ca196967d91e4bb970e2d626cf43feab"
+    }
+  ],
+  "total_bytes": 38100865
+}

@@ -1,0 +1,27 @@
+{
+  "workload": {
+    "files": 12,
+    "total_bytes": 38100865
+  },
+  "targets": {
+    "agent/harness/session/manager.py": {
+      "covered_lines": 553
+    },
+    "agent/harness/compaction/compactor.py": {
+      "covered_lines": 219
+    },
+    "agent/harness/compaction/branch_summarization.py": {
+      "covered_lines": 17
+    },
+    "agent/harness/compaction/utils.py": {
+      "covered_lines": 35
+    },
+    "coding_agent/modes/rpc/rpc_client.py": {
+      "covered_lines": 0
+    },
+    "coding_agent/core/tools/file_mutation_queue.py": {
+      "covered_lines": 0
+    }
+  },
+  "json": "/Users/lavender/Documents/my-pi/bench/results/coverage.json"
+}

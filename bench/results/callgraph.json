@@ -1,0 +1,3752 @@
+{
+  "targets": [
+    "agent/harness/session/manager.py",
+    "agent/harness/compaction/compactor.py",
+    "agent/harness/compaction/branch_summarization.py",
+    "agent/harness/compaction/utils.py",
+    "coding_agent/modes/rpc/rpc_client.py",
+    "coding_agent/core/tools/file_mutation_queue.py"
+  ],
+  "edges": [
+    {
+      "from": "agent/harness/session/manager.py::_normalize_path",
+      "to": "expanduser"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_resolve_path",
+      "to": "abspath"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_resolve_path",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_resolve_path",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_resolve_path",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_resolve_path",
+      "to": "getcwd"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_session_id",
+      "to": "uuidv7"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_parse_date",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_parse_date",
+      "to": "fromtimestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_parse_date",
+      "to": "fromisoformat"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_parse_date",
+      "to": "replace"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_parse_date",
+      "to": "fromtimestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_json_entry",
+      "to": "dumps"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_header",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_header",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_header",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_header",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_entry",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_entry",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_entry",
+      "to": "bool"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_entry",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_entry",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_session_entry",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_clean_session_name",
+      "to": "strip"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_clean_session_name",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_clean_session_name",
+      "to": "sub"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_assistant_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_assistant_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_assistant_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_is_assistant_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_new_session_id",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_new_session_id",
+      "to": "assert_valid_session_id"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_new_session_id",
+      "to": "create_session_id"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_file_path",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_file_path",
+      "to": "sub"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_assert_supported_version",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_assert_supported_version",
+      "to": "RuntimeError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::assert_valid_session_id",
+      "to": "match"
+    },
+    {
+      "from": "agent/harness/session/manager.py::assert_valid_session_id",
+      "to": "RuntimeError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::generate_id",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/session/manager.py::generate_id",
+      "to": "str"
+    },
+    {
+      "from": "agent/harness/session/manager.py::generate_id",
+      "to": "uuid4"
+    },
+    {
+      "from": "agent/harness/session/manager.py::generate_id",
+      "to": "uuid4"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_latest_compaction_entry",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_latest_compaction_entry",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_latest_compaction_entry",
+      "to": "cast"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "enumerate"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "set"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "reverse"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "add"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "create_compaction_summary_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "append_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "append_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "append_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "create_custom_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "cast"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "create_branch_summary_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::parse_session_entry_line",
+      "to": "strip"
+    },
+    {
+      "from": "agent/harness/session/manager.py::parse_session_entry_line",
+      "to": "loads"
+    },
+    {
+      "from": "agent/harness/session/manager.py::parse_session_entry_line",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "exists"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "parse_session_entry_line"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "_is_session_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "_is_session_header"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "cast"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load_entries_from_file",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::read_session_header",
+      "to": "loads"
+    },
+    {
+      "from": "agent/harness/session/manager.py::read_session_header",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::read_session_header",
+      "to": "rstrip"
+    },
+    {
+      "from": "agent/harness/session/manager.py::read_session_header",
+      "to": "_is_session_header"
+    },
+    {
+      "from": "agent/harness/session/manager.py::read_session_header",
+      "to": "readline"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_session_header_cwd",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_session_header_cwd",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::session_cwd_matches",
+      "to": "_resolve_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "sort"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "_resolve_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "listdir"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "read_session_header"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "endswith"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "stat"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "session_cwd_matches"
+    },
+    {
+      "from": "agent/harness/session/manager.py::find_most_recent_session",
+      "to": "get_session_header_cwd"
+    },
+    {
+      "from": "agent/harness/session/manager.py::is_message_with_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::is_message_with_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::is_message_with_content",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::extract_text_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::extract_text_content",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::extract_text_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::extract_text_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::extract_text_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::extract_text_content",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::extract_text_content",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_message_activity_time",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_message_activity_time",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_message_activity_time",
+      "to": "timestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_message_activity_time",
+      "to": "is_message_with_content"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_message_activity_time",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_message_activity_time",
+      "to": "isfinite"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_message_activity_time",
+      "to": "_parse_date"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_message_activity_time",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "parse_session_entry_line"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "get_message_activity_time"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "extract_text_content"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "_clean_session_name"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "max"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "is_message_with_content"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "_is_session_header"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_read_session_info_fields",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_stat_and_read_session_info_fields",
+      "to": "stat"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_stat_and_read_session_info_fields",
+      "to": "_read_session_info_fields"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "_parse_date"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "fromtimestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "fromtimestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_from_fields",
+      "to": "fromtimestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_info",
+      "to": "_session_info_from_fields"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_info",
+      "to": "to_thread"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_session_info_cache_path",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "load"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "items"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "_session_info_cache_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_info_cache",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_encode_cached_info",
+      "to": "dict"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_encode_cached_info",
+      "to": "isoformat"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_encode_cached_info",
+      "to": "isoformat"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_decode_cached_info",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_decode_cached_info",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_decode_cached_info",
+      "to": "cast"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_decode_cached_info",
+      "to": "fromisoformat"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_decode_cached_info",
+      "to": "fromisoformat"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_decode_cached_info",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_decode_cached_info",
+      "to": "dict"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_decode_cached_info",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_entry_matches",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_entry_matches",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_entry_matches",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_entry_matches",
+      "to": "getattr"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_session_info_cached",
+      "to": "_entry_matches"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_session_info_cached",
+      "to": "_decode_cached_info"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_session_info_cached",
+      "to": "to_thread"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_session_info_cached",
+      "to": "_session_info_from_fields"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_session_info_cached",
+      "to": "to_thread"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_try_save_session_info_cache",
+      "to": "_session_info_cache_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_try_save_session_info_cache",
+      "to": "replace"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_try_save_session_info_cache",
+      "to": "getpid"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_try_save_session_info_cache",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_try_save_session_info_cache",
+      "to": "dump"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_try_save_session_info_cache",
+      "to": "suppress"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_try_save_session_info_cache",
+      "to": "unlink"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_cache_entries_for_results",
+      "to": "zip"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_cache_entries_for_results",
+      "to": "dirname"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_cache_entries_for_results",
+      "to": "basename"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_cache_entries_for_results",
+      "to": "abspath"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_cache_entries_for_results",
+      "to": "stat"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_cache_entries_for_results",
+      "to": "setdefault"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_cache_entries_for_results",
+      "to": "getattr"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_cache_entries_for_results",
+      "to": "_encode_cached_info"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "Semaphore"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "gather"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "SessionListError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "on_loaded"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "_build_session_info_cached"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "load"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "abspath"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "enumerate"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_infos_with_concurrency",
+      "to": "type"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "_cache_entries_for_results"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "items"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "dirname"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "_load_session_info_cache"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "abspath"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "build_session_infos_with_concurrency"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "on_progress"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "abspath"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "basename"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "_try_save_session_info_cache"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "dirname"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_load_session_infos",
+      "to": "abspath"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_jsonl_files",
+      "to": "listdir"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_jsonl_files",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_jsonl_files",
+      "to": "endswith"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_from_dir",
+      "to": "exists"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_from_dir",
+      "to": "to_thread"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_from_dir",
+      "to": "_load_session_infos"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_for_cwd",
+      "to": "_resolve_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_for_cwd",
+      "to": "sort"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_for_cwd",
+      "to": "session_cwd_matches"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_for_cwd",
+      "to": "list_sessions_from_dir"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_for_cwd",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_for_cwd",
+      "to": "timestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_sessions_for_cwd",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "create_custom_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "create_branch_summary_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load",
+      "to": "on_loaded"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load",
+      "to": "_build_session_info_cached"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::load",
+      "to": "abspath"
+    },
+    {
+      "from": "agent/harness/session/manager.py::on_loaded",
+      "to": "on_progress"
+    },
+    {
+      "from": "agent/harness/session/manager.py::__init__",
+      "to": "_resolve_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::__init__",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::__init__",
+      "to": "makedirs"
+    },
+    {
+      "from": "agent/harness/session/manager.py::__init__",
+      "to": "set_session_file"
+    },
+    {
+      "from": "agent/harness/session/manager.py::__init__",
+      "to": "new_session"
+    },
+    {
+      "from": "agent/harness/session/manager.py::__init__",
+      "to": "exists"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "_resolve_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "exists"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "load_entries_from_file"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "cast"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "_assert_supported_version"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "_build_index"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "new_session"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "new_session"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "_rewrite_file"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "getsize"
+    },
+    {
+      "from": "agent/harness/session/manager.py::set_session_file",
+      "to": "RuntimeError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "_new_session_id"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "iso_now"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "clear"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "clear"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "clear"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "_new_session_header"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "_session_file_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::new_session",
+      "to": "get_session_dir"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "clear"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "clear"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "clear"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "_is_assistant_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "_clean_session_name"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "pop"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "pop"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_build_index",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_rewrite_file",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_rewrite_file",
+      "to": "writelines"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_rewrite_file",
+      "to": "_json_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "writelines"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "write"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "write"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "_json_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "_json_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_persist",
+      "to": "_json_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_append_entry",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_append_entry",
+      "to": "_is_assistant_message"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_append_entry",
+      "to": "_persist"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_append_new_entry",
+      "to": "_append_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_append_new_entry",
+      "to": "generate_id"
+    },
+    {
+      "from": "agent/harness/session/manager.py::_append_new_entry",
+      "to": "iso_now"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_message",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_thinking_level_change",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_model_change",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_tools_change",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_tools_change",
+      "to": "list"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_active_tools_state",
+      "to": "reversed"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_active_tools_state",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_active_tools_state",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_active_tools_state",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_active_tools_state",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_usage",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_compaction",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_custom_entry",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_session_info",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_session_info",
+      "to": "_clean_session_name"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_custom_message_entry",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_entry",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_label",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_label_change",
+      "to": "_append_new_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_label_change",
+      "to": "RuntimeError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_label_change",
+      "to": "pop"
+    },
+    {
+      "from": "agent/harness/session/manager.py::append_label_change",
+      "to": "pop"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_branch",
+      "to": "set"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_branch",
+      "to": "reverse"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_branch",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_branch",
+      "to": "add"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_branch",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_branch",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_branch",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_branch",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "build_session_context"
+    },
+    {
+      "from": "agent/harness/session/manager.py::build_session_context",
+      "to": "get_entries"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_header",
+      "to": "cast"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "get_entries"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "list"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "pop"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "sort"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "extend"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "timestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::get_tree",
+      "to": "_parse_date"
+    },
+    {
+      "from": "agent/harness/session/manager.py::branch",
+      "to": "RuntimeError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::branch_with_summary",
+      "to": "_append_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::branch_with_summary",
+      "to": "RuntimeError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::branch_with_summary",
+      "to": "generate_id"
+    },
+    {
+      "from": "agent/harness/session/manager.py::branch_with_summary",
+      "to": "iso_now"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "get_branch"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "create_session_id"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "iso_now"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "_new_session_header"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "items"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "_build_index"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "_session_file_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "RuntimeError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "add"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "get_session_dir"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "_rewrite_file"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create_branched_session",
+      "to": "generate_id"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create",
+      "to": "SessionManager"
+    },
+    {
+      "from": "agent/harness/session/manager.py::create",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::open",
+      "to": "_resolve_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::open",
+      "to": "read_session_header"
+    },
+    {
+      "from": "agent/harness/session/manager.py::open",
+      "to": "SessionManager"
+    },
+    {
+      "from": "agent/harness/session/manager.py::open",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/session/manager.py::open",
+      "to": "getcwd"
+    },
+    {
+      "from": "agent/harness/session/manager.py::open",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::open",
+      "to": "dirname"
+    },
+    {
+      "from": "agent/harness/session/manager.py::open",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/session/manager.py::continue_recent",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::continue_recent",
+      "to": "find_most_recent_session"
+    },
+    {
+      "from": "agent/harness/session/manager.py::continue_recent",
+      "to": "SessionManager"
+    },
+    {
+      "from": "agent/harness/session/manager.py::continue_recent",
+      "to": "SessionManager"
+    },
+    {
+      "from": "agent/harness/session/manager.py::in_memory",
+      "to": "SessionManager"
+    },
+    {
+      "from": "agent/harness/session/manager.py::in_memory",
+      "to": "getcwd"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_resolve_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_resolve_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "load_entries_from_file"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_assert_supported_version"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_new_session_id"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "iso_now"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_session_file_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_new_session_header"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "SessionManager"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "RuntimeError"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "cast"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "exists"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "makedirs"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "open"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "write"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "write"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_json_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::fork_from",
+      "to": "_json_entry"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "_normalize_path"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "sort"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "exists"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "cast"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "gather"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "_load_session_infos"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "isdir"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "to_thread"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "timestamp"
+    },
+    {
+      "from": "agent/harness/session/manager.py::list_all",
+      "to": "to_thread"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::extract_file_operations",
+      "to": "create_file_ops"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::extract_file_operations",
+      "to": "extract_file_ops_from_message"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::extract_file_operations",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::extract_file_operations",
+      "to": "extract_file_ops_from_details"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::extract_file_operations",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::calculate_context_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::calculate_context_tokens",
+      "to": "sum"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::calculate_context_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::calculate_context_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::calculate_context_tokens",
+      "to": "int"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::calculate_context_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::calculate_context_tokens",
+      "to": "int"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::calculate_context_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "estimate_tokens"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "calculate_context_tokens"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "estimate_tokens"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_context_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::should_compact",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_text_and_image_content_chars",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_text_and_image_content_chars",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_text_and_image_content_chars",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_text_and_image_content_chars",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_text_and_image_content_chars",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_text_and_image_content_chars",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_text_and_image_content_chars",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_text_and_image_content_chars",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "estimate_text_and_image_content_chars"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "ceil"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "ceil"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "estimate_text_and_image_content_chars"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "ceil"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "ceil"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "ceil"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "utf16_len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "safe_json_stringify"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::estimate_tokens",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_valid_cut_points",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_valid_cut_points",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_valid_cut_points",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_valid_cut_points",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_valid_cut_points",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_valid_cut_points",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_valid_cut_points",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_turn_start_index",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_turn_start_index",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_turn_start_index",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_turn_start_index",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_turn_start_index",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "find_valid_cut_points"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "estimate_tokens"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "find_turn_start_index"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "bisect_left"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::find_cut_point",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::sum_usage",
+      "to": "sum"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::sum_usage",
+      "to": "fromkeys"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::sum_usage",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::sum_usage",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::sum_usage",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::sum_usage",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::generate_summary_with_usage",
+      "to": "convert_to_llm"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::generate_summary_with_usage",
+      "to": "serialize_conversation"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::generate_summary_with_usage",
+      "to": "_complete_summarization"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::generate_summary",
+      "to": "ok"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::generate_summary",
+      "to": "generate_summary_with_usage"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "find_cut_point"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "extract_file_operations"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "ok"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "ok"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "next"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "estimate_context_tokens"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "get_message_from_entry_for_compaction"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "CompactionError"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "get_message_from_entry_for_compaction"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "extract_file_ops_from_message"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "build_session_context"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::prepare_compaction",
+      "to": "enumerate"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "compute_file_lists"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "format_file_operations"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "ok"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "sum_usage"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "CompactionError"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "gather"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "generate_summary_with_usage"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "generate_turn_prefix_summary"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "generate_summary_with_usage"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "sleep"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::compact",
+      "to": "ok"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::generate_turn_prefix_summary",
+      "to": "convert_to_llm"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::generate_turn_prefix_summary",
+      "to": "serialize_conversation"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::generate_turn_prefix_summary",
+      "to": "_complete_summarization"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "ok"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "complete_simple"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "now_ms"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "CompactionError"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "CompactionError"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/compactor.py::_complete_summarization",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "reverse"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "maybe_await"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "get_branch"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "maybe_await"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "SessionError"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "maybe_await"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "get_entry"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::collect_entries_for_branch_summary",
+      "to": "get_branch"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "create_file_ops"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "range"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "list"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "get_message_from_entry"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "extract_file_ops_from_message"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "estimate_tokens"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "reversed"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "extract_file_ops_from_details"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::prepare_branch_entries",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "prepare_branch_entries"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "convert_to_llm"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "serialize_conversation"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "compute_file_lists"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "format_file_operations"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "ok"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "ok"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "complete_simple"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "err"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "now_ms"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "BranchSummaryError"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "BranchSummaryError"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/branch_summarization.py::generate_branch_summary",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::create_file_ops",
+      "to": "set"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::create_file_ops",
+      "to": "set"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::create_file_ops",
+      "to": "set"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "add"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "add"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_message",
+      "to": "add"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "add"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::extract_file_ops_from_details",
+      "to": "add"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::compute_file_lists",
+      "to": "sorted"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::compute_file_lists",
+      "to": "sorted"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::format_file_operations",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::format_file_operations",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::format_file_operations",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::format_file_operations",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::format_file_operations",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::text_from_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::text_from_content",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::text_from_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::text_from_content",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::text_from_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::text_from_content",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::text_from_content",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::text_from_content",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::truncate_for_summary",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::truncate_for_summary",
+      "to": "len"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "text_from_content"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "text_from_content"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "get"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "append"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "isinstance"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "join"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "truncate_for_summary"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "items"
+    },
+    {
+      "from": "agent/harness/compaction/utils.py::serialize_conversation",
+      "to": "safe_json_stringify"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "list"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "dict"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "update"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "create_task"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "create_task"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "create_subprocess_exec"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "kill"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "_read_stdout"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "_read_stderr"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::start",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "_fail_pending"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "cancel"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "close"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "terminate"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "gather"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "is_closing"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "wait_for"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "kill"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "wait"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::stop",
+      "to": "wait"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "append"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "suppress"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "remove"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::prompt",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::steer",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::follow_up",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::abort",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::new_session",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::new_session",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_state",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_state",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::set_model",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::set_model",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::cycle_model",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::cycle_model",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_available_models",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_available_models",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::set_thinking_level",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::cycle_thinking_level",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::cycle_thinking_level",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::set_steering_mode",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::set_follow_up_mode",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::compact",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::compact",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::set_auto_compaction",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::set_auto_retry",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::abort_retry",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::bash",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::bash",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::abort_bash",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_session_stats",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_session_stats",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::export_html",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::export_html",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::switch_session",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::switch_session",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::fork",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::fork",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::clone",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::clone",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_fork_messages",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_fork_messages",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_last_assistant_text",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_last_assistant_text",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::set_session_name",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_messages",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_messages",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_commands",
+      "to": "_get_data"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::get_commands",
+      "to": "_send"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "create_future"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "on_event"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "unsubscribe"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "get_running_loop"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "set_result"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "wait_for"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::wait_for_idle",
+      "to": "done"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "create_future"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "on_event"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "append"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "unsubscribe"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "get_running_loop"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "set_result"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "wait_for"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::collect_events",
+      "to": "done"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::prompt_and_wait",
+      "to": "ensure_future"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::prompt_and_wait",
+      "to": "collect_events"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::prompt_and_wait",
+      "to": "prompt"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::prompt_and_wait",
+      "to": "cancel"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "loads"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "isinstance"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "isinstance"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "pop"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "set_result"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "listener"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "done"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "cast"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_handle_line",
+      "to": "print_exc"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_fail_pending",
+      "to": "list"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_fail_pending",
+      "to": "clear"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_fail_pending",
+      "to": "values"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_fail_pending",
+      "to": "done"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_fail_pending",
+      "to": "set_exception"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_read_stdout",
+      "to": "read_jsonl_lines"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_read_stdout",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_read_stdout",
+      "to": "_fail_pending"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_read_stdout",
+      "to": "_handle_line"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_read_stdout",
+      "to": "wait"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_read_stderr",
+      "to": "decode"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_read_stderr",
+      "to": "write"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_read_stderr",
+      "to": "read"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "create_future"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "write"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "get_running_loop"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "encode"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "drain"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "pop"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "wait_for"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "pop"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "serialize_json_line"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_send",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_get_data",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_get_data",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_get_data",
+      "to": "RpcClientError"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::_get_data",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::unsubscribe",
+      "to": "suppress"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::unsubscribe",
+      "to": "remove"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "set_result"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "done"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "append"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "set_result"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/modes/rpc/rpc_client.py::on_event",
+      "to": "done"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::is_missing_path_error",
+      "to": "isinstance"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::get_mutation_queue_key",
+      "to": "abspath"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::get_mutation_queue_key",
+      "to": "realpath"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::get_mutation_queue_key",
+      "to": "is_missing_path_error"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "get_mutation_queue_key"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "Lock"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "pop"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "fn"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "get"
+    },
+    {
+      "from": "coding_agent/core/tools/file_mutation_queue.py::with_file_mutation_queue",
+      "to": "pop"
+    }
+  ]
+}

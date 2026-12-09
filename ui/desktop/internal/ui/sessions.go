@@ -30,6 +30,67 @@ func (a *app) findChat(id string) *chat {
 	return nil
 }
 
+// selectSession 切换侧栏会话并清掉子agent 详情页标记。
+func (a *app) selectSession(id string) {
+	a.plugins.Close()
+	a.dropPending()
+	if target := a.findChat(id); target != nil {
+		target.subagentOpenID = ""
+	}
+	a.selected = id
+	a.touchClient(a.current())
+	a.trimClients()
+	a.refresh()
+}
+
+// loadHistory 在后台读取会话文件并渲染；没有 RPC 客户端时也能显示历史。
+func (a *app) loadHistory(c *chat) {
+	if c == nil || c.client != nil || !c.seed || c.sessionPath == "" || c.historyLoaded ||
+		a.win == nil || a.closed.Load() || a.updating.Load() {
+		return
+	}
+	c.historyLoaded = true
+	path := c.sessionPath
+	go func() {
+		history, err := session.ReadHistory(path)
+		if err != nil {
+			return
+		}
+		a.update(func() { a.applyHistory(c, path, history) })
+	}()
+}
+
+// applyHistory 把本地会话文件投影到空闲会话；已有客户端或路径变化时丢弃。
+func (a *app) applyHistory(c *chat, path string, history session.History) {
+	if c == nil || c.discarded.Load() || c.client != nil || c.sessionPath != path {
+		return
+	}
+	if len(c.state.Blocks) == 0 {
+		c.state = domain.Restore(history.Messages)
+		if len(c.history) == 0 {
+			c.history = historyFromBlocks(c.state.Blocks)
+			c.historyIndex = -1
+			c.historyDraft = ""
+		}
+	}
+	if (c.state.Title == "" || placeholderTitle(c.state.Title)) && history.Title != "" {
+		c.title = history.Title
+		c.state.Title = history.Title
+	}
+	if c.state.ThinkingLevel == "" && history.ThinkingLevel != "" {
+		c.state.ThinkingLevel = history.ThinkingLevel
+	}
+	if history.Model != nil {
+		if len(c.models) == 0 {
+			c.models = []session.Model{*history.Model}
+			c.model = 0
+		} else if index := modelIndexOf(c.models, history.Model.Provider, history.Model.ID); index >= 0 {
+			c.model = index
+		}
+	}
+	a.refresh()
+}
+
 func (a *app) toggleSessionPin(id string) {
 	a.side.PinnedSessions[id] = !a.side.PinnedSessions[id]
 	a.saveConfig()

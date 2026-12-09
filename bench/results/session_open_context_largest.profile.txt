@@ -1,0 +1,38 @@
+         92534 function calls (92393 primitive calls) in 0.031 seconds
+
+   Ordered by: cumulative time
+   List reduced from 576 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.001    0.001    0.031    0.031 /Users/lavender/Documents/my-pi/scripts/bench_evidence.py:193(<lambda>)
+        1    0.000    0.000    0.030    0.030 /Users/lavender/Documents/my-pi/scripts/bench_evidence.py:125(_session_open_context)
+        1    0.000    0.000    0.019    0.019 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:1460(open)
+        1    0.000    0.000    0.019    0.019 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:956(__init__)
+        1    0.000    0.000    0.019    0.019 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:991(set_session_file)
+        1    0.006    0.006    0.018    0.018 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:431(load_entries_from_file)
+     1220    0.000    0.000    0.011    0.000 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:415(parse_session_entry_line)
+     1221    0.000    0.000    0.010    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/json/__init__.py:304(loads)
+     1221    0.001    0.000    0.010    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/json/decoder.py:340(decode)
+     1221    0.009    0.000    0.009    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/json/decoder.py:351(raw_decode)
+     20/1    0.000    0.000    0.008    0.008 <frozen importlib._bootstrap>:1360(_find_and_load)
+     20/1    0.000    0.000    0.008    0.008 <frozen importlib._bootstrap>:1308(_find_and_load_unlocked)
+     49/1    0.000    0.000    0.008    0.008 <frozen importlib._bootstrap>:483(_call_with_frames_removed)
+     11/1    0.000    0.000    0.007    0.007 {built-in method builtins.__import__}
+     19/3    0.000    0.000    0.007    0.002 <frozen importlib._bootstrap>:914(_load_unlocked)
+     17/3    0.000    0.000    0.007    0.002 <frozen importlib._bootstrap_external>:753(exec_module)
+     18/3    0.000    0.000    0.007    0.002 {built-in method builtins.exec}
+        1    0.000    0.000    0.006    0.006 /Users/lavender/Documents/my-pi/agent/__init__.py:1(<module>)
+        1    0.000    0.000    0.006    0.006 /Users/lavender/Documents/my-pi/agent/types.py:1(<module>)
+      122    0.000    0.000    0.004    0.000 {built-in method builtins.__build_class__}
+      103    0.001    0.000    0.004    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/typing.py:3139(__new__)
+        1    0.000    0.000    0.003    0.003 /Users/lavender/Documents/my-pi/ai/types.py:1(<module>)
+      101    0.000    0.000    0.002    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/annotationlib.py:688(call_annotate_function)
+        1    0.000    0.000    0.002    0.002 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:1286(build_session_context)
+        1    0.001    0.001    0.002    0.002 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:275(build_session_context)
+        1    0.001    0.001    0.002    0.002 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:1300(get_tree)
+      194    0.000    0.000    0.001    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/typing.py:396(inner)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/session/__init__.py:1(<module>)
+       17    0.000    0.000    0.001    0.000 <frozen importlib._bootstrap_external>:826(get_code)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:1(<module>)
+
+

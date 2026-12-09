@@ -1,0 +1,10 @@
+{
+  "doc_bytes": 20000,
+  "step": 10,
+  "width": 80,
+  "correct": true,
+  "correctness_message": "all prefixes match",
+  "baseline_median_s": 8.862002125009894,
+  "prototype_median_s": 0.009550041984766722,
+  "speedup": 927.9542581221821
+}

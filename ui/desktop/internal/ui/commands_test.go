@@ -51,9 +51,11 @@ func TestRunBuiltinCompactWithoutClient(t *testing.T) {
 	if !a.runBuiltinCommand(c, "/compact") {
 		t.Fatal("应识别 /compact")
 	}
-	last := c.state.Blocks[len(c.state.Blocks)-1]
-	if last.Kind != domain.BlockError || !strings.Contains(last.Text, "尚未连接") {
-		t.Fatalf("应提示未连接：%+v", last)
+	if c.pendingCompact == nil || *c.pendingCompact != "" {
+		t.Fatalf("未连接时应排队压缩：%+v", c.pendingCompact)
+	}
+	if len(c.state.Blocks) != 0 {
+		t.Fatalf("排队压缩不应写入错误：%+v", c.state.Blocks)
 	}
 }
 

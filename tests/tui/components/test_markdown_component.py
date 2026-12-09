@@ -242,3 +242,106 @@ def test_narrow_width_respects_terminal_width() -> None:
         for text in ("hello world", "中", "```py\nx=1\n```"):
             lines = make(text, padding_x=1).render(width)
             assert all(visible_width(line) <= width for line in lines)
+
+
+STREAM_DOCS = [
+    "hello **world**\n\nthis is a second paragraph with `code`.\n\n",
+    "intro\n\n- one\n- two\n\n  continuation\n\n- three\n\nend\n\n",
+    "1. first\n\n2. second\n\n3. third\n\n",
+    "> quote line\n>\n> second quote\n\nafter quote\n\n",
+    "before\n\n```python\nprint('x')\n\nprint('y')\n```\n\nafter code\n\n",
+    "before\n\n```python\nprint('unclosed')\n",
+    "| a | b |\n|---|---|\n| 1 | 2 |\n\nafter table\n\n",
+    "# heading\n\ntext\n\n## sub\n\nmore\n\n",
+    "Heading\n===\n\nbody\n\n",
+    "para with [link][id]\n\n[id]: https://example.com\n\n",
+    "text\n\n<div>\nhtml\n</div>\n\n",
+    "    indented code\n\n    more code\n\nafter\n\n",
+    "a\n\n\n\nb\n\n",
+    "- a\n  - nested\n  - nested two\n\n- b\n\nend\n\n",
+    "> quote\n>\n> - list in quote\n> - second\n\nafter\n\n",
+    "line one  \nline two\n\nnext\n\n",
+    "![alt text](https://example.com/a.png)\n\nnext\n\n",
+    "| left | right |\n|:-----|------:|\n| a | b |\n\nnext\n\n",
+    ">> nested quote\n>> second line\n\nafter nested\n\n",
+    "> quote\n>\n> - item one\n> - item two\n\nafter\n\n",
+]
+
+
+def assert_stream_matches(doc: str, width: int, padding_x: int) -> None:
+    incremental = make("", padding_x=padding_x)
+    step = 1 if len(doc) <= 120 else 7
+    for size in range(1, len(doc) + 1, step):
+        prefix = doc[:size]
+        incremental.set_text(prefix)
+        got = incremental.render(width)
+        want = make(prefix, padding_x=padding_x).render(width)
+        assert got == want, (prefix, width, padding_x)
+
+
+def test_streaming_matches_full_render() -> None:
+    for doc in STREAM_DOCS:
+        for width in (20, 40, 80):
+            for padding_x in (0, 1):
+                assert_stream_matches(doc, width, padding_x)
+
+
+def test_streaming_final_prefix_is_rendered() -> None:
+    doc = "a\n\nb\n\nc\n"
+    incremental = make("")
+    for size in range(1, len(doc) + 1):
+        incremental.set_text(doc[:size])
+        incremental.render(40)
+    assert incremental.render(40) == make(doc).render(40)
+
+
+def test_width_change_rebuilds_streaming_cache() -> None:
+    doc = "a\n\nb\n\nc\n"
+    incremental = make("")
+    incremental.set_text(doc)
+    incremental.render(40)
+    assert incremental.render(20) == make(doc).render(20)
+
+
+def test_non_append_update_rebuilds_streaming_cache() -> None:
+    incremental = make("a\n\nb\n")
+    incremental.render(40)
+    incremental.set_text("x\n\ny\n")
+    assert incremental.render(40) == make("x\n\ny\n").render(40)
+
+
+def test_streaming_with_background_matches_full_render() -> None:
+    doc = "a\n\n- b\n- c\n\n```\ncode\n```\n\nd\n"
+    style = DefaultTextStyle(bg_color=_bg)
+    incremental = make("", default_text_style=style)
+    for size in range(1, len(doc) + 1):
+        prefix = doc[:size]
+        incremental.set_text(prefix)
+        assert incremental.render(24) == make(prefix, default_text_style=style).render(
+            24
+        )
+
+
+def test_streaming_block_combinations_match_full_render() -> None:
+    blocks = [
+        "alpha beta\nsecond line",
+        "# Title",
+        "- one\n- two",
+        "- one\n\n- two",
+        "> one\n> two",
+        "```py\nx = 1\n```",
+        "| a | b |\n|---|---|\n| 1 | 2 |",
+        "    indented code",
+    ]
+    for first in blocks:
+        for second in blocks:
+            doc = first + "\n\n" + second + "\n\n"
+            incremental = make("")
+            for size in range(1, len(doc) + 1, 3):
+                prefix = doc[:size]
+                incremental.set_text(prefix)
+                assert incremental.render(32) == make(prefix).render(32), (
+                    first,
+                    second,
+                    prefix,
+                )

@@ -253,6 +253,15 @@ func messagesFromWire(ws []messageWire) []domain.Message {
 	return out
 }
 
+// DecodeMessage 解码一条完整消息对象；会话文件与 get_messages 共用同一形状。
+func DecodeMessage(raw json.RawMessage) (domain.Message, error) {
+	var w messageWire
+	if err := json.Unmarshal(raw, &w); err != nil {
+		return domain.Message{}, fmt.Errorf("解码消息：%w", err)
+	}
+	return messageFromWire(w), nil
+}
+
 // DecodeMessages 解码 get_messages 等响应数据中的 messages 数组。
 func DecodeMessages(data json.RawMessage) ([]domain.Message, error) {
 	var w struct {

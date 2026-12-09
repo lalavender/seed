@@ -1,0 +1,121 @@
+{
+  "doc_bytes": 20000,
+  "step": 10,
+  "width": 80,
+  "scaling": {
+    "5000": {
+      "doc_bytes": 5000,
+      "median_s": 0.004850792000070214,
+      "samples_s": [
+        0.004850792000070214,
+        0.005069041857495904,
+        0.0044354579877108335
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 63
+    },
+    "10000": {
+      "doc_bytes": 10000,
+      "median_s": 0.008967291098088026,
+      "samples_s": [
+        0.009209292009472847,
+        0.008967291098088026,
+        0.008901166962459683
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 125
+    },
+    "20000": {
+      "doc_bytes": 20000,
+      "median_s": 0.01954025006853044,
+      "samples_s": [
+        0.01954025006853044,
+        0.019573333906009793,
+        0.019462000112980604
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 250
+    }
+  },
+  "scenarios": {
+    "plain": {
+      "doc_bytes": 20000,
+      "median_s": 0.019792624982073903,
+      "samples_s": [
+        0.020083124982193112,
+        0.019792624982073903,
+        0.019704709062352777
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 250
+    },
+    "punctuated": {
+      "doc_bytes": 20000,
+      "median_s": 0.01966112502850592,
+      "samples_s": [
+        0.01966112502850592,
+        0.019646249944344163,
+        0.01966262492351234
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 257
+    },
+    "cjk": {
+      "doc_bytes": 20000,
+      "median_s": 0.06360450014472008,
+      "samples_s": [
+        0.06360450014472008,
+        0.06365274987183511,
+        0.06301145814359188
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 500
+    },
+    "multi_block": {
+      "doc_bytes": 20000,
+      "median_s": 0.07673387485556304,
+      "samples_s": [
+        0.08288783300668001,
+        0.07673387485556304,
+        0.07661958411335945
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 3333
+    },
+    "plain_styled": {
+      "doc_bytes": 20000,
+      "median_s": 0.05498875002376735,
+      "samples_s": [
+        0.058288208208978176,
+        0.05481466697528958,
+        0.05498875002376735
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 250
+    },
+    "punctuated_styled": {
+      "doc_bytes": 20000,
+      "median_s": 0.053621666971594095,
+      "samples_s": [
+        0.05379762500524521,
+        0.053621666971594095,
+        0.05342620890587568
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 257
+    },
+    "cjk_styled": {
+      "doc_bytes": 20000,
+      "median_s": 0.08679883414879441,
+      "samples_s": [
+        0.08679883414879441,
+        0.09006995800882578,
+        0.08672870881855488
+      ],
+      "final_matches_full_render": true,
+      "result_lines": 500
+    }
+  },
+  "final_matches_full_render": true,
+  "result_lines": 250
+}

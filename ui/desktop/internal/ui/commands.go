@@ -92,9 +92,15 @@ func (a *app) notice(c *chat, text string) {
 func (a *app) commandCompact(c *chat, instructions string) {
 	client := c.client
 	if client == nil {
-		a.fail(c, fmt.Errorf("压缩上下文：会话尚未连接"))
+		c.pendingCompact = &instructions
+		a.ensure(c)
 		return
 	}
+	a.compactWith(c, client, instructions)
+}
+
+// compactWith 向已连接的客户端发起压缩。
+func (a *app) compactWith(c *chat, client session.Client, instructions string) {
 	go func() {
 		if err := client.Compact(context.Background(), instructions); err != nil {
 			a.update(func() {

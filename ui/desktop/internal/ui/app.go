@@ -5,6 +5,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -43,6 +44,12 @@ type Options struct {
 // abortTimeout 是中止请求的等待上限，超时后强制断开会话进程。
 const abortTimeout = 5 * time.Second
 
+// maxIdleClients 是保留的已附着 RPC 客户端上限；超出时回收最久未使用的空闲会话。
+const maxIdleClients = 3
+
+// idleClientTTL 是空闲 RPC 客户端的回收时间；界面历史已由本地文件渲染，回收后可直接重连。
+const idleClientTTL = 30 * time.Minute
+
 // renameRequest 记录重命名前后的标题，失败时回退。
 type renameRequest struct {
 	name           string
@@ -69,6 +76,9 @@ type chat struct {
 	goalCommandsTried bool
 	seed              bool
 	client            session.Client
+	lastUsed          uint64
+	lastActive        time.Time
+	historyLoaded     bool
 	state             domain.SessionState
 	usage             session.ContextUsage
 	panel             panelui.State
@@ -82,6 +92,9 @@ type chat struct {
 	queueList         myui.ListState
 	queueWG           sync.WaitGroup
 	steerDone         chan struct{}
+	pendingCommands   []string
+	pendingCompact    *string
+	pendingFork       string
 	discarded         atomic.Bool
 	forking           bool
 	images            []chatImage
@@ -115,6 +128,7 @@ type app struct {
 	factory                  ClientFactory
 	catalog                  session.Catalog
 	chats                    []*chat
+	clientClock              uint64
 	pending                  *chat
 	side                     sidebar.State
 	selected                 string
@@ -135,6 +149,8 @@ type app struct {
 	config                   config.Store
 	defaultWorkspaceOverride string
 	closed                   atomic.Bool
+	idleTimer                *time.Timer
+	idleGen                  uint64
 	updateRelease            *mygo.Update
 	updateVersion            string
 	updating                 atomic.Bool
@@ -162,8 +178,14 @@ func Run(opts Options) error {
 		// 图标已嵌入二进制；窗口或 Dock 图标设置失败不阻止启动。
 		_ = a.win.SetIcon(iconPNG)
 		_ = mygo.App.Dock.SetIcon(iconPNG)
-		a.win.OnClosed(a.close)
-		a.ensure(a.current())
+		// 单窗口应用没有第二个入口：关窗后必须退出，否则只留下一个没有界面的
+		// 进程，点 Dock 图标也回不来（mygo 的 reopen 只派发 OnActivate 事件）。
+		// 用 Exit 而不是 Quit：Quit 要等事件循环收尾，无窗口时这一步可能走不完，
+		// 实测第一次 SIGTERM（走 Quit）就没能把进程结束掉。
+		a.win.OnClosed(func() {
+			a.close()
+			mygo.App.Exit(0)
+		})
 		go a.checkForUpdate()
 		workspaces := append([]string(nil), a.side.Workspaces...)
 		for i, workspace := range workspaces {
@@ -406,9 +428,13 @@ func (a *app) newSession() {
 	a.startPending(workspace)
 }
 
-// ensure 在后台创建并附着客户端；启动即开始连接，不阻塞界面。
+// ensure 在发送消息或执行会话操作时创建并附着客户端；启动与切换会话只渲染本地历史。
 func (a *app) ensure(c *chat) {
-	if c == nil || c.attached || a.win == nil || c.discarded.Load() || a.updating.Load() {
+	if c == nil {
+		return
+	}
+	a.touchClient(c)
+	if c.attached || a.win == nil || c.discarded.Load() || a.updating.Load() {
 		return
 	}
 	c.attached = true
@@ -487,6 +513,7 @@ func (a *app) attach(c *chat, launch session.Launch) {
 		}
 		c.connecting = false
 		c.launch = session.Launch{}
+		c.historyLoaded = true
 		if snap.Meta.SessionPath != "" {
 			c.sessionPath = snap.Meta.SessionPath
 		}
@@ -559,6 +586,21 @@ func (a *app) attach(c *chat, launch session.Launch) {
 		if modelOp != nil || thinkingOp != "" || prompt != "" || len(images) > 0 {
 			a.applyDraftSelection(c, client, modelOp, thinkingOp, prompt, images)
 		}
+		for _, command := range c.pendingCommands {
+			a.dispatchCommand(c, command)
+		}
+		c.pendingCommands = nil
+		if instructions := c.pendingCompact; instructions != nil {
+			c.pendingCompact = nil
+			a.compactWith(c, client, *instructions)
+		}
+		if c.pendingFork != "" {
+			id := c.pendingFork
+			c.pendingFork = ""
+			a.forkReply(c, id)
+		}
+		a.touchClient(c)
+		a.trimClients()
 	})
 	if c.discarded.Load() {
 		_ = client.Close()
@@ -751,6 +793,129 @@ func closeClient(client session.Client) {
 	go func() { _ = client.Close() }()
 }
 
+// touchClient 记录客户端最近一次被使用；只有已附着的会话参与 LRU 与空闲回收。
+func (a *app) touchClient(c *chat) {
+	if c == nil || c.client == nil {
+		return
+	}
+	a.clientClock++
+	c.lastUsed = a.clientClock
+	c.lastActive = time.Now()
+}
+
+// clientBusy 报告会话是否仍在工作；忙会话不参与回收，避免打断生成或扩展对话框。
+func (a *app) clientBusy(c *chat) bool {
+	if c == nil {
+		return false
+	}
+	return c.connecting || c.stopping || c.waiting || c.forking ||
+		c.state.Stream == domain.StreamStreaming ||
+		c.state.Compacting || c.state.PendingUI != nil || c.state.Retry != nil ||
+		c.promptDone != nil || c.modelDone != nil || c.pendingRename != nil ||
+		len(c.queued) > 0 || c.state.Steering > 0 || c.state.FollowUp > 0 ||
+		c.subagentOpenID != ""
+}
+
+// attachedChats 返回当前持有客户端的会话，草稿优先。
+func (a *app) attachedChats() []*chat {
+	chats := make([]*chat, 0, len(a.chats)+1)
+	if a.pending != nil && a.pending.client != nil {
+		chats = append(chats, a.pending)
+	}
+	for _, c := range a.chats {
+		if c.client != nil {
+			chats = append(chats, c)
+		}
+	}
+	return chats
+}
+
+// trimClients 回收最久未使用的空闲客户端，只保留当前会话与最近使用的若干会话。
+func (a *app) trimClients() {
+	defer a.scheduleIdleReclaim()
+	clients := a.attachedChats()
+	if len(clients) <= maxIdleClients {
+		return
+	}
+	current := a.current()
+	sort.SliceStable(clients, func(i, j int) bool {
+		return clients[i].lastUsed < clients[j].lastUsed
+	})
+	remaining := len(clients)
+	for _, c := range clients {
+		if remaining <= maxIdleClients {
+			break
+		}
+		if c == current || a.clientBusy(c) {
+			continue
+		}
+		client := c.client
+		c.client = nil
+		c.attached = false
+		closeClient(client)
+		remaining--
+	}
+}
+
+// scheduleIdleReclaim 按最早到期时间安排一次性回收；没有客户端时不保留定时器。
+func (a *app) scheduleIdleReclaim() {
+	if a.closed.Load() || a.win == nil {
+		return
+	}
+	if a.idleTimer != nil {
+		a.idleTimer.Stop()
+		a.idleTimer = nil
+	}
+	a.idleGen++
+	gen := a.idleGen
+	deadline := nextIdleDeadline(a.attachedChats())
+	if deadline.IsZero() {
+		return
+	}
+	delay := time.Until(deadline)
+	if delay < 0 {
+		delay = 0
+	}
+	a.idleTimer = time.AfterFunc(delay, func() {
+		a.update(func() {
+			if gen != a.idleGen {
+				return
+			}
+			a.idleTimer = nil
+			a.reclaimIdleClients(time.Now())
+			a.scheduleIdleReclaim()
+		})
+	})
+}
+
+// nextIdleDeadline 返回最早到期的回收时间；没有已附着客户端时返回零值。
+func nextIdleDeadline(chats []*chat) time.Time {
+	var next time.Time
+	for _, c := range chats {
+		if c.lastActive.IsZero() {
+			continue
+		}
+		deadline := c.lastActive.Add(idleClientTTL)
+		if next.IsZero() || deadline.Before(next) {
+			next = deadline
+		}
+	}
+	return next
+}
+
+// reclaimIdleClients 关闭空闲超过 idleClientTTL 的客户端。
+func (a *app) reclaimIdleClients(now time.Time) {
+	for _, c := range a.attachedChats() {
+		if a.clientBusy(c) || c.lastActive.IsZero() || now.Sub(c.lastActive) < idleClientTTL {
+			continue
+		}
+		client := c.client
+		c.client = nil
+		c.attached = false
+		closeClient(client)
+	}
+}
+
 // dropPending 丢弃未落库草稿；附着仍在进行时由 attach 在完成后关闭客户端。
 func (a *app) dropPending() {
 	if a.pending == nil {
@@ -848,6 +1013,7 @@ func (a *app) pump(c *chat, events <-chan domain.Event) {
 
 // applyBatch 应用一批事件，返回是否刷新了上下文用量。
 func (a *app) applyBatch(c *chat, batch []domain.Event) bool {
+	a.touchClient(c)
 	refreshStats := false
 	for _, event := range batch {
 		a.applyEvent(c, event)
@@ -866,13 +1032,16 @@ func (a *app) applyEvent(c *chat, ev domain.Event) {
 		if !e.WillRetry && !c.stopRequested && completedNormally(e.Messages) {
 			a.scheduleQueuedFlush(c)
 		}
+		a.trimClients()
 	case domain.Interrupted:
 		c.waiting = false
 		c.stopping = false
+		a.trimClients()
 	case domain.CompactionEnded:
 		if len(c.queued) > 0 && !c.stopRequested {
 			a.scheduleQueuedFlush(c)
 		}
+		a.trimClients()
 	case domain.ThinkingLevelChanged:
 		if model, ok := a.currentModel(c); ok {
 			a.rememberThinking(model, e.Level)
@@ -887,6 +1056,11 @@ func (a *app) applyEvent(c *chat, ev domain.Event) {
 // close 关闭所有会话客户端；窗口关闭后不再刷新界面。
 func (a *app) close() {
 	a.closed.Store(true)
+	a.idleGen++
+	if a.idleTimer != nil {
+		a.idleTimer.Stop()
+		a.idleTimer = nil
+	}
 	a.dropPending()
 	for _, c := range a.chats {
 		c.panel.CloseTerminal()
@@ -965,14 +1139,10 @@ func (a *app) installUpdate() {
 
 // updateClients 返回安装更新前需要关闭的 seed 子进程。
 func (a *app) updateClients() []session.Client {
-	clients := make([]session.Client, 0, len(a.chats)+1)
-	for _, chat := range a.chats {
-		if chat.client != nil {
-			clients = append(clients, chat.client)
-		}
-	}
-	if a.pending != nil && a.pending.client != nil {
-		clients = append(clients, a.pending.client)
+	chats := a.attachedChats()
+	clients := make([]session.Client, 0, len(chats))
+	for _, c := range chats {
+		clients = append(clients, c.client)
 	}
 	return clients
 }
@@ -1062,10 +1232,17 @@ func (a *app) submit(c *chat, text string) {
 	}
 	a.adoptPending(c)
 	if command {
+		c.draft = ""
 		if c.client != nil {
-			c.draft = ""
 			a.dispatchCommand(c, text)
+			return
 		}
+		a.ensure(c)
+		if c.connecting {
+			c.pendingCommands = append(c.pendingCommands, text)
+			return
+		}
+		c.draft = text
 		return
 	}
 	if c.client == nil {
@@ -1345,19 +1522,13 @@ func (a *app) setModel(c *chat, idx int) {
 	a.refresh()
 	client := c.client
 	if client == nil {
-		if c.connecting || c == a.pending || (c.attached && !c.connecting) {
-			c.pendingModel = &model
-			if c.sessionPath == "" {
-				c.launch = session.Launch{Provider: model.Provider, Model: model.ID}
-			}
-			if applyThinking {
-				c.pendingThinking = preferred
-			}
-			return
+		c.pendingModel = &model
+		if c.sessionPath == "" {
+			c.launch = session.Launch{Provider: model.Provider, Model: model.ID}
 		}
-		c.model = previous
-		c.state.ThinkingLevel = previousThinking
-		a.refresh()
+		if applyThinking {
+			c.pendingThinking = preferred
+		}
 		return
 	}
 	done := make(chan struct{})
@@ -1406,15 +1577,7 @@ func (a *app) setThinking(c *chat, level string) {
 	a.refresh()
 	client := c.client
 	if client == nil {
-		if c.connecting || c == a.pending || c.attached {
-			c.pendingThinking = level
-			return
-		}
-		c.state.ThinkingLevel = previous
-		if hasModel {
-			a.rememberThinking(model, previous)
-		}
-		a.refresh()
+		c.pendingThinking = level
 		return
 	}
 	c.pendingThinking = ""

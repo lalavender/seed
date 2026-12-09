@@ -1,0 +1,38 @@
+         68537 function calls (68455 primitive calls) in 0.020 seconds
+
+   Ordered by: cumulative time
+   List reduced from 258 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.020    0.020 /Users/lavender/Documents/my-pi/scripts/bench_evidence.py:199(<lambda>)
+        1    0.000    0.000    0.020    0.020 /Users/lavender/Documents/my-pi/scripts/bench_evidence.py:174(_session_compaction)
+        1    0.003    0.003    0.015    0.015 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:431(load_entries_from_file)
+     1220    0.000    0.000    0.010    0.000 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:415(parse_session_entry_line)
+     1220    0.000    0.000    0.009    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/json/__init__.py:304(loads)
+     1220    0.001    0.000    0.009    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/json/decoder.py:340(decode)
+     1220    0.008    0.000    0.008    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/json/decoder.py:351(raw_decode)
+        1    0.000    0.000    0.004    0.004 /Users/lavender/Documents/my-pi/agent/harness/compaction/compactor.py:505(prepare_compaction)
+     10/2    0.000    0.000    0.002    0.001 <frozen importlib._bootstrap>:1360(_find_and_load)
+      7/2    0.000    0.000    0.002    0.001 {built-in method builtins.__import__}
+     10/2    0.000    0.000    0.002    0.001 <frozen importlib._bootstrap>:1308(_find_and_load_unlocked)
+      9/2    0.000    0.000    0.001    0.001 <frozen importlib._bootstrap>:914(_load_unlocked)
+      9/2    0.000    0.000    0.001    0.001 <frozen importlib._bootstrap_external>:753(exec_module)
+     24/3    0.000    0.000    0.001    0.000 <frozen importlib._bootstrap>:483(_call_with_frames_removed)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:275(build_session_context)
+      9/2    0.000    0.000    0.001    0.001 {built-in method builtins.exec}
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/compaction/__init__.py:1(<module>)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/compaction/compactor.py:270(find_cut_point)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/compaction/branch_summarization.py:1(<module>)
+    20873    0.001    0.000    0.001    0.000 {method 'get' of 'dict' objects}
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/compaction/compactor.py:27(extract_file_operations)
+     1182    0.001    0.000    0.001    0.000 /Users/lavender/Documents/my-pi/agent/harness/compaction/utils.py:23(extract_file_ops_from_message)
+      706    0.000    0.000    0.001    0.000 <frozen codecs>:322(decode)
+      706    0.001    0.000    0.001    0.000 {built-in method _codecs.utf_8_decode}
+     1219    0.000    0.000    0.001    0.000 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:181(_is_session_entry)
+    18841    0.001    0.000    0.001    0.000 {built-in method builtins.isinstance}
+        9    0.000    0.000    0.001    0.000 <frozen importlib._bootstrap_external>:826(get_code)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/compaction/compactor.py:1(<module>)
+     1184    0.000    0.000    0.001    0.000 /Users/lavender/Documents/my-pi/agent/harness/compaction/messages.py:64(get_message_from_entry_for_compaction)
+       37    0.000    0.000    0.001    0.000 /Users/lavender/Documents/my-pi/agent/harness/compaction/compactor.py:162(estimate_tokens)
+
+

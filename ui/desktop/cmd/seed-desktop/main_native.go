@@ -19,6 +19,10 @@ import (
 	"seed-desktop/internal/ui"
 )
 
+// maxCatalogScans 是启动与刷新时同时运行的 catalog 子进程上限。
+// 每次扫描都要新起一个 Python 进程，工作区多时并发启动会抬高内存峰值。
+const maxCatalogScans = 2
+
 func main() {
 	launchDir, err := workspaceDir()
 	if err != nil {
@@ -26,24 +30,31 @@ func main() {
 	}
 	command := seedCommand(launchDir)
 	env := seedEnv()
-	catalog := func(ctx context.Context, dir string) ([]session.Entry, error) {
+	catalog := limitCatalog(func(ctx context.Context, dir string) ([]session.Entry, error) {
 		entries, err := rpcclient.ListSessions(ctx, rpcclient.Options{Command: command, Dir: dir, Env: env})
 		if err != nil {
 			return nil, err
 		}
 		out := make([]session.Entry, 0, len(entries))
 		for _, entry := range entries {
+			modelProvider, modelID := "", ""
+			if entry.Model != nil {
+				modelProvider, modelID = entry.Model.Provider, entry.Model.ID
+			}
 			out = append(out, session.Entry{
 				ID:                entry.ID,
 				Path:              entry.Path,
 				Title:             entry.DisplayTitle(),
 				ParentSessionPath: entry.ParentSessionPath,
 				ParentSessionKind: entry.ParentSessionKind,
+				Status:            entry.Status,
+				ModelProvider:     modelProvider,
+				ModelID:           modelID,
 				Modified:          entry.Modified,
 			})
 		}
 		return out, nil
-	}
+	}, maxCatalogScans)
 	factory := func(dir, sessionPath string, launch session.Launch) (session.Client, error) {
 		return rpcclient.New(rpcclient.Options{
 			Command:     command,
@@ -56,6 +67,23 @@ func main() {
 	explicitWorkspace := strings.TrimSpace(os.Getenv("SEED_DESKTOP_WORKSPACE"))
 	if err := ui.Run(ui.Options{Factory: factory, Catalog: catalog, Workspace: explicitWorkspace}); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// limitCatalog 给 catalog 扫描加并发上限，避免同时启动过多 Python 子进程。
+func limitCatalog(catalog session.Catalog, limit int) session.Catalog {
+	if catalog == nil || limit <= 0 {
+		return catalog
+	}
+	slots := make(chan struct{}, limit)
+	return func(ctx context.Context, dir string) ([]session.Entry, error) {
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		defer func() { <-slots }()
+		return catalog(ctx, dir)
 	}
 }
 

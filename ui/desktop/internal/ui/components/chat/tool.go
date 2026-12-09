@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"strconv"
 	"strings"
 
 	"seed-desktop/internal/ui/components"
@@ -53,6 +54,9 @@ func toolBlock(c *myui.Context, m components.Model, b domain.Block) {
 			myui.Icon(c, icon).FontSize(10).TextColor(p.Muted())
 		})
 		if head.Clicked() {
+			if open {
+				delete(m.Current.Expanded, b.ID+":diff")
+			}
 			m.Current.Expanded[b.ID] = !open
 		}
 		hasBody := b.ToolDiff != "" || b.ToolOutput != "" || (bash && b.ToolArgs != "")
@@ -71,7 +75,7 @@ func toolBlock(c *myui.Context, m components.Model, b domain.Block) {
 				}
 				if b.ToolDiff != "" {
 					components.Micro(c, "差异", p.Muted())
-					diffView(c, m, b.ToolDiff)
+					diffView(c, m, b.ID, b.ToolDiff)
 				} else if b.ToolOutput != "" {
 					if bash && b.ToolArgs != "" {
 						components.Micro(c, "输出", p.Muted())
@@ -84,11 +88,22 @@ func toolBlock(c *myui.Context, m components.Model, b domain.Block) {
 	})
 }
 
+// diffPreviewLines 是大 diff 默认渲染的行数上限；完整展开由用户显式触发。
+const diffPreviewLines = 1000
+
 // diffView 按行着色渲染差异：删除红色、新增绿色、上下文使用弱化色。
-func diffView(c *myui.Context, m components.Model, diff string) {
+// 超过上限时先渲染前 1000 行，把剩余行数交给用户决定是否展开。
+func diffView(c *myui.Context, m components.Model, id string, diff string) {
 	p := m.Palette
+	lines := strings.Split(strings.TrimRight(diff, "\n"), "\n")
+	hidden := 0
+	expanded := m.Current.Expanded[id+":diff"]
+	if len(lines) > diffPreviewLines && !expanded {
+		hidden = len(lines) - diffPreviewLines
+		lines = lines[:diffPreviewLines]
+	}
 	myui.Column(c).FillWidth().Gap(1).Children(func() {
-		for _, line := range strings.Split(strings.TrimRight(diff, "\n"), "\n") {
+		for _, line := range lines {
 			color := p.Muted()
 			switch {
 			case strings.HasPrefix(line, "+"):
@@ -97,6 +112,23 @@ func diffView(c *myui.Context, m components.Model, diff string) {
 				color = p.Danger()
 			}
 			components.Mono(c, line, 10.5, color).PreserveSpaces()
+		}
+		if hidden > 0 {
+			row := myui.Row(c).FillWidth().Gap(8)
+			row.Children(func() {
+				btn := myui.ButtonBase(c).Padding(3, 6).Radius(4).
+					Label("显示剩余 " + strconv.Itoa(hidden) + " 行")
+				if btn.Hovered() {
+					btn.Background(p.SurfaceHover())
+				}
+				btn.Children(func() {
+					myui.Text(c, "显示剩余 "+strconv.Itoa(hidden)+" 行").
+						FontSize(10).TextColor(p.Muted())
+				})
+				btn.OnClick(func() {
+					m.Current.Expanded[id+":diff"] = true
+				})
+			})
 		}
 	})
 }

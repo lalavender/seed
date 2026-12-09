@@ -292,6 +292,7 @@ class AgentSession(AgentSessionCore):
         self,
         assistant_message: dict[str, Any],
         skip_aborted_check: bool = True,
+        start_generation: int | None = None,
     ) -> bool:
         """检查是否需要压缩并执行。
 
@@ -302,6 +303,8 @@ class AgentSession(AgentSessionCore):
         1. 溢出：LLM 返回上下文溢出错误，从 agent 状态移除错误消息，压缩，自动重试
         2. 阈值：上下文超过阈值，压缩，不自动重试（用户手动继续）
         """
+        if start_generation is not None and start_generation != self._abort_generation:
+            return False
         settings = self.settingsManager.get_compaction_settings()
         if not settings["enabled"]:
             return False
@@ -344,7 +347,9 @@ class AgentSession(AgentSessionCore):
             will_retry = assistant_message.get("stopReason") != "stop"
 
             if not will_retry:
-                return await self._run_auto_compaction("overflow", False)
+                return await self._run_auto_compaction(
+                    "overflow", False, start_generation
+                )
 
             if self._overflow_recovery_attempted:
                 self._emit(
@@ -368,7 +373,9 @@ class AgentSession(AgentSessionCore):
             messages = self.agent.state.messages
             if len(messages) > 0 and messages[-1].get("role") == "assistant":
                 self.agent.set_messages(messages[: len(messages) - 1])
-            return await self._run_auto_compaction("overflow", will_retry)
+            return await self._run_auto_compaction(
+                "overflow", will_retry, start_generation
+            )
 
         # Case 2: Threshold - context is getting large
         # For error messages or all-zero usage messages, estimate from the last valid response.
@@ -402,13 +409,18 @@ class AgentSession(AgentSessionCore):
         if should_compact(
             context_tokens, context_window, cast(CompactionSettings, settings)
         ):
-            return await self._run_auto_compaction("threshold", False)
+            return await self._run_auto_compaction("threshold", False, start_generation)
         return False
 
     async def _run_auto_compaction(
-        self, reason: Literal["manual", "threshold", "overflow"], will_retry: bool
+        self,
+        reason: Literal["manual", "threshold", "overflow"],
+        will_retry: bool,
+        start_generation: int | None = None,
     ) -> bool:
         """内部：带事件的自动压缩。"""
+        if start_generation is not None and start_generation != self._abort_generation:
+            return False
         settings = self.settingsManager.get_compaction_settings()
         started = False
 
@@ -447,6 +459,20 @@ class AgentSession(AgentSessionCore):
             self._emit({"type": "compaction_start", "reason": reason})
             self._auto_compaction_abort_controller = AbortController()
             started = True
+            if (
+                start_generation is not None
+                and start_generation != self._abort_generation
+            ):
+                self._emit(
+                    {
+                        "type": "compaction_end",
+                        "reason": reason,
+                        "result": None,
+                        "aborted": True,
+                        "willRetry": False,
+                    }
+                )
+                return False
 
             extension_compaction: CompactionResult | None = None
             from_extension = False
@@ -599,15 +625,25 @@ class AgentSession(AgentSessionCore):
             return self.agent.has_queued_messages()
         except Exception as error:  # noqa: BLE001 - 压缩失败编码为 compaction_end 事件
             error_message = str(error) or "compaction failed"
+            aborted = (
+                error_message == "Compaction cancelled"
+                or getattr(error, "name", None) == "AbortError"
+                or (
+                    self._auto_compaction_abort_controller is not None
+                    and self._auto_compaction_abort_controller.signal.aborted
+                )
+            )
             if started:
                 self._emit(
                     {
                         "type": "compaction_end",
                         "reason": reason,
                         "result": None,
-                        "aborted": False,
+                        "aborted": aborted,
                         "willRetry": False,
-                        "errorMessage": (
+                        "errorMessage": None
+                        if aborted
+                        else (
                             f"Context overflow recovery failed: {error_message}"
                             if reason == "overflow"
                             else f"Auto-compaction failed: {error_message}"

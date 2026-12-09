@@ -1,0 +1,38 @@
+         5137 function calls (5001 primitive calls) in 0.002 seconds
+
+   Ordered by: cumulative time
+   List reduced from 327 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       20    0.000    0.000    0.004    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/base_events.py:1966(_run_once)
+        3    0.000    0.000    0.003    0.001 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/base_events.py:683(run_until_complete)
+        3    0.000    0.000    0.003    0.001 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/base_events.py:672(run_forever)
+       20    0.000    0.000    0.002    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/selectors.py:540(select)
+        1    0.000    0.000    0.002    0.002 /Users/lavender/Documents/my-pi/scripts/bench_evidence.py:197(<lambda>)
+        1    0.000    0.000    0.002    0.002 /Users/lavender/Documents/my-pi/scripts/bench_evidence.py:147(_session_list_cwd)
+       22    0.000    0.000    0.002    0.000 {method 'control' of 'select.kqueue' objects}
+        1    0.000    0.000    0.002    0.002 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/runners.py:169(run)
+        1    0.000    0.000    0.002    0.002 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/runners.py:62(__exit__)
+        1    0.000    0.000    0.002    0.002 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/runners.py:65(close)
+      5/1    0.000    0.000    0.002    0.002 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/threading.py:1030(_bootstrap)
+      5/1    0.000    0.000    0.002    0.002 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/threading.py:1065(_bootstrap_inner)
+       80    0.000    0.000    0.002    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/events.py:92(_run)
+        5    0.000    0.000    0.001    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/threading.py:1097(join)
+        5    0.000    0.000    0.001    0.000 {method 'join' of '_thread._ThreadHandle' objects}
+     85/5    0.000    0.000    0.001    0.000 {method 'run' of '_contextvars.Context' objects}
+      5/1    0.000    0.000    0.001    0.001 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/threading.py:1013(run)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/base_events.py:619(_do_shutdown)
+        2    0.000    0.000    0.001    0.001 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/concurrent/futures/thread.py:254(shutdown)
+     13/4    0.000    0.000    0.001    0.000 {method 'get' of '_queue.SimpleQueue' objects}
+      4/1    0.000    0.000    0.001    0.001 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/concurrent/futures/thread.py:97(_worker)
+        3    0.000    0.000    0.001    0.000 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:931(list_sessions_for_cwd)
+        3    0.000    0.000    0.001    0.000 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:916(list_sessions_from_dir)
+        2    0.000    0.000    0.001    0.000 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:873(_load_session_infos)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/runners.py:87(run)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:720(_load_session_info_cache)
+        1    0.000    0.000    0.001    0.001 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/json/__init__.py:278(load)
+       26    0.000    0.000    0.000    0.000 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:850(load)
+       24    0.000    0.000    0.000    0.000 /Users/lavender/Documents/my-pi/agent/harness/session/manager.py:768(_build_session_info_cached)
+       26    0.000    0.000    0.000    0.000 /Users/lavender/Library/Application Support/uv/python/cpython-3.14.2-macos-aarch64-none/lib/python3.14/asyncio/threads.py:12(to_thread)
+
+

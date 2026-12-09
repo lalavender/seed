@@ -1,0 +1,63 @@
+{
+  "commit": "f437629",
+  "workload": {
+    "files": 12,
+    "total_bytes": 38100865
+  },
+  "session_median_s": {
+    "session.open_context_largest": 0.012788,
+    "session.load_context_all": 0.089127,
+    "session.list_for_cwd": 0.096237,
+    "session.list_from_dir": 0.092675,
+    "session.prepare_compaction": 0.013395
+  },
+  "markdown": {
+    "doc_bytes": 20000,
+    "step": 10,
+    "width": 80,
+    "median_s": 8.876,
+    "target_100x_s": 0.08876
+  },
+  "markdown_scenarios": {
+    "plain": {
+      "doc_bytes": 20000,
+      "baseline_s": 8.876,
+      "target_s": 0.08876
+    },
+    "punctuated": {
+      "doc_bytes": 20000,
+      "baseline_s": 8.154,
+      "target_s": 0.08154
+    },
+    "cjk": {
+      "doc_bytes": 20000,
+      "baseline_s": 16.506,
+      "target_s": 0.16506
+    },
+    "multi_block": {
+      "doc_bytes": 20000,
+      "baseline_s": 1.031,
+      "target_s": 0.12
+    },
+    "plain_styled": {
+      "doc_bytes": 20000,
+      "baseline_s": 15.608,
+      "target_s": 0.156
+    },
+    "punctuated_styled": {
+      "doc_bytes": 20000,
+      "baseline_s": 15.608,
+      "target_s": 0.16
+    },
+    "cjk_styled": {
+      "doc_bytes": 20000,
+      "baseline_s": 16.506,
+      "target_s": 0.2
+    }
+  },
+  "catalog": {
+    "cold_s": 0.10133,
+    "warm_s": 0.003562,
+    "target_warm_s": 0.02
+  }
+}
