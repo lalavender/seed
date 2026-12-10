@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"errors"
 
 	"github.com/egoist/mygo"
 
@@ -32,18 +31,35 @@ func (a *app) selectPluginTab(tab int) {
 	a.refresh()
 }
 
-// loadPlugins 异步拉取插件清单；会话尚未连接时提示稍后刷新。
+// loadPlugins 异步拉取插件清单；用工作区预览客户端，不依赖聊天会话。
 func (a *app) loadPlugins() {
 	a.plugins.StartLoad()
 	a.refresh()
-	client, ok := a.pluginClient()
-	if !ok {
+	a.previewError = nil
+	a.invalidateCommands()
+	a.withPluginClient(func(client session.Client) {
+		a.loadPluginsFrom(client)
+	})
+}
+
+// loadPluginsFrom 用指定客户端读取清单并更新插件页。
+func (a *app) loadPluginsFrom(client session.Client) {
+	if a.win == nil {
+		list, err := client.Plugins(context.Background())
+		if err != nil {
+			a.dropPreview(client)
+			a.plugins.Fail(err)
+		} else {
+			a.setPluginList(list)
+		}
+		a.refresh()
 		return
 	}
 	go func() {
 		list, err := client.Plugins(context.Background())
 		a.update(func() {
 			if err != nil {
+				a.dropPreview(client)
 				a.plugins.Fail(err)
 			} else {
 				a.setPluginList(list)
@@ -53,15 +69,26 @@ func (a *app) loadPlugins() {
 	}()
 }
 
-// pluginClient 返回当前会话的客户端；未连接时把错误写进插件页。
-func (a *app) pluginClient() (session.Client, bool) {
-	c := a.current()
-	if c == nil || c.client == nil {
-		a.plugins.Fail(errors.New("会话尚未连接，请稍后刷新"))
-		a.refresh()
-		return nil, false
+// withPluginClient 等待工作区预览客户端就绪后执行插件操作。
+func (a *app) withPluginClient(action func(session.Client)) {
+	a.ensurePreview(a.currentWorkspace(), func(client session.Client, err error) {
+		if err != nil {
+			a.plugins.Fail(err)
+			a.refresh()
+			return
+		}
+		action(client)
+	})
+}
+
+// invalidateCommands 让会话在下次输入斜杠时重新读取技能命令。
+func (a *app) invalidateCommands() {
+	if a.pending != nil {
+		a.pending.commandsLoaded = false
 	}
-	return c.client, true
+	for _, c := range a.chats {
+		c.commandsLoaded = false
+	}
 }
 
 // setPluginList 把会话层清单投影为插件页状态。
@@ -94,23 +121,22 @@ func (a *app) setPluginList(list session.PluginList) {
 
 // setPluginEnabled 启用或禁用资源，失败时保留旧清单并显示错误。
 func (a *app) setPluginEnabled(kind session.PluginKind, path string, enabled bool) {
-	client, ok := a.pluginClient()
-	if !ok {
-		return
-	}
 	a.plugins.StartLoad()
 	a.refresh()
-	go func() {
-		list, err := client.SetPluginEnabled(context.Background(), kind, path, enabled)
-		a.update(func() {
-			if err != nil {
-				a.plugins.Fail(err)
-			} else {
-				a.setPluginList(list)
-			}
-			a.refresh()
-		})
-	}()
+	a.withPluginClient(func(client session.Client) {
+		go func() {
+			list, err := client.SetPluginEnabled(context.Background(), kind, path, enabled)
+			a.update(func() {
+				if err != nil {
+					a.plugins.Fail(err)
+				} else {
+					a.invalidateCommands()
+					a.setPluginList(list)
+				}
+				a.refresh()
+			})
+		}()
+	})
 }
 
 // deletePlugin 确认后删除技能或扩展。
@@ -131,23 +157,22 @@ func (a *app) deletePlugin(kind session.PluginKind, path, name string) {
 	if err != nil || result.Button != 1 {
 		return
 	}
-	client, ok := a.pluginClient()
-	if !ok {
-		return
-	}
 	a.plugins.StartLoad()
 	a.refresh()
-	go func() {
-		list, err := client.DeletePlugin(context.Background(), kind, path)
-		a.update(func() {
-			if err != nil {
-				a.plugins.Fail(err)
-			} else {
-				a.setPluginList(list)
-			}
-			a.refresh()
-		})
-	}()
+	a.withPluginClient(func(client session.Client) {
+		go func() {
+			list, err := client.DeletePlugin(context.Background(), kind, path)
+			a.update(func() {
+				if err != nil {
+					a.plugins.Fail(err)
+				} else {
+					a.invalidateCommands()
+					a.setPluginList(list)
+				}
+				a.refresh()
+			})
+		}()
+	})
 }
 
 // addSkill 选择全局/项目范围与技能文件夹，再复制到对应技能目录。
@@ -177,22 +202,21 @@ func (a *app) addSkill() {
 	if err != nil || len(paths) == 0 {
 		return
 	}
-	client, ok := a.pluginClient()
-	if !ok {
-		return
-	}
 	a.plugins.StartLoad()
 	a.refresh()
-	go func() {
-		list, err := client.AddSkill(context.Background(), scope, paths[0])
-		a.update(func() {
-			if err != nil {
-				a.plugins.Fail(err)
-			} else {
-				a.plugins.SelectTab(int(plugins.TabSkills))
-				a.setPluginList(list)
-			}
-			a.refresh()
-		})
-	}()
+	a.withPluginClient(func(client session.Client) {
+		go func() {
+			list, err := client.AddSkill(context.Background(), scope, paths[0])
+			a.update(func() {
+				if err != nil {
+					a.plugins.Fail(err)
+				} else {
+					a.invalidateCommands()
+					a.plugins.SelectTab(int(plugins.TabSkills))
+					a.setPluginList(list)
+				}
+				a.refresh()
+			})
+		}()
+	})
 }

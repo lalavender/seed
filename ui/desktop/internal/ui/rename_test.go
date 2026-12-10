@@ -118,6 +118,18 @@ func (r *renameStub) DeletePlugin(context.Context, session.PluginKind, string) (
 func (r *renameStub) AddSkill(context.Context, string, string) (session.PluginList, error) {
 	return session.PluginList{}, r.err
 }
+func (r *renameStub) GetModelCatalog(context.Context) (session.ModelCatalog, error) {
+	return session.ModelCatalog{}, r.err
+}
+func (r *renameStub) SaveCustomModel(context.Context, session.CustomProviderInput) (session.ModelCatalog, error) {
+	return session.ModelCatalog{}, r.err
+}
+func (r *renameStub) DeleteCustomProvider(context.Context, string) (session.ModelCatalog, error) {
+	return session.ModelCatalog{}, r.err
+}
+func (r *renameStub) TestModel(context.Context, string, string) (session.ModelTestResult, error) {
+	return session.ModelTestResult{}, r.err
+}
 
 func TestRenameSessionSendsToClient(t *testing.T) {
 	a := &app{side: sidebar.New()}

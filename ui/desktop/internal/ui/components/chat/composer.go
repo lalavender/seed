@@ -13,29 +13,50 @@ import (
 	"seed-desktop/internal/session"
 )
 
-// thinkingLevels 是思考强度档位，与 seed 的 ModelThinkingLevel 一致。
-var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
-
 // Composer 渲染输入卡片、工具条、发送/停止与下方上下文行。
 func Composer(c *myui.Context, m components.Model) {
 	p := m.Palette
-	myui.Column(c).Padding(10, 24, 8, 24).Gap(8).Children(func() {
-		if m.Current.Slash != nil {
-			if m.Actions.EnsureCommands != nil {
-				m.Actions.EnsureCommands()
+	var slashCommands []session.Command
+	if m.Current.Slash != nil {
+		if m.Actions.EnsureCommands != nil {
+			m.Actions.EnsureCommands()
+		}
+		slashCommands = slashMatches(m)
+	}
+	hasTop := len(slashCommands) > 0 || m.Current.Slash == nil && m.Current.Mention != nil ||
+		m.Current.Latest || len(m.Current.Queued) > 0
+	myui.Column(c).Padding(10, 24, 8, 24).Children(func() {
+		// 顶部候选区始终占同一个子节点位置；否则候选出现时输入框会重建，光标跳到末尾。
+		top := myui.Column(c)
+		top.Children(func() {
+			first := true
+			separate := func() {
+				if !first {
+					myui.Box(c).Height(8)
+				}
+				first = false
 			}
-			if matches := slashMatches(m); len(matches) > 0 {
-				slashPalette(c, m, matches)
+			if m.Current.Slash != nil {
+				if len(slashCommands) > 0 {
+					separate()
+					slashPalette(c, m, slashCommands)
+				}
+			} else if m.Current.Mention != nil {
+				separate()
+				mentionPalette(c, m)
 			}
-		} else if m.Current.Mention != nil {
-			mentionPalette(c, m)
-		}
-		if m.Current.Latest {
-			latestButton(c, m)
-		}
-		if len(m.Current.Queued) > 0 {
-			queuedStrip(c, m)
-		}
+			if m.Current.Latest {
+				separate()
+				latestButton(c, m)
+			}
+			if len(m.Current.Queued) > 0 {
+				separate()
+				queuedStrip(c, m)
+			}
+			if hasTop {
+				myui.Box(c).Height(8)
+			}
+		})
 		card := components.ContentColumn(c).Background(p.Surface()).Radius(12).
 			Border(1, p.Border())
 		card.Children(func() {
@@ -57,6 +78,9 @@ func Composer(c *myui.Context, m components.Model) {
 				return m.Actions.PasteImage()
 			})
 			start, end := in.TextSelection()
+			if m.Actions.SetCursor != nil && end != m.Current.Cursor {
+				m.Actions.SetCursor(end)
+			}
 			atStart := start == 0 && end == 0
 			in.OnTextKey(func(k myui.TextKey) bool {
 				// 停止中不提交 Enter 或 Cmd/Ctrl+Enter，草稿留在输入框；Shift+Enter 仍可换行。
@@ -165,13 +189,13 @@ func draftText(draft *string) string {
 	return *draft
 }
 
-// slashQuery 返回斜杠输入的前缀查询；非斜杠或已输入参数时 active 为 false。
+// slashQuery 返回光标前斜杠输入的查询；非斜杠或已输入参数时 active 为 false。
 func slashQuery(m components.Model) (string, bool) {
 	draft := m.Current.Draft
 	if draft == nil {
 		return "", false
 	}
-	return components.SlashQuery(*draft)
+	return components.SlashQueryAt(*draft, m.Current.Cursor)
 }
 
 // slashMatches 返回与输入开头斜杠片段匹配的命令。
@@ -455,7 +479,7 @@ func modelButton(c *myui.Context, m components.Model) {
 func thinkingControl(c *myui.Context, m components.Model) {
 	p := m.Palette
 	index := 0
-	for i, level := range thinkingLevels {
+	for i, level := range session.ThinkingLevels {
 		if level == m.Current.ThinkingLevel {
 			index = i
 			break
@@ -464,12 +488,12 @@ func thinkingControl(c *myui.Context, m components.Model) {
 	value := float64(index)
 	group := myui.Row(c).Gap(6).AlignItems(myui.Center).Tooltip("思考强度")
 	group.Children(func() {
-		components.Micro(c, strings.ToUpper(thinkingLevels[index]), p.Muted())
-		slider := myui.SliderBase(c, &value, 0, float64(len(thinkingLevels)-1)).
+		components.Micro(c, strings.ToUpper(session.ThinkingLevels[index]), p.Muted())
+		slider := myui.SliderBase(c, &value, 0, float64(len(session.ThinkingLevels)-1)).
 			Step(1).Width(72).Height(18)
 		slider.Draw(func(painter *myui.Painter, r myui.Rect) {
 			cy := r.Y + r.H/2
-			span := float32(len(thinkingLevels) - 1)
+			span := float32(len(session.ThinkingLevels) - 1)
 			frac := float32(value) / span
 			painter.Fill(myui.Rect{X: r.X, Y: cy - 1, W: r.W, H: 2}, p.Border(), 1)
 			painter.Fill(myui.Rect{X: r.X, Y: cy - 1, W: r.W * frac, H: 2}, p.Accent(), 1)
@@ -484,10 +508,10 @@ func thinkingControl(c *myui.Context, m components.Model) {
 			if next < 0 {
 				next = 0
 			}
-			if next >= len(thinkingLevels) {
-				next = len(thinkingLevels) - 1
+			if next >= len(session.ThinkingLevels) {
+				next = len(session.ThinkingLevels) - 1
 			}
-			m.Actions.SetThinking(thinkingLevels[next])
+			m.Actions.SetThinking(session.ThinkingLevels[next])
 		}
 	})
 }
@@ -497,6 +521,7 @@ func metaRow(c *myui.Context, m components.Model) {
 	p := m.Palette
 	meta := components.ContentColumn(c)
 	meta.Children(func() {
+		myui.Box(c).Height(8).FillWidth()
 		myui.Row(c).FillWidth().Gap(16).AlignItems(myui.Center).Children(func() {
 			if !m.Current.Compact {
 				myui.Row(c).Gap(5).AlignItems(myui.Center).Children(func() {

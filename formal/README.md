@@ -3,22 +3,8 @@
 工具：TLA+ / TLC 2.16（`tools/tla/tla2tools.jar`，来自
 `https://tla.msr-inria.inria.fr/tlatoolbox/dist/tla2tools.jar`）。
 
-```bash
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/session/SessionTree.cfg formal/session/SessionTree.tla
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/file_queue/FileQueue.cfg formal/file_queue/FileQueue.tla
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/rpc/RpcLifecycle.cfg formal/rpc/RpcLifecycle.tla
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/rpc/RpcLifecycleBuggy.cfg formal/rpc/RpcLifecycleBuggy.tla
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/session/SessionTreeBuggy.cfg formal/session/SessionTreeBuggy.tla
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/file_queue/FileQueueBuggy.cfg formal/file_queue/FileQueueBuggy.tla
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/rpc/RpcLifecycleDropPending.cfg formal/rpc/RpcLifecycleDropPending.tla
-```
+通过模型与变异体由对应的项目内 skill 运行；脚本负责 `-workers 1`、临时 `-metadir`
+和变异体断言，避免在仓库留下 `states/`。入口见文末“对应的项目内 skill”。
 
 模型与代码的对应：
 

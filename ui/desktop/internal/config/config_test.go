@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -81,5 +82,35 @@ func TestLoadMissingAndCorrupt(t *testing.T) {
 	}
 	if got := corrupt.Load(); got.Desktop.Font != "" || len(got.Default) != 0 {
 		t.Fatalf("损坏文件应返回零值：%+v", got)
+	}
+}
+
+func TestLoadFallsBackToLegacyPath(t *testing.T) {
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, "legacy.json")
+	if err := (Store{Path: legacy}).Save(Settings{
+		Desktop: DesktopSettings{Font: "旧字体"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	store := Store{Path: filepath.Join(dir, "desktop.json"), LegacyPath: legacy}
+	if got := store.Load(); got.Desktop.Font != "旧字体" {
+		t.Fatalf("旧路径未回退：%+v", got.Desktop)
+	}
+	if err := store.SaveDesktop(DesktopSettings{Font: "新字体"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(store.Path); err != nil {
+		t.Fatalf("保存应写入新路径：%v", err)
+	}
+	if got := store.Load(); got.Desktop.Font != "新字体" {
+		t.Fatalf("新路径未生效：%+v", got.Desktop)
+	}
+}
+
+func TestDefaultUsesSeedDirectory(t *testing.T) {
+	store := Default()
+	if !strings.HasSuffix(store.Path, filepath.Join(".seed", "desktop.json")) {
+		t.Fatalf("默认配置路径 = %q", store.Path)
 	}
 }

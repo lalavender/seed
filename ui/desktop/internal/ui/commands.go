@@ -40,7 +40,7 @@ func mergeCommands(server []session.Command) []session.Command {
 }
 
 // extensionCommand 报告文本是否为纯扩展命令：这类命令由 seed 扩展直接处理，
-// 不启动模型回合，因此生成中也可发送。
+// 不启动模型回合。空闲时立即发送，生成中与普通消息一样进入本地队列。
 func extensionCommand(c *chat, text string) bool {
 	name, _ := splitSlashCommand(text)
 	if name == "" {

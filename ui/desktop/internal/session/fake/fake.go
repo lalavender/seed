@@ -30,6 +30,7 @@ type Client struct {
 	events   []domain.Event
 	snapshot session.Snapshot
 	plugins  session.PluginList
+	catalog  session.ModelCatalog
 	delay    time.Duration
 
 	mu         sync.Mutex
@@ -64,6 +65,7 @@ func newWithEvents(events []domain.Event, delay time.Duration) *Client {
 		events:   events,
 		snapshot: builtinSnapshot(),
 		plugins:  builtinPlugins(),
+		catalog:  builtinModelCatalog(),
 		delay:    delay,
 		out:      make(chan domain.Event),
 		done:     make(chan struct{}),
@@ -463,6 +465,191 @@ func (c *Client) AddSkill(ctx context.Context, scope, sourcePath string) (sessio
 	return clonePlugins(c.plugins), nil
 }
 
+// GetModelCatalog 返回内置目录与用户已经保存的自定义供应商。
+func (c *Client) GetModelCatalog(ctx context.Context) (session.ModelCatalog, error) {
+	if err := ctx.Err(); err != nil {
+		return session.ModelCatalog{}, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return session.ModelCatalog{}, errors.New("fake：客户端已关闭")
+	}
+	return cloneModelCatalog(c.catalog), nil
+}
+
+// SaveCustomModel 更新内存目录里的一个自定义模型；留空的 API key 沿用已保存值。
+func (c *Client) SaveCustomModel(ctx context.Context, input session.CustomProviderInput) (session.ModelCatalog, error) {
+	if err := ctx.Err(); err != nil {
+		return session.ModelCatalog{}, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return session.ModelCatalog{}, errors.New("fake：客户端已关闭")
+	}
+	if input.ID == "" || len(input.Models) == 0 {
+		return session.ModelCatalog{}, errors.New("fake：缺少供应商或模型")
+	}
+	index := -1
+	for i := range c.catalog.Custom {
+		if c.catalog.Custom[i].ID == input.ID {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		c.catalog.Custom = append(c.catalog.Custom, session.CustomProviderInfo{ID: input.ID})
+		index = len(c.catalog.Custom) - 1
+	}
+	provider := &c.catalog.Custom[index]
+	provider.Name = input.Name
+	provider.BaseURL = input.BaseURL
+	provider.API = input.API
+	provider.BuiltIn = false
+	if input.APIKey != "" {
+		provider.HasAPIKey = true
+	}
+	builtIn := false
+	for _, info := range c.catalog.Providers {
+		if info.ID == provider.ID {
+			builtIn = info.BuiltIn
+			break
+		}
+	}
+	for _, model := range input.Models {
+		if model.ID == "" {
+			return session.ModelCatalog{}, errors.New("fake：缺少模型 ID")
+		}
+		upsertCustomModel(&provider.Models, model)
+		upsertModelInfo(&c.catalog.Models, session.ModelInfo{
+			Provider:      provider.ID,
+			ProviderName:  provider.Name,
+			ID:            model.ID,
+			Name:          model.Name,
+			API:           provider.API,
+			BuiltIn:       builtIn,
+			Configured:    provider.HasAPIKey,
+			Reasoning:     model.Reasoning,
+			Input:         append([]string(nil), model.Input...),
+			ContextWindow: model.ContextWindow,
+			MaxTokens:     model.MaxTokens,
+		})
+	}
+	upsertProviderInfo(&c.catalog.Providers, session.ProviderInfo{
+		ID:         provider.ID,
+		Name:       provider.Name,
+		BuiltIn:    builtIn,
+		Configured: provider.HasAPIKey,
+		Source:     "custom",
+	})
+	return cloneModelCatalog(c.catalog), nil
+}
+
+// DeleteCustomProvider 从内存目录移除供应商及其模型。
+func (c *Client) DeleteCustomProvider(ctx context.Context, providerID string) (session.ModelCatalog, error) {
+	if err := ctx.Err(); err != nil {
+		return session.ModelCatalog{}, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return session.ModelCatalog{}, errors.New("fake：客户端已关闭")
+	}
+	found := false
+	kept := c.catalog.Custom[:0]
+	for _, provider := range c.catalog.Custom {
+		if provider.ID == providerID {
+			found = true
+			continue
+		}
+		kept = append(kept, provider)
+	}
+	c.catalog.Custom = kept
+	providers := c.catalog.Providers[:0]
+	for _, provider := range c.catalog.Providers {
+		if provider.ID == providerID && !provider.BuiltIn {
+			continue
+		}
+		providers = append(providers, provider)
+	}
+	c.catalog.Providers = providers
+	models := c.catalog.Models[:0]
+	for _, model := range c.catalog.Models {
+		if model.Provider == providerID && !model.BuiltIn {
+			continue
+		}
+		models = append(models, model)
+	}
+	c.catalog.Models = models
+	if !found {
+		return session.ModelCatalog{}, errors.New("fake：找不到要删除的自定义供应商")
+	}
+	return cloneModelCatalog(c.catalog), nil
+}
+
+// TestModel 返回固定结果；模型 ID 含 fail 时模拟连接失败。
+func (c *Client) TestModel(ctx context.Context, provider, modelID string) (session.ModelTestResult, error) {
+	if err := ctx.Err(); err != nil {
+		return session.ModelTestResult{}, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return session.ModelTestResult{}, errors.New("fake：客户端已关闭")
+	}
+	found := false
+	configured := false
+	for _, model := range c.catalog.Models {
+		if model.Provider == provider && model.ID == modelID {
+			found = true
+			configured = model.Configured
+			break
+		}
+	}
+	if !found {
+		for _, custom := range c.catalog.Custom {
+			if custom.ID != provider {
+				continue
+			}
+			for _, model := range custom.Models {
+				if model.ID == modelID {
+					found = true
+					configured = custom.HasAPIKey
+					break
+				}
+			}
+		}
+	}
+	if !found {
+		return session.ModelTestResult{
+			OK:        false,
+			Error:     "找不到模型",
+			LatencyMS: 5,
+		}, nil
+	}
+	if !configured {
+		return session.ModelTestResult{
+			OK:        false,
+			Error:     "供应商未配置凭据",
+			LatencyMS: 5,
+		}, nil
+	}
+	if strings.Contains(modelID, "fail") {
+		return session.ModelTestResult{
+			OK:        false,
+			Error:     "连接失败：凭据无效",
+			LatencyMS: 42,
+		}, nil
+	}
+	return session.ModelTestResult{
+		OK:        true,
+		Message:   "连接成功",
+		Text:      "fake: " + provider + "/" + modelID,
+		LatencyMS: 12,
+	}, nil
+}
+
 // Events 返回事件通道。
 func (c *Client) Events() <-chan domain.Event {
 	return c.out
@@ -580,6 +767,92 @@ func clonePlugins(list session.PluginList) session.PluginList {
 	return session.PluginList{
 		Skills:     append([]session.PluginSkill(nil), list.Skills...),
 		Extensions: append([]session.PluginExtension(nil), list.Extensions...),
+	}
+}
+
+// cloneModelCatalog 复制模型目录，避免界面改动 fake 内部状态。
+func cloneModelCatalog(catalog session.ModelCatalog) session.ModelCatalog {
+	clone := session.ModelCatalog{
+		Models:    append([]session.ModelInfo(nil), catalog.Models...),
+		Providers: append([]session.ProviderInfo(nil), catalog.Providers...),
+		Custom:    make([]session.CustomProviderInfo, 0, len(catalog.Custom)),
+		Error:     catalog.Error,
+	}
+	for _, provider := range catalog.Custom {
+		item := provider
+		item.Models = append([]session.CustomModelInfo(nil), provider.Models...)
+		clone.Custom = append(clone.Custom, item)
+	}
+	return clone
+}
+
+// upsertCustomModel 按模型 ID 更新或追加一个自定义模型。
+func upsertCustomModel(models *[]session.CustomModelInfo, model session.CustomModelInfo) {
+	for i := range *models {
+		if (*models)[i].ID == model.ID {
+			(*models)[i] = model
+			return
+		}
+	}
+	*models = append(*models, model)
+}
+
+// upsertModelInfo 按供应商与模型 ID 更新或追加一条模型记录。
+func upsertModelInfo(models *[]session.ModelInfo, model session.ModelInfo) {
+	for i := range *models {
+		if (*models)[i].Provider == model.Provider && (*models)[i].ID == model.ID {
+			(*models)[i] = model
+			return
+		}
+	}
+	*models = append(*models, model)
+}
+
+// upsertProviderInfo 按供应商 ID 更新或追加一条供应商记录。
+func upsertProviderInfo(providers *[]session.ProviderInfo, provider session.ProviderInfo) {
+	for i := range *providers {
+		if (*providers)[i].ID == provider.ID {
+			(*providers)[i] = provider
+			return
+		}
+	}
+	*providers = append(*providers, provider)
+}
+
+// builtinModelCatalog 是预览与测试用的模型目录。
+func builtinModelCatalog() session.ModelCatalog {
+	return session.ModelCatalog{
+		Models: []session.ModelInfo{
+			{
+				Provider: "anthropic", ProviderName: "Anthropic", ID: "claude-sonnet-4-5",
+				Name: "Sonnet 4.5", API: "anthropic-messages", BuiltIn: true, Configured: true,
+				Reasoning: true, Input: []string{"text", "image"}, ContextWindow: 200000, MaxTokens: 64000,
+			},
+			{
+				Provider: "openai", ProviderName: "OpenAI", ID: "gpt-5.1",
+				Name: "GPT-5.1", API: "openai-responses", BuiltIn: true, Configured: false,
+				Reasoning: true, Input: []string{"text", "image"}, ContextWindow: 400000, MaxTokens: 128000,
+			},
+			{
+				Provider: "my-provider", ProviderName: "My Provider", ID: "my-model",
+				Name: "My Model", API: "openai-completions", BuiltIn: false, Configured: true,
+				ContextWindow: 128000, MaxTokens: 8192,
+			},
+		},
+		Providers: []session.ProviderInfo{
+			{ID: "anthropic", Name: "Anthropic", BuiltIn: true, Configured: true, Source: "oauth", Label: "Claude 订阅"},
+			{ID: "openai", Name: "OpenAI", BuiltIn: true, Configured: false, Source: "env"},
+			{ID: "my-provider", Name: "My Provider", BuiltIn: false, Configured: true, Source: "custom"},
+		},
+		Custom: []session.CustomProviderInfo{
+			{
+				ID: "my-provider", Name: "My Provider", BaseURL: "https://example.com/v1",
+				API: "openai-completions", HasAPIKey: true,
+				Models: []session.CustomModelInfo{
+					{ID: "my-model", Name: "My Model", ContextWindow: 128000, MaxTokens: 8192},
+				},
+			},
+		},
 	}
 }
 

@@ -87,6 +87,37 @@ func TestSlashDismissAndReopen(t *testing.T) {
 	}
 }
 
+func TestSlashQueryAfterContentPreservesPrefix(t *testing.T) {
+	a, c := newSlashChat()
+	c.draft = "先写点东西 /re"
+	if view := a.slashView(c); view == nil {
+		t.Fatal("内容后的斜杠应显示候选")
+	}
+	if text := a.pickSlash(c, c.draft); text != "先写点东西 /review " || c.draft != text {
+		t.Fatalf("补全应保留斜杠前内容：text=%q draft=%q", text, c.draft)
+	}
+}
+
+func TestSlashQueryAtLineStart(t *testing.T) {
+	a, c := newSlashChat()
+	c.draft = "第一行\n/s"
+	if view := a.slashView(c); view == nil {
+		t.Fatal("行首斜杠应显示候选")
+	}
+	if text := a.pickSlash(c, c.draft); text != "第一行\n/session " {
+		t.Fatalf("行首斜杠补全不符：%q", text)
+	}
+}
+
+func TestInsertSlashCommandPreservesDraft(t *testing.T) {
+	a, c := newSlashChat()
+	c.draft = "先写点东西 /re"
+	a.insertCommand(c, "review")
+	if c.draft != "先写点东西 /review " {
+		t.Fatalf("点击候选应保留斜杠前内容：%q", c.draft)
+	}
+}
+
 func TestSlashViewResetsWhenInactive(t *testing.T) {
 	a, c := newSlashChat()
 	a.moveSlash(c, "/", 1)
@@ -117,5 +148,54 @@ func TestSlashCommandDocOpensPanel(t *testing.T) {
 	view := panelui.ViewOf(&c.panel, dir, 0, 0, false, a)
 	if view == nil || !view.File || view.FilePath != path {
 		t.Fatalf("技能文档未在面板打开：%+v", view)
+	}
+}
+
+// 输入框已有内容、光标在开头斜杠后时，候选仍应触发，补全不能吞掉后面的内容。
+func TestSlashQueryAtCursorPreservesTrailingContent(t *testing.T) {
+	a, c := newSlashChat()
+	c.draft = "/先写点东西"
+	c.cursor = 1
+	if view := a.slashView(c); view == nil {
+		t.Fatal("光标在开头斜杠后应显示候选")
+	}
+	if text := a.pickSlash(c, c.draft); text != "/compact 先写点东西" || c.draft != text {
+		t.Fatalf("补全应保留斜杠后的内容：text=%q draft=%q", text, c.draft)
+	}
+}
+
+// 输入框已有内容、光标在末尾输入斜杠时，补全应把命令放到开头，内容变成参数。
+func TestSlashQueryAtEndOfContentPrependsCommand(t *testing.T) {
+	a, c := newSlashChat()
+	c.draft = "先写点东西/"
+	c.cursor = len([]rune(c.draft))
+	if view := a.slashView(c); view == nil {
+		t.Fatal("末尾斜杠应显示候选")
+	}
+	if text := a.pickSlash(c, c.draft); text != "/compact 先写点东西" || c.draft != text {
+		t.Fatalf("补全应把命令放到开头：text=%q draft=%q", text, c.draft)
+	}
+}
+
+// 末尾斜杠出现在 URL 或路径里时不应触发候选。
+func TestSlashQueryAtEndOfURLDoesNotTrigger(t *testing.T) {
+	a, c := newSlashChat()
+	for _, draft := range []string{"https://example.com/", "src/main/"} {
+		c.draft = draft
+		c.cursor = len([]rune(draft))
+		if view := a.slashView(c); view != nil {
+			t.Fatalf("%q 不应显示候选：%+v", draft, view)
+		}
+	}
+}
+
+// 点击候选补全末尾斜杠时，命令同样放到开头。
+func TestInsertSlashCommandAtEndPrepends(t *testing.T) {
+	a, c := newSlashChat()
+	c.draft = "先写点东西/"
+	c.cursor = len([]rune(c.draft))
+	a.insertCommand(c, "review")
+	if c.draft != "/review 先写点东西" {
+		t.Fatalf("点击补全应把命令放到开头：%q", c.draft)
 	}
 }

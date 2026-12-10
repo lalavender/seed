@@ -21,6 +21,9 @@ node_modules/
 /runtime/
 /build/
 
+# TLC 默认元数据目录；脚本必须使用临时 -metadir。
+/states/
+
 /ui/desktop/build/
 /ui/desktop/resources/*/seed-runtime/
 /artifacts/

@@ -104,11 +104,17 @@ func (a *app) startPending(workspace string) {
 	}
 	if cur := a.current(); cur != nil && cur.workspace == workspace &&
 		len(cur.state.Blocks) == 0 && !a.busy(cur) {
+		if !a.previewLoading && (len(cur.models) == 0 || !cur.commandsLoaded) {
+			a.previewError = nil
+			a.loadDraftPreview(cur)
+		}
 		a.refresh()
 		return
 	}
 	a.dropPending()
 	a.pending = a.newDraftChat(workspace)
+	a.previewError = nil
+	a.loadDraftPreview(a.pending)
 	a.refresh()
 }
 

@@ -21,21 +21,37 @@ func TestSlashMatches(t *testing.T) {
 		{Name: "skill:pdf"},
 		{Name: "summarize"},
 	}
-	m := components.Model{Current: components.SessionView{Draft: draftPtr("/"), Commands: commands}}
+	m := components.Model{Current: components.SessionView{Draft: draftPtr("/"), Cursor: 1, Commands: commands}}
+	setDraft := func(value string) {
+		m.Current.Draft = draftPtr(value)
+		m.Current.Cursor = len([]rune(value))
+	}
 	if got := slashMatches(m); len(got) != 3 {
 		t.Fatalf("斜杠应返回全部命令：%v", got)
 	}
-	m.Current.Draft = draftPtr("/re")
+	setDraft("/re")
 	if got := slashMatches(m); len(got) != 1 || got[0].Name != "review" {
 		t.Fatalf("前缀过滤不符：%v", got)
 	}
-	m.Current.Draft = draftPtr("/re 参数")
+	setDraft("/re 参数")
 	if got := slashMatches(m); got != nil {
 		t.Fatalf("带参数时应隐藏候选：%v", got)
 	}
-	m.Current.Draft = draftPtr("普通文本")
+	setDraft("普通文本")
 	if got := slashMatches(m); got != nil {
 		t.Fatalf("非斜杠输入不应显示候选：%v", got)
+	}
+	setDraft("帮我总结 /re")
+	if got := slashMatches(m); len(got) != 1 || got[0].Name != "review" {
+		t.Fatalf("内容后的斜杠应触发候选：%v", got)
+	}
+	setDraft("帮我总结 /re 参数")
+	if got := slashMatches(m); got != nil {
+		t.Fatalf("内容后的带参数斜杠应隐藏候选：%v", got)
+	}
+	setDraft("http://")
+	if got := slashMatches(m); got != nil {
+		t.Fatalf("URL 中的斜杠不应触发候选：%v", got)
 	}
 }
 
@@ -458,11 +474,16 @@ func TestComposerTurnShortcuts(t *testing.T) {
 }
 
 func slashModel(draft *string, commands []session.Command, selected *int, list *myui.ListState, actions components.Actions) components.Model {
+	cursor := 0
+	if draft != nil {
+		cursor = len([]rune(*draft))
+	}
 	return components.Model{
 		Palette:     components.NewPalette(myui.LightTheme()),
 		ModelLabels: []string{"模型"},
 		Current: components.SessionView{
 			Draft:    draft,
+			Cursor:   cursor,
 			Commands: commands,
 			Slash:    &components.SlashView{Selected: selected, List: list},
 		},
@@ -523,6 +544,8 @@ func TestComposerSlashEnterCompletes(t *testing.T) {
 	if sent != "" || draft != "/session " {
 		t.Fatalf("Enter 只应补全选中命令：sent=%q draft=%q", sent, draft)
 	}
+	m.Current.Cursor = len([]rune(draft))
+	tt.Frame()
 	tt.Key(0, myui.KeyEnter)
 	if sent != "/session " || draft != "" {
 		t.Fatalf("再次 Enter 应发送补全后的命令：sent=%q draft=%q", sent, draft)
@@ -715,5 +738,73 @@ func TestComposerQueuedStripHintWhenOverflow(t *testing.T) {
 	}, 800, 500)
 	if !tt.HasText("共 6 条 · 滚轮查看") {
 		t.Fatalf("超过一屏时应提示滚动查看：%v", tt.Texts())
+	}
+}
+
+// 输入框已有内容、光标移到开头后输入斜杠，候选仍应出现。
+func TestComposerSlashAtCursorWithContent(t *testing.T) {
+	draft := "hello"
+	cursor := 0
+	commands := []session.Command{{Name: "review", Description: "审查改动"}}
+	selected := 0
+	model := func() components.Model {
+		return components.Model{
+			Palette:     components.NewPalette(myui.LightTheme()),
+			ModelLabels: []string{"模型"},
+			Current: components.SessionView{
+				Draft:    &draft,
+				Cursor:   cursor,
+				Commands: commands,
+				Slash:    &components.SlashView{Selected: &selected, List: &myui.ListState{}},
+			},
+			Actions: components.Actions{
+				EnsureCommands: func() {},
+				SetCursor:      func(pos int) { cursor = pos },
+			},
+		}
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, model())
+	}, 800, 500)
+	tt.Key(0, myui.KeyHome)
+	tt.Frame()
+	tt.Type("/")
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("review") {
+		t.Fatalf("光标在开头斜杠后应显示候选：%v", tt.Texts())
+	}
+}
+
+// 输入框已有内容、光标在末尾输入斜杠，候选仍应出现。
+func TestComposerSlashAfterContentAtEnd(t *testing.T) {
+	draft := "hello"
+	cursor := len([]rune(draft))
+	commands := []session.Command{{Name: "review", Description: "审查改动"}}
+	selected := 0
+	model := func() components.Model {
+		return components.Model{
+			Palette:     components.NewPalette(myui.LightTheme()),
+			ModelLabels: []string{"模型"},
+			Current: components.SessionView{
+				Draft:    &draft,
+				Cursor:   cursor,
+				Commands: commands,
+				Slash:    &components.SlashView{Selected: &selected, List: &myui.ListState{}},
+			},
+			Actions: components.Actions{
+				EnsureCommands: func() {},
+				SetCursor:      func(pos int) { cursor = pos },
+			},
+		}
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Composer(c, model())
+	}, 800, 500)
+	tt.Type("/")
+	tt.Frame()
+	tt.Frame()
+	if !tt.HasText("review") {
+		t.Fatalf("末尾斜杠应显示候选：%v", tt.Texts())
 	}
 }

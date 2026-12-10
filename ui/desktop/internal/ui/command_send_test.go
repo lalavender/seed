@@ -25,8 +25,26 @@ func busyChatWithStub(t *testing.T) (*app, *chat, *renameStub) {
 	return a, c, stub
 }
 
-func TestSendExtensionCommandWhileBusy(t *testing.T) {
+func TestSendExtensionCommandQueuesWhileBusy(t *testing.T) {
 	a, c, stub := busyChatWithStub(t)
+	c.draft = "/goal-clear"
+	a.send(c, "/goal-clear")
+	if len(c.queued) != 1 || c.queued[0].text != "/goal-clear" {
+		t.Fatalf("生成中扩展命令应进入本地队列：%+v", c.queued)
+	}
+	select {
+	case got := <-stub.prompts:
+		t.Fatalf("生成中扩展命令不应立即发送：%q", got)
+	case <-time.After(50 * time.Millisecond):
+	}
+	if c.draft != "" {
+		t.Fatalf("排入后草稿应清空：%q", c.draft)
+	}
+}
+
+func TestSendExtensionCommandWhileIdleSends(t *testing.T) {
+	a, c, stub := busyChatWithStub(t)
+	c.waiting = false
 	c.draft = "/goal-clear"
 	a.send(c, "/goal-clear")
 	select {
@@ -35,10 +53,10 @@ func TestSendExtensionCommandWhileBusy(t *testing.T) {
 			t.Fatalf("提示词 = %q", got)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("生成中扩展命令应被发送")
+		t.Fatal("空闲时扩展命令应立即发送")
 	}
-	if c.draft != "" {
-		t.Fatalf("发送后草稿应清空：%q", c.draft)
+	if len(c.queued) != 0 {
+		t.Fatalf("空闲发送不应排队：%+v", c.queued)
 	}
 }
 
@@ -287,5 +305,24 @@ func TestSendQueuedBusySteersOne(t *testing.T) {
 	}
 	if len(c.queued) != 1 || c.queued[0].text != "第一条" {
 		t.Fatalf("立即发送应只移除选中项：%+v", c.queued)
+	}
+}
+
+// 排队中的扩展命令在回合结束后作为提示词发送，由 seed 扩展处理。
+func TestFinishQueuedSendsSlashCommand(t *testing.T) {
+	a, c, stub := busyChatWithStub(t)
+	c.waiting = false
+	c.queued = []queuedMessage{{text: "/goal-clear"}}
+	a.finishQueued(c)
+	select {
+	case got := <-stub.prompts:
+		if got != "/goal-clear" {
+			t.Fatalf("排队命令 = %q", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("排队中的扩展命令应被发送")
+	}
+	if len(c.queued) != 0 {
+		t.Fatalf("发送后队列应为空：%+v", c.queued)
 	}
 }

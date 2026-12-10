@@ -1,6 +1,10 @@
 package ui
 
 import (
+	"os"
+	"runtime"
+	"strings"
+
 	"github.com/egoist/mygo"
 	myui "github.com/egoist/mygo/ui"
 
@@ -28,18 +32,7 @@ func (a *app) layout(c *myui.Context) {
 	}
 	p := components.NewPalette(c.Theme())
 	if a.settings.Open {
-		builtinFonts, systemFonts := a.fontChoices()
-		settings.Page(c, settings.View{
-			Palette:        p,
-			State:          a.settings,
-			BuiltinFonts:   builtinFonts,
-			SystemFonts:    systemFonts,
-			FontQuery:      &a.settings.FontQuery,
-			SystemFontList: &a.settingsFontList,
-			OnClose:        a.closeSettings,
-			OnSelect:       a.selectSettingsCategory,
-			OnFont:         a.setUIFont,
-		})
+		settings.Page(c, a.settingsView(p))
 		return
 	}
 	s := a.current()
@@ -163,6 +156,7 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 			ModelIndex:    s.model,
 			ThinkingLevel: s.state.ThinkingLevel,
 			Draft:         &s.draft,
+			Cursor:        s.cursor,
 			Busy:          a.busy(s),
 			Stopping:      s.stopping,
 			Compacting:    s.state.Compacting,
@@ -276,11 +270,13 @@ func (a *app) model(s *chat, p components.Palette) components.Model {
 				a.setThinking(s, level)
 			},
 			InsertCommand: func(name string) {
-				s.draft = "/" + name + " "
-				a.refresh()
+				a.insertCommand(s, name)
 			},
 			EnsureCommands: func() {
 				a.ensureCommands(s)
+			},
+			SetCursor: func(pos int) {
+				a.setCursor(s, pos)
 			},
 			History: func(text string, delta int, atStart bool) (string, bool) {
 				return a.navigateHistory(s, text, delta, atStart)
@@ -531,4 +527,183 @@ func queuedView(queued []queuedMessage) []components.QueuedMessage {
 		items[i] = components.QueuedMessage{Text: message.text, ImageCount: len(message.images)}
 	}
 	return items
+}
+
+// settingsView 把设置页需要的数据与动作投影为只读视图。
+func (a *app) settingsView(p components.Palette) settings.View {
+	builtinFonts, systemFonts := a.fontChoices()
+	catalog, providers := a.settingsCatalog()
+	var form *settings.CustomForm
+	if a.modelFormOpen {
+		form = &a.modelForm
+	}
+	return settings.View{
+		Palette:        p,
+		State:          a.settings,
+		BuiltinFonts:   builtinFonts,
+		SystemFonts:    systemFonts,
+		FontQuery:      &a.settings.FontQuery,
+		SystemFontList: &a.settingsFontList,
+		OnClose:        a.closeSettings,
+		OnSelect:       a.selectSettingsCategory,
+		OnFont:         a.setUIFont,
+		Version:        a.version,
+		Platform:       platformLabel(),
+		ConfigPath:     displayConfigPath(a.config.Path),
+
+		Catalog:        catalog,
+		Providers:      providers,
+		CatalogLoading: a.modelCatalogLoading,
+		CatalogError:   a.modelCatalogError,
+		CatalogQuery:   &a.modelCatalogQuery,
+		CatalogFilter:  &a.modelCatalogProvider,
+		CatalogList:    &a.modelCatalogList,
+		OnModel:        a.selectCatalogModel,
+		OnThinking:     a.settingsThinking,
+
+		Custom:         a.effectiveCatalog().Custom,
+		CustomTesting:  a.modelTesting,
+		CustomResults:  a.modelTestResults,
+		CustomForm:     form,
+		FormBusy:       a.modelFormBusy,
+		FormTesting:    a.modelFormTesting,
+		FormError:      a.modelFormError,
+		FormResult:     a.modelFormResult,
+		OnAddCustom:    a.addCustomModel,
+		OnAddModel:     a.addCustomModelTo,
+		OnEditCustom:   a.editCustomModel,
+		OnSaveCustom:   a.saveCustomModel,
+		OnCancelCustom: a.cancelCustomModel,
+		OnDeleteCustom: a.deleteCustomProvider,
+		OnTestCustom:   a.testCustomModel,
+	}
+}
+
+// settingsCatalog 把会话目录投影为模型行与供应商筛选项。
+func (a *app) settingsCatalog() ([]settings.CatalogModel, []settings.CatalogProvider) {
+	catalog := a.effectiveCatalog()
+	currentProvider, currentID := "", ""
+	c := a.current()
+	if c != nil {
+		if model, ok := a.currentModel(c); ok {
+			currentProvider, currentID = model.Provider, model.ID
+		}
+	}
+	providerNames := map[string]string{}
+	for _, provider := range catalog.Providers {
+		if provider.Name != "" {
+			providerNames[provider.ID] = provider.Name
+		}
+	}
+	thinkingFor := func(provider, id string) string {
+		level := a.thinkingByModel[modelKey(provider, id)]
+		if provider == currentProvider && id == currentID && c != nil && c.state.ThinkingLevel != "" {
+			level = c.state.ThinkingLevel
+		}
+		if level == "" {
+			level = "off"
+		}
+		return level
+	}
+	rows := make([]settings.CatalogModel, 0, len(catalog.Models))
+	seen := map[string]bool{}
+	add := func(provider, providerName, id, name, api string, contextWindow, maxTokens int, reasoning, configured, builtIn bool) {
+		if id == "" || seen[modelKey(provider, id)] {
+			return
+		}
+		seen[modelKey(provider, id)] = true
+		if providerName == "" {
+			providerName = providerNames[provider]
+		}
+		if providerName == "" {
+			providerName = provider
+		}
+		rows = append(rows, settings.CatalogModel{
+			Provider:      provider,
+			ProviderName:  providerName,
+			ID:            id,
+			Name:          name,
+			API:           api,
+			ContextWindow: contextWindow,
+			MaxTokens:     maxTokens,
+			Reasoning:     reasoning,
+			Configured:    configured,
+			BuiltIn:       builtIn,
+			Current:       provider == currentProvider && id == currentID,
+			Thinking:      thinkingFor(provider, id),
+		})
+	}
+	for _, model := range catalog.Models {
+		add(model.Provider, model.ProviderName, model.ID, model.Name, model.API,
+			model.ContextWindow, model.MaxTokens, model.Reasoning, model.Configured, model.BuiltIn)
+	}
+	for _, provider := range catalog.Custom {
+		for _, model := range provider.Models {
+			add(provider.ID, provider.Name, model.ID, model.Name, provider.API,
+				model.ContextWindow, model.MaxTokens, model.Reasoning, provider.HasAPIKey, false)
+		}
+	}
+	counts := map[string]int{}
+	names := map[string]string{}
+	for _, row := range rows {
+		counts[row.Provider]++
+		if names[row.Provider] == "" {
+			names[row.Provider] = row.ProviderName
+		}
+	}
+	providers := make([]settings.CatalogProvider, 0, len(counts))
+	seenProvider := map[string]bool{}
+	for _, provider := range catalog.Providers {
+		count := counts[provider.ID]
+		if count == 0 || seenProvider[provider.ID] {
+			continue
+		}
+		name := provider.Name
+		if name == "" {
+			name = names[provider.ID]
+		}
+		if name == "" {
+			name = provider.ID
+		}
+		providers = append(providers, settings.CatalogProvider{ID: provider.ID, Name: name, Count: count})
+		seenProvider[provider.ID] = true
+	}
+	for _, row := range rows {
+		if seenProvider[row.Provider] {
+			continue
+		}
+		name := names[row.Provider]
+		if name == "" {
+			name = row.Provider
+		}
+		providers = append(providers, settings.CatalogProvider{ID: row.Provider, Name: name, Count: counts[row.Provider]})
+		seenProvider[row.Provider] = true
+	}
+	return rows, providers
+}
+
+// platformLabel 返回关于页展示的系统与架构。
+func platformLabel() string {
+	name := runtime.GOOS
+	switch runtime.GOOS {
+	case "darwin":
+		name = "macOS"
+	case "windows":
+		name = "Windows"
+	case "linux":
+		name = "Linux"
+	}
+	return name + " · " + runtime.GOARCH
+}
+
+// displayConfigPath 把用户主目录缩写为 ~。
+func displayConfigPath(path string) string {
+	if path == "" {
+		return "未找到配置文件"
+	}
+	home, err := os.UserHomeDir()
+	if err == nil && (path == home || strings.HasPrefix(path, home+string(os.PathSeparator))) {
+		return "~" + strings.TrimPrefix(path, home)
+	}
+	return path
 }

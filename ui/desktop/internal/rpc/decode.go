@@ -22,7 +22,8 @@ var requests = map[string]bool{
 	"get_commands": true, "hello": true, "list_sessions": true, "get_auth_status": true,
 	"get_trust": true, "set_trust": true, "extension_ui_response": true,
 	"list_plugins": true, "set_plugin_enabled": true, "delete_plugin": true,
-	"add_skill": true, "get_session_messages": true,
+	"add_skill": true, "get_session_messages": true, "get_model_catalog": true,
+	"save_custom_model": true, "delete_custom_provider": true, "test_model": true,
 }
 
 // eventTypes 是 schema 中全部会话事件类型。

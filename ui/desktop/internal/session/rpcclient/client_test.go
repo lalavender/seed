@@ -41,13 +41,52 @@ func TestHelperProcess(t *testing.T) {
 		Data    any    `json:"data,omitempty"`
 		Error   string `json:"error,omitempty"`
 	}
+	catalogData := func() map[string]any {
+		return map[string]any{
+			"models": []any{
+				map[string]any{
+					"provider": "openai", "providerName": "OpenAI", "id": "gpt-x", "name": "GPT X",
+					"api": "openai-responses", "builtIn": true, "configured": true,
+					"reasoning": true, "input": []string{"text", "image"},
+					"contextWindow": 400000, "maxTokens": 128000,
+				},
+				map[string]any{
+					"provider": "anthropic", "providerName": "Anthropic", "id": "claude-x", "name": "Claude X",
+					"api": "anthropic-messages", "builtIn": true, "configured": false,
+					"reasoning": true, "contextWindow": 200000, "maxTokens": 64000,
+				},
+			},
+			"providers": []any{
+				map[string]any{"id": "openai", "name": "OpenAI", "builtIn": true, "configured": true, "source": "oauth", "label": "ChatGPT"},
+				map[string]any{"id": "anthropic", "name": "Anthropic", "builtIn": true, "configured": false},
+			},
+			"custom": []any{
+				map[string]any{
+					"id": "custom-x", "name": "Custom X", "baseUrl": "https://custom.example/v1",
+					"api": "openai-completions", "builtIn": false, "hasApiKey": true,
+					"models": []any{
+						map[string]any{"id": "model-y", "name": "Model Y", "contextWindow": 128000, "maxTokens": 8192, "reasoning": true},
+					},
+				},
+			},
+		}
+	}
 	for in.Scan() {
 		var command struct {
-			ID          string `json:"id"`
-			Type        string `json:"type"`
-			Message     string `json:"message"`
-			SessionPath string `json:"sessionPath"`
-			Images      []struct {
+			ID          string          `json:"id"`
+			Type        string          `json:"type"`
+			Message     string          `json:"message"`
+			SessionPath string          `json:"sessionPath"`
+			Provider    json.RawMessage `json:"provider"`
+			ModelID     string          `json:"modelId"`
+			ModelArg    *struct {
+				ID            string `json:"id"`
+				Name          string `json:"name"`
+				ContextWindow int    `json:"contextWindow"`
+				MaxTokens     int    `json:"maxTokens"`
+				Reasoning     bool   `json:"reasoning"`
+			} `json:"model"`
+			Images []struct {
 				Type     string `json:"type"`
 				Data     string `json:"data"`
 				MimeType string `json:"mimeType"`
@@ -208,6 +247,81 @@ func TestHelperProcess(t *testing.T) {
 					map[string]any{"entryId": "u1", "text": "第一问"},
 					map[string]any{"entryId": "u2", "text": "第二问"},
 				}}})
+		case "get_model_catalog":
+			write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true,
+				Data: catalogData()})
+		case "save_custom_model":
+			var provider *struct {
+				ID      string `json:"id"`
+				Name    string `json:"name"`
+				BaseURL string `json:"baseUrl"`
+				API     string `json:"api"`
+				APIKey  string `json:"apiKey"`
+			}
+			if len(command.Provider) > 0 {
+				var parsed struct {
+					ID      string `json:"id"`
+					Name    string `json:"name"`
+					BaseURL string `json:"baseUrl"`
+					API     string `json:"api"`
+					APIKey  string `json:"apiKey"`
+				}
+				if json.Unmarshal(command.Provider, &parsed) == nil {
+					provider = &parsed
+				}
+			}
+			model := command.ModelArg
+			if provider == nil || model == nil ||
+				provider.ID != "custom-x" || provider.Name != "Custom X" ||
+				provider.BaseURL != "https://custom.example/v1" ||
+				provider.API != "openai-completions" || provider.APIKey != "sk-test" ||
+				model.ID != "model-y" || model.Name != "Model Y" ||
+				model.ContextWindow != 128000 || model.MaxTokens != 8192 || !model.Reasoning {
+				write(response{ID: command.ID, Type: "response", Command: command.Type,
+					Success: false, Error: "保存请求格式不符"})
+				continue
+			}
+			if provider.ID == "fail-provider" {
+				write(response{ID: command.ID, Type: "response", Command: command.Type,
+					Success: false, Error: "写入 models.json 失败"})
+				continue
+			}
+			write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true,
+				Data: map[string]any{"catalog": catalogData()}})
+		case "delete_custom_provider":
+			var providerID string
+			_ = json.Unmarshal(command.Provider, &providerID)
+			if providerID == "missing" {
+				write(response{ID: command.ID, Type: "response", Command: command.Type,
+					Success: false, Error: "供应商不存在"})
+				continue
+			}
+			if providerID != "custom-x" {
+				write(response{ID: command.ID, Type: "response", Command: command.Type,
+					Success: false, Error: "删除请求格式不符"})
+				continue
+			}
+			write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true,
+				Data: map[string]any{"catalog": catalogData()}})
+		case "test_model":
+			var providerID string
+			_ = json.Unmarshal(command.Provider, &providerID)
+			if providerID != "custom-x" {
+				write(response{ID: command.ID, Type: "response", Command: command.Type,
+					Success: false, Error: "测试请求格式不符"})
+				continue
+			}
+			switch command.ModelID {
+			case "model-y":
+				write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true,
+					Data: map[string]any{"ok": true, "message": "连接成功", "latencyMs": 123, "text": "pong"}})
+			case "fail-model":
+				write(response{ID: command.ID, Type: "response", Command: command.Type, Success: true,
+					Data: map[string]any{"ok": false, "error": "连接失败：凭据无效", "latencyMs": 42}})
+			default:
+				write(response{ID: command.ID, Type: "response", Command: command.Type,
+					Success: false, Error: "模型不存在"})
+			}
 		case "get_commands":
 			write(response{ID: command.ID, Type: "response", Command: "get_commands", Success: true,
 				Data: map[string]any{"commands": []any{
@@ -597,5 +711,101 @@ func TestExitErrorIncludesStderr(t *testing.T) {
 	if !strings.Contains(attachErr.Error(), "seed 进程已退出") ||
 		!strings.Contains(attachErr.Error(), "启动失败：配置缺失") {
 		t.Fatalf("退出错误未包含 stderr：%v", attachErr)
+	}
+}
+
+func TestModelCatalogCommands(t *testing.T) {
+	client := startClient(t)
+	catalog, err := client.GetModelCatalog(context.Background())
+	if err != nil {
+		t.Fatalf("GetModelCatalog：%v", err)
+	}
+	if len(catalog.Models) != 2 || len(catalog.Providers) != 2 || len(catalog.Custom) != 1 {
+		t.Fatalf("模型目录数量不符：%+v", catalog)
+	}
+	model := catalog.Models[0]
+	if model.Provider != "openai" || model.ProviderName != "OpenAI" || model.ID != "gpt-x" ||
+		model.Name != "GPT X" || model.API != "openai-responses" || !model.BuiltIn ||
+		!model.Configured || !model.Reasoning || model.ContextWindow != 400000 || model.MaxTokens != 128000 {
+		t.Fatalf("模型字段未解码：%+v", model)
+	}
+	if len(model.Input) != 2 || model.Input[1] != "image" {
+		t.Fatalf("模型输入类型未解码：%+v", model.Input)
+	}
+	provider := catalog.Providers[0]
+	if provider.ID != "openai" || provider.Label != "ChatGPT" || !provider.Configured ||
+		provider.Source != "oauth" {
+		t.Fatalf("供应商字段未解码：%+v", provider)
+	}
+	custom := catalog.Custom[0]
+	if custom.ID != "custom-x" || custom.BaseURL != "https://custom.example/v1" ||
+		custom.API != "openai-completions" || !custom.HasAPIKey || len(custom.Models) != 1 {
+		t.Fatalf("自定义供应商未解码：%+v", custom)
+	}
+	customModel := custom.Models[0]
+	if customModel.ID != "model-y" || customModel.ContextWindow != 128000 ||
+		customModel.MaxTokens != 8192 || !customModel.Reasoning {
+		t.Fatalf("自定义模型未解码：%+v", customModel)
+	}
+}
+
+func TestSaveCustomModelCommand(t *testing.T) {
+	client := startClient(t)
+	catalog, err := client.SaveCustomModel(context.Background(), session.CustomProviderInput{
+		ID:      "custom-x",
+		Name:    "Custom X",
+		BaseURL: "https://custom.example/v1",
+		API:     "openai-completions",
+		APIKey:  "sk-test",
+		Models: []session.CustomModelInfo{{
+			ID: "model-y", Name: "Model Y", ContextWindow: 128000, MaxTokens: 8192, Reasoning: true,
+		}},
+	})
+	if err != nil {
+		t.Fatalf("SaveCustomModel：%v", err)
+	}
+	if len(catalog.Custom) != 1 || catalog.Custom[0].ID != "custom-x" {
+		t.Fatalf("保存返回目录不符：%+v", catalog.Custom)
+	}
+}
+
+func TestDeleteCustomProviderCommand(t *testing.T) {
+	client := startClient(t)
+	catalog, err := client.DeleteCustomProvider(context.Background(), "custom-x")
+	if err != nil {
+		t.Fatalf("DeleteCustomProvider：%v", err)
+	}
+	if len(catalog.Custom) != 1 || catalog.Custom[0].ID != "custom-x" {
+		t.Fatalf("删除返回目录不符：%+v", catalog.Custom)
+	}
+}
+
+func TestTestModelCommand(t *testing.T) {
+	client := startClient(t)
+	result, err := client.TestModel(context.Background(), "custom-x", "model-y")
+	if err != nil {
+		t.Fatalf("TestModel：%v", err)
+	}
+	if !result.OK || result.Message != "连接成功" || result.Text != "pong" || result.LatencyMS != 123 {
+		t.Fatalf("测试结果未解码：%+v", result)
+	}
+	failed, err := client.TestModel(context.Background(), "custom-x", "fail-model")
+	if err != nil {
+		t.Fatalf("TestModel 失败结果：%v", err)
+	}
+	if failed.OK || failed.Error != "连接失败：凭据无效" || failed.LatencyMS != 42 {
+		t.Fatalf("失败结果未解码：%+v", failed)
+	}
+}
+
+func TestModelCatalogErrors(t *testing.T) {
+	client := startClient(t)
+	if _, err := client.DeleteCustomProvider(context.Background(), "missing"); err == nil ||
+		!strings.Contains(err.Error(), "供应商不存在") {
+		t.Fatalf("删除错误未透传：%v", err)
+	}
+	if _, err := client.TestModel(context.Background(), "custom-x", "rpc-error"); err == nil ||
+		!strings.Contains(err.Error(), "模型不存在") {
+		t.Fatalf("测试错误未透传：%v", err)
 	}
 }

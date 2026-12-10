@@ -31,25 +31,37 @@ type DesktopSettings struct {
 }
 
 // Store 指向一个配置文件；Path 为空时读写都视为无配置。
+// LegacyPath 是旧版路径，只在新文件缺失时读取。
 type Store struct {
-	Path string
+	Path       string
+	LegacyPath string
 }
 
-// Default 返回用户配置目录下的配置文件位置。
+// Default 返回 ~/.seed/desktop.json；旧版用户配置目录仅作为读取回退。
 func Default() Store {
-	dir, err := os.UserConfigDir()
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return Store{}
 	}
-	return Store{Path: filepath.Join(dir, "seed-desktop", "settings.json")}
+	legacy := ""
+	if dir, err := os.UserConfigDir(); err == nil {
+		legacy = filepath.Join(dir, "seed-desktop", "settings.json")
+	}
+	return Store{
+		Path:       filepath.Join(home, ".seed", "desktop.json"),
+		LegacyPath: legacy,
+	}
 }
 
-// Load 读取配置；文件缺失或无法解析时返回零值。
+// Load 读取配置；新文件缺失时回退到旧路径，文件缺失或无法解析时返回零值。
 func (s Store) Load() Settings {
 	if s.Path == "" {
 		return Settings{}
 	}
 	data, err := os.ReadFile(s.Path)
+	if err != nil && os.IsNotExist(err) && s.LegacyPath != "" {
+		data, err = os.ReadFile(s.LegacyPath)
+	}
 	if err != nil {
 		return Settings{}
 	}

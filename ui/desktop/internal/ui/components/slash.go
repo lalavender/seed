@@ -7,12 +7,82 @@ import (
 	"seed-desktop/internal/session"
 )
 
-// SlashQuery 返回草稿开头的斜杠命令查询；出现空白后视为参数阶段，不再补全。
-func SlashQuery(text string) (query string, active bool) {
-	if !strings.HasPrefix(text, "/") || strings.ContainsAny(text, " \n") {
-		return "", false
+// SlashToken 返回文本末尾的斜杠命令片段。
+// 斜杠通常位于行首或空白之后，且到文本结尾之间不能有空白；文本末尾的普通
+// 文本后也允许，便于把已有内容变成命令参数。URL 与路径不会误触发。
+func SlashToken(text string) (start, end int, query string, active bool) {
+	return SlashTokenAt(text, -1)
+}
+
+// SlashTokenAt 返回光标所在斜杠命令片段。cursor 是 rune 偏移，-1 表示文本末尾；
+// 只检查光标之前的文本，光标后的内容不会被当作命令名。斜杠通常必须在行首或
+// 空白之后；当光标在文本末尾、斜杠前是普通文本且前缀不含 URL/路径字符时也允许，
+// 这样“已有内容/”仍能补全命令。
+func SlashTokenAt(text string, cursor int) (start, end int, query string, active bool) {
+	if cursor < 0 {
+		cursor = len([]rune(text))
 	}
-	return strings.ToLower(strings.TrimPrefix(text, "/")), true
+	byteCursor := runeToByte(text, cursor)
+	before := text[:byteCursor]
+	index := strings.LastIndexByte(before, '/')
+	if index < 0 {
+		return 0, 0, "", false
+	}
+	if index > 0 {
+		switch before[index-1] {
+		case ' ', '\t', '\n', '\r':
+		default:
+			if byteCursor != len(text) || strings.ContainsAny(before[:index], ":/\\") {
+				return 0, 0, "", false
+			}
+		}
+	}
+	tail := before[index:]
+	if strings.ContainsAny(tail, " \t\n\r") {
+		return 0, 0, "", false
+	}
+	return index, byteCursor, strings.ToLower(tail[1:]), true
+}
+
+// SlashTokenPrepends 报告补全命令时是否应把命令放到文本开头。
+// 斜杠前是普通文本时，已有内容会变成命令参数。
+func SlashTokenPrepends(text string, start int) bool {
+	if start <= 0 {
+		return false
+	}
+	switch text[start-1] {
+	case ' ', '\t', '\n', '\r':
+		return false
+	default:
+		return true
+	}
+}
+
+// SlashQuery 返回文本末尾斜杠命令的查询；语义与 SlashToken 一致。
+func SlashQuery(text string) (query string, active bool) {
+	_, _, query, active = SlashToken(text)
+	return query, active
+}
+
+// SlashQueryAt 返回光标所在斜杠命令的查询。
+func SlashQueryAt(text string, cursor int) (query string, active bool) {
+	_, _, query, active = SlashTokenAt(text, cursor)
+	return query, active
+}
+
+// runeToByte 把 rune 偏移转换为字节偏移；越界时停在文本末尾。
+func runeToByte(text string, offset int) int {
+	if offset <= 0 {
+		return 0
+	}
+	count := 0
+	for index := range text {
+		if count == offset {
+			return index
+		}
+		count++
+	}
+	return len(text)
 }
 
 // 匹配层级：完全一致排在前缀之前，前缀排在包含之前。

@@ -2,7 +2,8 @@
 
 import importlib.metadata
 import os
-from typing import Protocol
+import time
+from typing import Any, Protocol
 
 from agent.harness.session import (
     SessionInfo,
@@ -12,7 +13,8 @@ from agent.harness.session import (
 from ai.providers.all import get_builtin_providers
 
 from ...app_config import VERSION
-from ...core.model_access import AuthStatus
+from ...core.custom_models import load_models_config
+from ...core.model_access import AuthStatus, ModelRegistry
 from ...core.settings import ProjectTrustStore
 from .rpc_types import (
     RpcAuthProvider,
@@ -38,6 +40,10 @@ RPC_COMMANDS: tuple[str, ...] = (
     "set_model",
     "cycle_model",
     "get_available_models",
+    "get_model_catalog",
+    "save_custom_model",
+    "delete_custom_provider",
+    "test_model",
     "set_thinking_level",
     "cycle_thinking_level",
     "set_steering_mode",
@@ -200,6 +206,184 @@ def auth_status_data(source: ProviderAuthSource) -> RpcAuthStatusData:
         key=lambda entry: (not entry["configured"], entry["name"].casefold())
     )
     return {"providers": providers}
+
+
+def _catalog_token_count(value: Any, default: int) -> int:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 0:
+        return int(value)
+    return default
+
+
+def _custom_model_entry(model: Any) -> dict[str, Any] | None:
+    if not isinstance(model, dict):
+        return None
+    model_id = model.get("id")
+    if not isinstance(model_id, str) or not model_id:
+        return None
+    context_window = model.get("contextWindow")
+    max_tokens = model.get("maxTokens")
+    return {
+        "id": model_id,
+        "name": model.get("name") or model_id,
+        "contextWindow": int(context_window)
+        if isinstance(context_window, (int, float))
+        else 128000,
+        "maxTokens": int(max_tokens) if isinstance(max_tokens, (int, float)) else 16384,
+        "reasoning": bool(model.get("reasoning")),
+    }
+
+
+def model_catalog_data(registry: ModelRegistry) -> dict[str, Any]:
+    """构造 ``get_model_catalog`` 的响应数据；不泄露任何凭据或请求头。"""
+    built_in_ids = set(get_builtin_providers())
+    models: list[dict[str, Any]] = []
+    for model in registry.get_all():
+        if model.get("type") not in (None, "chat"):
+            continue
+        provider_id = model.get("provider")
+        model_id = model.get("id")
+        if not isinstance(provider_id, str) or not provider_id:
+            continue
+        if not isinstance(model_id, str) or not model_id:
+            continue
+        models.append(
+            {
+                "provider": provider_id,
+                "providerName": registry.get_provider_display_name(provider_id),
+                "id": model_id,
+                "name": model.get("name") or model_id,
+                "api": model.get("api") or "",
+                "builtIn": provider_id in built_in_ids,
+                "configured": registry.has_configured_auth(model),
+                "reasoning": bool(model.get("reasoning")),
+                "input": list(model.get("input") or ["text"]),
+                "contextWindow": _catalog_token_count(model.get("contextWindow"), 0),
+                "maxTokens": _catalog_token_count(model.get("maxTokens"), 0),
+            }
+        )
+
+    config, config_error = load_models_config(registry)
+    error = registry.get_error() or config_error
+    provider_configs: dict[str, Any] = {}
+    if config is not None and error is None:
+        raw_providers = config.get("providers")
+        if isinstance(raw_providers, dict):
+            provider_configs = raw_providers
+
+    def catalog_provider_name(provider_id: str) -> str:
+        if provider_id not in built_in_ids:
+            provider_config = provider_configs.get(provider_id)
+            if isinstance(provider_config, dict):
+                config_name = provider_config.get("name")
+                if isinstance(config_name, str) and config_name.strip():
+                    return config_name
+        return registry.get_provider_display_name(provider_id)
+
+    for entry in models:
+        entry["providerName"] = catalog_provider_name(entry["provider"])
+
+    custom: list[dict[str, Any]] = []
+    if error is None:
+        for provider_id, provider_config in provider_configs.items():
+            if provider_id in built_in_ids or not isinstance(provider_config, dict):
+                continue
+            model_defs = provider_config.get("models")
+            model_defs = model_defs if isinstance(model_defs, list) else []
+            custom_models = [
+                entry
+                for entry in (_custom_model_entry(item) for item in model_defs)
+                if entry is not None
+            ]
+            base_url = provider_config.get("baseUrl")
+            api = provider_config.get("api")
+            first_model = model_defs[0] if model_defs else {}
+            if not isinstance(first_model, dict):
+                first_model = {}
+            api_key = provider_config.get("apiKey")
+            custom.append(
+                {
+                    "id": provider_id,
+                    "name": catalog_provider_name(provider_id),
+                    "baseUrl": base_url
+                    if isinstance(base_url, str)
+                    else first_model.get("baseUrl") or "",
+                    "api": api
+                    if isinstance(api, str)
+                    else first_model.get("api") or "",
+                    "builtIn": False,
+                    "hasApiKey": isinstance(api_key, str) and bool(api_key.strip()),
+                    "models": custom_models,
+                }
+            )
+        custom.sort(key=lambda entry: entry["name"].casefold())
+
+    provider_ids = set(built_in_ids)
+    provider_ids.update(model["provider"] for model in models)
+    provider_ids.update(provider_configs)
+    providers: list[dict[str, Any]] = []
+    for provider_id in provider_ids:
+        status = registry.get_provider_auth_status(provider_id)
+        entry: dict[str, Any] = {
+            "id": provider_id,
+            "name": catalog_provider_name(provider_id),
+            "builtIn": provider_id in built_in_ids,
+            "configured": bool(status.get("configured")),
+        }
+        auth_source = status.get("source")
+        if auth_source:
+            entry["source"] = auth_source
+        label = status.get("label")
+        if label:
+            entry["label"] = label
+        providers.append(entry)
+    providers.sort(
+        key=lambda entry: (
+            not entry["configured"],
+            entry["name"].casefold(),
+            entry["id"],
+        )
+    )
+
+    data: dict[str, Any] = {
+        "models": models,
+        "providers": providers,
+        "custom": custom,
+    }
+    if error:
+        data["error"] = error
+    return data
+
+
+def model_catalog_update_data(registry: ModelRegistry) -> dict[str, Any]:
+    """保存/删除后的目录响应。"""
+    return {"catalog": model_catalog_data(registry)}
+
+
+async def test_model_data(
+    session: Any, provider: Any, model_id: Any
+) -> tuple[dict[str, Any] | None, str | None]:
+    """执行一次模型连接测试；参数错误返回错误文本，模型失败返回 ok=false。"""
+    if (
+        not isinstance(provider, str)
+        or not provider
+        or not isinstance(model_id, str)
+        or not model_id
+    ):
+        return None, "provider and modelId must be non-empty strings"
+
+    started = time.monotonic()
+    model = session.modelRegistry.find(provider, model_id)
+    if model is None:
+        return {
+            "ok": False,
+            "error": f"Model not found: {provider}/{model_id}",
+            "latencyMs": 0,
+        }, None
+
+    result = await session.test_model_connection(model)
+    data = dict(result)
+    data["latencyMs"] = int((time.monotonic() - started) * 1000)
+    return data, None
 
 
 def trust_data(store: ProjectTrustStore, cwd: str) -> RpcTrustData:

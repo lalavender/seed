@@ -7,14 +7,12 @@ cd "$(dirname "$0")/.."
 .venv/bin/python scripts/bench_evidence.py markdown --repeat 3
 .venv/bin/python scripts/bench_gate.py
 
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/session/SessionTree.cfg formal/session/SessionTree.tla \
+# 复用项目内 skill 的检查脚本：它们固定 -workers 1，并使用临时 -metadir。
+.agents/skills/verify-session-tree/scripts/check.sh \
   > formal/results/session-tlc.txt 2>&1
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/file_queue/FileQueue.cfg formal/file_queue/FileQueue.tla \
+.agents/skills/verify-file-queue/scripts/check.sh \
   > formal/results/file-queue-tlc.txt 2>&1
-java -cp tools/tla/tla2tools.jar tlc2.TLC \
-  -config formal/rpc/RpcLifecycle.cfg formal/rpc/RpcLifecycle.tla \
+.agents/skills/verify-rpc-lifecycle/scripts/check.sh \
   > formal/results/rpc-tlc.txt 2>&1
 grep -q 'No error has been found' formal/results/session-tlc.txt
 grep -q 'No error has been found' formal/results/file-queue-tlc.txt

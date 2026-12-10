@@ -85,6 +85,15 @@ Linux 的包管理器可能要求输入 sudo 密码，这是正常现象。
 ./scripts/check.sh
 ```
 
-它依次运行 `ruff check`、`ruff format --check`、`ty check`（直接检查 `[tool.ty.src]`
-中的目录）和全量 `pytest tests`；CI 跑同一条命令。
+CI 跑同一条命令。
+
+## 目录结构
+
+- `ai/`、`agent/`、`coding_agent/`、`ui/`：产品源码。
+- `tests/`：测试。
+- `docs/`：文档；`docs/evidence/` 保存一次性测量的报告和原始输出。
+- `formal/`：TLA+ 模型、配置与 TLC 原始输出，供 `.agents/skills/verify-*` 复跑。
+- `bench/`：基准入口、固定负载清单和结果；`bench/workload/`、`*.prof` 是本地产物，不入库。
+- `schemas/`：由 `scripts/export_schemas.py` 生成的发布 schema。
+- `runtime/`、`build/`、`states/`：本地构建或 TLC 临时产物，不入库。
 

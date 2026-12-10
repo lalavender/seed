@@ -79,6 +79,9 @@ type Client struct {
 func buildArgs(opts Options) []string {
 	args := append([]string{}, opts.Command[1:]...)
 	args = append(args, opts.ExtraArgs...)
+	if opts.Launch.Ephemeral {
+		args = append(args, "--no-session")
+	}
 	args = append(args, "--mode", "rpc")
 	if opts.Launch.Model != "" {
 		if opts.Launch.Provider != "" {

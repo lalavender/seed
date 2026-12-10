@@ -36,7 +36,7 @@ func TestSetFont(t *testing.T) {
 }
 
 func TestCategoriesHaveIcons(t *testing.T) {
-	if len(Categories) < 2 {
+	if len(Categories) < 3 {
 		t.Fatalf("分类数量不足：%d", len(Categories))
 	}
 	for _, category := range Categories {
@@ -44,7 +44,7 @@ func TestCategoriesHaveIcons(t *testing.T) {
 			t.Fatalf("分类缺少名称或图标：%+v", category)
 		}
 	}
-	if iconBack == nil || iconSettings == nil || iconModel == nil {
+	if iconBack == nil || iconSettings == nil || iconModel == nil || iconInfo == nil {
 		t.Fatal("设置页图标未解析")
 	}
 }

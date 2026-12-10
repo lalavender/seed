@@ -171,3 +171,76 @@ func TestNewMissingFixture(t *testing.T) {
 		t.Fatal("缺失 fixture 应报错")
 	}
 }
+
+func TestModelCatalogLifecycle(t *testing.T) {
+	c := newWithEvents(nil, time.Millisecond)
+	defer c.Close()
+
+	catalog, err := c.GetModelCatalog(context.Background())
+	if err != nil {
+		t.Fatalf("GetModelCatalog：%v", err)
+	}
+	if len(catalog.Models) < 2 || len(catalog.Providers) < 2 || len(catalog.Custom) != 1 {
+		t.Fatalf("内置目录不完整：%+v", catalog)
+	}
+	if !catalog.Models[0].Configured || catalog.Models[1].Configured {
+		t.Fatalf("已配置状态不符：%+v", catalog.Models)
+	}
+	if !hasModelInfo(catalog.Models, "my-provider", "my-model") {
+		t.Fatalf("自定义模型应出现在浏览目录：%+v", catalog.Models)
+	}
+
+	catalog, err = c.SaveCustomModel(context.Background(), session.CustomProviderInput{
+		ID: "my-provider", Name: "My Provider", BaseURL: "https://example.com/v1",
+		API: "openai-completions", APIKey: "secret",
+		Models: []session.CustomModelInfo{{
+			ID: "second-model", Name: "Second Model", ContextWindow: 64000, MaxTokens: 4096, Reasoning: true,
+		}},
+	})
+	if err != nil {
+		t.Fatalf("SaveCustomModel：%v", err)
+	}
+	if len(catalog.Custom) != 1 || len(catalog.Custom[0].Models) != 2 {
+		t.Fatalf("保存应保留同供应商其它模型：%+v", catalog.Custom)
+	}
+	if !catalog.Custom[0].HasAPIKey || catalog.Custom[0].Models[1].ID != "second-model" {
+		t.Fatalf("保存结果不符：%+v", catalog.Custom[0])
+	}
+	if !hasModelInfo(catalog.Models, "my-provider", "second-model") {
+		t.Fatalf("保存后的模型应进入浏览目录：%+v", catalog.Models)
+	}
+
+	result, err := c.TestModel(context.Background(), "my-provider", "second-model")
+	if err != nil || !result.OK || result.Message != "连接成功" || result.LatencyMS != 12 {
+		t.Fatalf("测试结果不符：%+v err=%v", result, err)
+	}
+	failed, err := c.TestModel(context.Background(), "my-provider", "fail-model")
+	if err != nil || failed.OK || failed.Error == "" {
+		t.Fatalf("失败测试结果不符：%+v err=%v", failed, err)
+	}
+	unconfigured, err := c.TestModel(context.Background(), "openai", "gpt-5.1")
+	if err != nil || unconfigured.OK || unconfigured.Error == "" {
+		t.Fatalf("未配置模型测试应失败：%+v err=%v", unconfigured, err)
+	}
+
+	catalog, err = c.DeleteCustomProvider(context.Background(), "my-provider")
+	if err != nil {
+		t.Fatalf("DeleteCustomProvider：%v", err)
+	}
+	if len(catalog.Custom) != 0 {
+		t.Fatalf("删除后仍有自定义供应商：%+v", catalog.Custom)
+	}
+	if hasModelInfo(catalog.Models, "my-provider", "my-model") ||
+		hasModelInfo(catalog.Models, "my-provider", "second-model") {
+		t.Fatalf("删除后自定义模型仍留在浏览目录：%+v", catalog.Models)
+	}
+}
+
+func hasModelInfo(models []session.ModelInfo, provider, id string) bool {
+	for _, model := range models {
+		if model.Provider == provider && model.ID == id {
+			return true
+		}
+	}
+	return false
+}

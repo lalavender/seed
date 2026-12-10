@@ -49,6 +49,9 @@ func (a *app) applySessions(workspace string, entries []session.Entry, selectLat
 		a.selected = fresh[0].id
 	}
 	a.refresh()
+	if a.plugins.Open {
+		a.loadPlugins() // 草稿可能刚被真实会话替换，插件页要跟着重新附着
+	}
 }
 
 // refreshWorkspace 附着后重新拉取工作区会话并合并进侧栏。

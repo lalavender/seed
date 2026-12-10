@@ -33,11 +33,87 @@ type Meta struct {
 	ThinkingLevel string
 }
 
+// ThinkingLevels 是 seed 支持的思考强度档位。
+var ThinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+
 // Model 是可切换的会话模型。
 type Model struct {
 	Provider string
 	ID       string
 	Name     string
+}
+
+// ModelInfo 是模型目录里的一个聊天模型。
+type ModelInfo struct {
+	Provider      string
+	ProviderName  string
+	ID            string
+	Name          string
+	API           string
+	BuiltIn       bool
+	Configured    bool
+	Reasoning     bool
+	Input         []string
+	ContextWindow int
+	MaxTokens     int
+}
+
+// ProviderInfo 是模型目录里的一个供应商。
+type ProviderInfo struct {
+	ID         string
+	Name       string
+	BuiltIn    bool
+	Configured bool
+	Source     string
+	Label      string
+}
+
+// CustomModelInfo 是自定义供应商下的一个模型。
+type CustomModelInfo struct {
+	ID            string
+	Name          string
+	ContextWindow int
+	MaxTokens     int
+	Reasoning     bool
+	Input         []string
+}
+
+// CustomProviderInfo 是用户自定义的第三方供应商。
+type CustomProviderInfo struct {
+	ID        string
+	Name      string
+	BaseURL   string
+	API       string
+	BuiltIn   bool
+	HasAPIKey bool
+	Models    []CustomModelInfo
+}
+
+// ModelCatalog 是模型设置页的完整目录。
+type ModelCatalog struct {
+	Models    []ModelInfo
+	Providers []ProviderInfo
+	Custom    []CustomProviderInfo
+	Error     string
+}
+
+// CustomProviderInput 是保存自定义模型时的供应商与模型信息。
+type CustomProviderInput struct {
+	ID      string
+	Name    string
+	BaseURL string
+	API     string
+	APIKey  string
+	Models  []CustomModelInfo
+}
+
+// ModelTestResult 是测试模型连接的结果。
+type ModelTestResult struct {
+	OK        bool
+	Message   string
+	Error     string
+	Text      string
+	LatencyMS int64
 }
 
 // Command 是可通过提示词触发的斜杠命令。
@@ -93,6 +169,8 @@ type PluginList struct {
 type Launch struct {
 	Provider string
 	Model    string
+	// Ephemeral 表示只读取工作区资源，不创建或写入会话文件。
+	Ephemeral bool
 }
 
 // Snapshot 是附着会话时返回的初始视图：元信息、可用模型与历史消息。
@@ -160,6 +238,14 @@ type Client interface {
 	DeletePlugin(ctx context.Context, kind PluginKind, path string) (PluginList, error)
 	// AddSkill 把来源复制到全局或项目的技能目录，并返回刷新后的清单。
 	AddSkill(ctx context.Context, scope, sourcePath string) (PluginList, error)
+	// GetModelCatalog 返回内置与自定义模型目录。
+	GetModelCatalog(ctx context.Context) (ModelCatalog, error)
+	// SaveCustomModel 新增或更新一个自定义供应商下的模型，并返回最新目录。
+	SaveCustomModel(ctx context.Context, provider CustomProviderInput) (ModelCatalog, error)
+	// DeleteCustomProvider 删除自定义供应商并返回最新目录。
+	DeleteCustomProvider(ctx context.Context, providerID string) (ModelCatalog, error)
+	// TestModel 测试已保存模型的连接。
+	TestModel(ctx context.Context, provider, modelID string) (ModelTestResult, error)
 	// Rename 设置会话名称。
 	Rename(ctx context.Context, name string) error
 	// ListSessions 返回当前会话目录下的会话元数据，含父会话关系、状态与模型。

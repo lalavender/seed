@@ -146,3 +146,44 @@ func TestParseSkillMessage(t *testing.T) {
 		}
 	}
 }
+
+// 光标在斜杠后、已有内容前时，只把光标前的部分当查询，内容不会被吞掉。
+func TestSlashTokenAtCursor(t *testing.T) {
+	cases := []struct {
+		text   string
+		cursor int
+		start  int
+		end    int
+		query  string
+		active bool
+	}{
+		{"/hello", 1, 0, 1, "", true},
+		{"/hello", 6, 0, 6, "hello", true},
+		{"/hello", 0, 0, 0, "", false},
+		{"hello/", 6, 5, 6, "", true},
+		{"src/main/", 9, 0, 0, "", false},
+		{"http:/", 6, 0, 0, "", false},
+		{" /re 参数", 9, 0, 0, "", false},
+		{"http://", 7, 0, 0, "", false},
+	}
+	for _, tc := range cases {
+		start, end, query, active := SlashTokenAt(tc.text, tc.cursor)
+		if start != tc.start || end != tc.end || query != tc.query || active != tc.active {
+			t.Fatalf("SlashTokenAt(%q,%d) = (%d,%d,%q,%v)，期望 (%d,%d,%q,%v)",
+				tc.text, tc.cursor, start, end, query, active, tc.start, tc.end, tc.query, tc.active)
+		}
+	}
+}
+
+// 中文内容前的光标偏移按 rune 计算，不能把字节偏移当成 rune 偏移。
+func TestSlashTokenAtCursorWithChinese(t *testing.T) {
+	text := "你好 /re"
+	cursor := len([]rune(text))
+	if _, _, query, active := SlashTokenAt(text, cursor); !active || query != "re" {
+		t.Fatalf("中文后斜杠 = %q %v", query, active)
+	}
+	cursor = len([]rune("你好 /"))
+	if _, _, query, active := SlashTokenAt(text, cursor); !active || query != "" {
+		t.Fatalf("中文后光标在斜杠后 = %q %v", query, active)
+	}
+}

@@ -39,6 +39,7 @@ type SessionView struct {
 	ModelIndex    int
 	ThinkingLevel string
 	Draft         *string
+	Cursor        int
 	Busy          bool
 	Stopping      bool
 	Compacting    bool
@@ -180,6 +181,7 @@ type Actions struct {
 	SetThinking      func(level string)
 	InsertCommand    func(name string)
 	EnsureCommands   func()
+	SetCursor        func(pos int)
 	History          func(text string, delta int, atStart bool) (string, bool)
 	MoveSlash        func(text string, delta int)
 	PickSlash        func(text string) string

@@ -104,6 +104,7 @@ type chat struct {
 	subagentUI        map[string]*subagentUI
 	rail              components.RailState
 	draft             string
+	cursor            int
 	expanded          map[string]bool
 	jump              sessionui.JumpState
 	mention           mentionState
@@ -126,7 +127,14 @@ type app struct {
 	win                      *mygo.Window
 	md                       markdown.Options
 	factory                  ClientFactory
+	version                  string
 	catalog                  session.Catalog
+	preview                  session.Client
+	previewWorkspace         string
+	previewLoading           bool
+	previewError             error
+	previewWaiters           []previewWaiter
+	previewGen               uint64
 	chats                    []*chat
 	clientClock              uint64
 	pending                  *chat
@@ -139,6 +147,23 @@ type app struct {
 	panelWidth               float32
 	settings                 settings.State
 	settingsFontList         myui.ListState
+	modelCatalog             session.ModelCatalog
+	modelCatalogLoaded       bool
+	modelCatalogLoading      bool
+	modelCatalogError        string
+	modelCatalogGen          uint64
+	modelCatalogQuery        string
+	modelCatalogProvider     string
+	modelCatalogList         myui.ListState
+	modelForm                settings.CustomForm
+	modelFormOpen            bool
+	modelFormBusy            bool
+	modelFormTesting         bool
+	modelFormError           string
+	modelFormResult          *session.ModelTestResult
+	modelTesting             map[string]bool
+	modelTestResults         map[string]session.ModelTestResult
+	confirmMessage           func(mygo.MessageOptions) (mygo.MessageResult, error)
 	plugins                  plugins.State
 	fontOptions              []string
 	systemFontOptions        []string
@@ -191,6 +216,7 @@ func Run(opts Options) error {
 		for i, workspace := range workspaces {
 			go a.loadCatalog(workspace, i == 0)
 		}
+		a.loadDraftPreview(a.pending)
 	})
 	return mygo.App.Run()
 }
@@ -199,7 +225,7 @@ func Run(opts Options) error {
 func newApp(opts Options, store config.Store) *app {
 	saved := store.Load().Desktop
 	uiFont := saved.Font
-	if uiFont == "" {
+	if uiFont == "" || uiFont == "LXGW WenKai Screen" {
 		uiFont = fonts.UI
 	}
 	approval := saved.Approval
@@ -208,12 +234,15 @@ func newApp(opts Options, store config.Store) *app {
 	}
 	a := &app{
 		factory:                  opts.Factory,
+		version:                  appVersion(),
 		catalog:                  opts.Catalog,
 		theme:                    mygo.ThemeSystem,
 		side:                     sidebar.New(),
 		panelWidth:               panelui.DefaultWidth,
 		settings:                 settings.State{Font: uiFont},
 		thinkingByModel:          map[string]string{},
+		modelTesting:             map[string]bool{},
+		modelTestResults:         map[string]session.ModelTestResult{},
 		approval:                 approval,
 		config:                   store,
 		defaultWorkspaceOverride: opts.DefaultWorkspace,
@@ -308,6 +337,7 @@ func newChat(id, title, workspace string, model int, seed bool) *chat {
 		expanded:     make(map[string]bool),
 		commands:     desktopCommands(),
 		historyIndex: -1,
+		cursor:       -1,
 	}
 }
 
@@ -350,7 +380,7 @@ func (a *app) setTheme(source mygo.ThemeSource) {
 	}
 }
 
-// openSettings 打开设置页。
+// openSettings 打开设置页并异步加载模型目录。
 func (a *app) openSettings() {
 	a.plugins.Close()
 	if c := a.current(); c != nil {
@@ -358,7 +388,27 @@ func (a *app) openSettings() {
 	}
 	a.settingsFontList = myui.ListState{}
 	a.settings.OpenPage()
+	a.modelCatalogQuery = ""
+	a.modelCatalogProvider = ""
+	a.modelCatalogList = myui.ListState{}
+	if a.settingsClient() != nil {
+		a.loadModelCatalog()
+		return
+	}
+	a.modelCatalogLoading = true
+	a.modelCatalogError = ""
+	a.previewError = nil
+	a.invalidateCommands()
 	a.refresh()
+	a.ensurePreview(a.currentWorkspace(), func(client session.Client, err error) {
+		if err != nil {
+			a.modelCatalogLoading = false
+			a.modelCatalogError = "模型目录读取失败：" + err.Error()
+			a.refresh()
+			return
+		}
+		a.loadModelCatalog()
+	})
 }
 
 // setApproval 切换审批模式并持久化。
@@ -374,6 +424,11 @@ func (a *app) setApproval(mode string) {
 // closeSettings 关闭设置页，返回会话界面。
 func (a *app) closeSettings() {
 	a.settings.Close()
+	a.modelFormOpen = false
+	a.modelFormBusy = false
+	a.modelFormTesting = false
+	a.modelFormError = ""
+	a.modelFormResult = nil
 	a.refresh()
 }
 
@@ -443,13 +498,24 @@ func (a *app) ensure(c *chat) {
 	go a.attach(c, launch)
 }
 
-// ensureCommands 首次输入斜杠时按需加载命令。
+// ensureCommands 首次输入斜杠时按需加载命令；没有聊天客户端时用工作区预览客户端。
 func (a *app) ensureCommands(c *chat) {
-	if c == nil || c.commandsLoaded || c.client == nil {
+	if c == nil || c.commandsLoaded {
+		return
+	}
+	if c.client != nil {
+		c.commandsLoaded = true
+		go a.loadCommands(c, c.client)
 		return
 	}
 	c.commandsLoaded = true
-	go a.loadCommands(c, c.client)
+	a.ensurePreview(c.workspace, func(client session.Client, err error) {
+		if err != nil || client == nil {
+			c.commandsLoaded = true
+			return
+		}
+		a.loadPreviewCommands(c, client)
+	})
 }
 
 // takeLaunch 取出未落库会话的预选作为启动参数；失败重试时复用同一组参数。
@@ -470,7 +536,8 @@ func (a *app) attach(c *chat, launch session.Launch) {
 	if err != nil {
 		a.update(func() {
 			c.connecting = false
-			a.fail(c, fmt.Errorf("创建客户端：%w", err))
+			failure := fmt.Errorf("创建客户端：%w", err)
+			a.fail(c, failure)
 		})
 		return
 	}
@@ -499,7 +566,8 @@ func (a *app) attach(c *chat, launch session.Launch) {
 				c.state.Title = c.pendingRename.prevStateTitle
 				c.pendingRename = nil
 			}
-			a.fail(c, fmt.Errorf("附着会话：%w", err))
+			failure := fmt.Errorf("附着会话：%w", err)
+			a.fail(c, failure)
 		})
 		return
 	}
@@ -601,6 +669,11 @@ func (a *app) attach(c *chat, launch session.Launch) {
 		}
 		a.touchClient(c)
 		a.trimClients()
+		c.commandsLoaded = false
+		a.ensureCommands(c)
+		if a.settings.Open {
+			a.loadModelCatalog()
+		}
 	})
 	if c.discarded.Load() {
 		_ = client.Close()
@@ -653,7 +726,7 @@ func (a *app) applyDraftSelection(c *chat, client session.Client, model *session
 func (a *app) loadCommands(c *chat, client session.Client) {
 	commands, err := client.Commands(context.Background())
 	a.update(func() {
-		if err != nil || a.closed.Load() {
+		if err != nil || a.closed.Load() || c.client != client {
 			c.commandsLoaded = false
 			return
 		}
@@ -1061,6 +1134,7 @@ func (a *app) close() {
 		a.idleTimer.Stop()
 		a.idleTimer = nil
 	}
+	a.closePreview()
 	a.dropPending()
 	for _, c := range a.chats {
 		c.panel.CloseTerminal()
@@ -1231,7 +1305,8 @@ func (a *app) submit(c *chat, text string) {
 		a.recordHistory(c, text)
 	}
 	a.adoptPending(c)
-	if command {
+	// 扩展命令不启动模型回合，空闲时立即发送；生成中与普通消息一样排队。
+	if command && !a.busy(c) && !c.state.Compacting {
 		c.draft = ""
 		if c.client != nil {
 			a.dispatchCommand(c, text)
@@ -1734,9 +1809,13 @@ func (a *app) DropSessions(st *sidebar.State, workspace string) {
 	for _, client := range closing {
 		go func(client session.Client) { _ = client.Close() }(client)
 	}
+	if a.previewWorkspace == workspace {
+		a.closePreview()
+	}
 	if a.pending != nil && a.pending.workspace == workspace {
 		a.dropPending()
 		a.pending = a.newDraftChat(st.Workspaces[0])
+		a.loadDraftPreview(a.pending)
 	}
 	if removed[a.selected] {
 		a.selected = ""

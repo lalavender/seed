@@ -7,6 +7,7 @@
 会话状态、prompt 管线、事件扇出与模型管理在 ``agent_session_core.py``。
 """
 
+import asyncio
 import inspect
 import json
 import os
@@ -100,8 +101,72 @@ from .agent_session_core import (
     parse_skill_block as parse_skill_block,
 )
 
+_TEST_MODEL_MAX_TOKENS = 16
+_TEST_MODEL_TIMEOUT_SECONDS = 15
+
 
 class AgentSession(AgentSessionCore):
+    async def test_model_connection(self, model: Model) -> dict[str, Any]:
+        """用一次最小请求验证模型连接，不读写主会话消息或流式状态。"""
+        if not self._model_registry.has_configured_auth(model):
+            return {
+                "ok": False,
+                "error": f"No API key found for {model['provider']}.",
+            }
+
+        auth = await self._model_registry.get_api_key_and_headers(model)
+        if not auth.get("ok"):
+            return {
+                "ok": False,
+                "error": auth.get("error") or "Authentication failed",
+            }
+
+        models = _CompactionModels(
+            auth.get("apiKey"),
+            auth.get("headers"),
+            auth.get("env"),
+            self.agent.stream_fn,
+        )
+        try:
+            response = await asyncio.wait_for(
+                models.complete_simple(
+                    model,
+                    {
+                        "systemPrompt": "You are a connection test. Reply briefly.",
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": [{"type": "text", "text": "ping"}],
+                                "timestamp": now_ms(),
+                            }
+                        ],
+                        "tools": [],
+                    },
+                    {"maxTokens": _TEST_MODEL_MAX_TOKENS},
+                ),
+                timeout=_TEST_MODEL_TIMEOUT_SECONDS,
+            )
+        except TimeoutError:
+            return {
+                "ok": False,
+                "error": f"Request timed out after {_TEST_MODEL_TIMEOUT_SECONDS} seconds",
+            }
+        except Exception as error:  # noqa: BLE001 - 连接失败统一转为结果
+            return {"ok": False, "error": str(error) or type(error).__name__}
+
+        if response.get("stopReason") in ("error", "aborted"):
+            return {
+                "ok": False,
+                "error": response.get("errorMessage") or "Model request failed",
+            }
+
+        text = "".join(
+            block.get("text", "")
+            for block in response.get("content") or []
+            if isinstance(block, dict) and block.get("type") == "text"
+        )
+        return {"ok": True, "message": "连接成功", "text": text}
+
     async def compact(self, custom_instructions: str | None = None) -> CompactionResult:
         """手动压缩会话上下文。
 

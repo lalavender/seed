@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"seed-desktop/internal/ui/components"
 
 	myui "github.com/egoist/mygo/ui"
@@ -16,9 +18,9 @@ type slashState struct {
 	list         myui.ListState
 }
 
-// slashView 把草稿开头的斜杠查询投影为候选弹层；未激活或已关闭时返回 nil。
+// slashView 把光标所在斜杠查询投影为候选弹层；未激活或已关闭时返回 nil。
 func (a *app) slashView(c *chat) *components.SlashView {
-	query, active := components.SlashQuery(c.draft)
+	query, active := components.SlashQueryAt(c.draft, c.cursor)
 	if !active {
 		c.slash = slashState{}
 		return nil
@@ -32,9 +34,18 @@ func (a *app) slashView(c *chat) *components.SlashView {
 	return &components.SlashView{Selected: &c.slash.selected, List: &c.slash.list}
 }
 
+// setCursor 记录输入框光标位置（rune 偏移），供斜杠查询使用。
+func (a *app) setCursor(c *chat, pos int) {
+	if c == nil || c.cursor == pos {
+		return
+	}
+	c.cursor = pos
+	a.refresh()
+}
+
 // moveSlash 在候选间移动选中项；text 来自按键时的编辑器内容，查询变化时先同步。
 func (a *app) moveSlash(c *chat, text string, delta int) {
-	query, active := components.SlashQuery(text)
+	query, active := components.SlashQueryAt(text, c.cursor)
 	if !active {
 		return
 	}
@@ -48,9 +59,9 @@ func (a *app) moveSlash(c *chat, text string, delta int) {
 	a.refresh()
 }
 
-// pickSlash 把选中命令插入草稿并返回结果；没有候选时返回空串。
+// pickSlash 把选中命令替换到斜杠片段并返回结果；没有候选时返回空串。
 func (a *app) pickSlash(c *chat, text string) string {
-	query, active := components.SlashQuery(text)
+	start, end, query, active := components.SlashTokenAt(text, c.cursor)
 	if !active {
 		return ""
 	}
@@ -60,16 +71,36 @@ func (a *app) pickSlash(c *chat, text string) string {
 		return ""
 	}
 	index := min(max(c.slash.selected, 0), len(matches)-1)
-	result := "/" + matches[index].Name + " "
+	command := "/" + matches[index].Name + " "
+	result := text[:start] + command + text[end:]
+	if components.SlashTokenPrepends(text, start) {
+		result = command + strings.TrimSpace(text[:start]) + text[end:]
+	}
 	c.draft = result
+	c.cursor = len([]rune(result))
 	c.slash.selected = 0
 	a.refresh()
 	return result
 }
 
+// insertCommand 处理候选点击；保留斜杠片段之前的草稿。
+func (a *app) insertCommand(c *chat, name string) {
+	start, end, _, active := components.SlashTokenAt(c.draft, c.cursor)
+	if !active {
+		c.draft = "/" + name + " "
+	} else if components.SlashTokenPrepends(c.draft, start) {
+		c.draft = "/" + name + " " + strings.TrimSpace(c.draft[:start]) + c.draft[end:]
+	} else {
+		c.draft = c.draft[:start] + "/" + name + " " + c.draft[end:]
+	}
+	c.cursor = len([]rune(c.draft))
+	c.slash.selected = 0
+	a.refresh()
+}
+
 // dismissSlash 关闭当前斜杠查询；同一查询在再次修改前保持关闭。
 func (a *app) dismissSlash(c *chat, text string) {
-	query, active := components.SlashQuery(text)
+	query, active := components.SlashQueryAt(text, c.cursor)
 	if !active {
 		return
 	}

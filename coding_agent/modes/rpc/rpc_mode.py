@@ -31,6 +31,11 @@ from typing import Any, cast
 from agent.harness.session import list_sessions_from_dir
 from coding_agent.theme import Theme, theme
 
+from ...core.custom_models import (
+    CustomModelsError,
+    delete_custom_provider,
+    save_custom_model,
+)
 from ...core.extensions import (
     ExtensionUIContext,
     ExtensionUIDialogOptions,
@@ -60,7 +65,10 @@ from .desktop_rpc import (
     auth_status_data,
     hello_data,
     list_sessions_data,
+    model_catalog_data,
+    model_catalog_update_data,
     session_messages_data,
+    test_model_data,
     trust_data,
 )
 from .jsonl import attach_jsonl_line_reader, serialize_json_line
@@ -849,6 +857,56 @@ async def run_rpc_mode(runtime_host: AgentSessionRuntime) -> None:
         if command_type == "get_available_models":
             models = await session.modelRegistry.get_available()
             return success(id, "get_available_models", {"models": models})
+
+        if command_type == "get_model_catalog":
+            return success(
+                id, "get_model_catalog", model_catalog_data(session.modelRegistry)
+            )
+
+        if command_type == "save_custom_model":
+            try:
+                save_custom_model(
+                    session.modelRegistry,
+                    command.get("provider"),
+                    command.get("model"),
+                )
+            except CustomModelsError as exc:
+                return error(id, "save_custom_model", str(exc))
+            return success(
+                id,
+                "save_custom_model",
+                model_catalog_update_data(session.modelRegistry),
+            )
+
+        if command_type == "delete_custom_provider":
+            provider = command.get("provider")
+            if (
+                isinstance(provider, str)
+                and session.model is not None
+                and session.model.get("provider") == provider
+            ):
+                return error(
+                    id,
+                    "delete_custom_provider",
+                    "当前会话正在使用该供应商，请先切换模型",
+                )
+            try:
+                delete_custom_provider(session.modelRegistry, provider)
+            except CustomModelsError as exc:
+                return error(id, "delete_custom_provider", str(exc))
+            return success(
+                id,
+                "delete_custom_provider",
+                model_catalog_update_data(session.modelRegistry),
+            )
+
+        if command_type == "test_model":
+            data, message = await test_model_data(
+                session, command.get("provider"), command.get("modelId")
+            )
+            if data is None:
+                return error(id, "test_model", message or "Invalid test_model request")
+            return success(id, "test_model", data)
 
         # =================================================================
         # Thinking
