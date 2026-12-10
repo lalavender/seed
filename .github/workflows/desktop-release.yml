@@ -59,11 +59,6 @@ jobs:
             smoke: "ui/desktop/build/linux-amd64/seed-runtime/python/bin/python3"
     steps:
       - uses: actions/checkout@v4
-      - name: Cache Go toolchain
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.tool_cache }}/go/1.27.3
-          key: go-1.27.3-${{ runner.os }}-${{ runner.arch }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: ui/desktop/go.mod
