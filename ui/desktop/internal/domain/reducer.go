@@ -25,13 +25,13 @@ func Restore(messages []Message) SessionState {
 	for _, m := range messages {
 		switch m.Role {
 		case RoleUser:
-			s.appendBlock(Block{Kind: BlockUser, Text: m.Text})
+			s.appendBlock(Block{Kind: BlockUser, Text: m.Text, Images: m.Images})
 		case RoleAssistant:
 			if m.Thinking != "" {
 				s.appendBlock(Block{Kind: BlockThinking, Text: m.Thinking})
 			}
-			if strings.TrimSpace(m.Text) != "" {
-				s.appendBlock(Block{Kind: BlockAssistant, Text: m.Text})
+			if strings.TrimSpace(m.Text) != "" || len(m.Images) > 0 {
+				s.appendBlock(Block{Kind: BlockAssistant, Text: m.Text, Images: m.Images})
 			}
 			for _, call := range m.ToolCalls {
 				if results[call.ID] {
@@ -317,15 +317,15 @@ func (s *SessionState) upsertToolResult(m Message) {
 func reduceMessageStarted(s *SessionState, m Message) {
 	switch m.Role {
 	case RoleUser:
-		s.appendBlock(Block{Kind: BlockUser, Text: m.Text})
+		s.appendBlock(Block{Kind: BlockUser, Text: m.Text, Images: m.Images})
 	case RoleAssistant:
 		if m.Thinking != "" {
 			s.appendBlock(Block{Kind: BlockThinking, Text: m.Thinking, Streaming: true})
 		}
 		// 纯工具调用的助手消息没有正文：不建空块。空块会多占一个行距，
 		// message_end 删除它时与工具卡片插入同帧发生，列表高度会来回跳。
-		if m.Text != "" {
-			s.appendBlock(Block{Kind: BlockAssistant, Text: m.Text, Streaming: true})
+		if m.Text != "" || len(m.Images) > 0 {
+			s.appendBlock(Block{Kind: BlockAssistant, Text: m.Text, Images: m.Images, Streaming: true})
 		}
 	case RoleToolResult:
 		s.upsertToolResult(m)
@@ -356,8 +356,11 @@ func reduceMessageUpdated(s *SessionState, e MessageUpdated) {
 	}
 	if i := s.lastStreaming(BlockAssistant); i >= 0 {
 		s.Blocks[i].Text = m.Text
-	} else if m.Text != "" {
-		s.appendBlock(Block{Kind: BlockAssistant, Text: m.Text, Streaming: true})
+		if len(m.Images) > 0 {
+			s.Blocks[i].Images = m.Images
+		}
+	} else if m.Text != "" || len(m.Images) > 0 {
+		s.appendBlock(Block{Kind: BlockAssistant, Text: m.Text, Images: m.Images, Streaming: true})
 	}
 	if e.Update.Kind == UpdateError {
 		finishStreaming(s)
@@ -378,12 +381,16 @@ func reduceMessageEnded(s *SessionState, m Message) {
 	case RoleAssistant:
 		if i := s.lastStreaming(BlockAssistant); i >= 0 {
 			s.Blocks[i].Text = m.Text
+			if len(m.Images) > 0 {
+				s.Blocks[i].Images = m.Images
+			}
 			s.Blocks[i].Streaming = false
-			if strings.TrimSpace(m.Text) == "" {
+			if strings.TrimSpace(m.Text) == "" && len(s.Blocks[i].Images) == 0 {
 				s.Blocks = append(s.Blocks[:i], s.Blocks[i+1:]...)
 			}
-		} else if strings.TrimSpace(m.Text) != "" && !s.hasAssistantText(m.Text) {
-			s.appendBlock(Block{Kind: BlockAssistant, Text: m.Text})
+		} else if (strings.TrimSpace(m.Text) != "" || len(m.Images) > 0) &&
+			!s.hasAssistantText(m.Text) {
+			s.appendBlock(Block{Kind: BlockAssistant, Text: m.Text, Images: m.Images})
 		}
 		if i := s.lastStreaming(BlockThinking); i >= 0 {
 			s.Blocks[i].Streaming = false

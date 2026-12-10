@@ -18,9 +18,16 @@ func userMessage(c *myui.Context, m components.Model, b domain.Block) {
 	text, end, doc := userText(m, b)
 	components.ContentColumn(c).Children(func() {
 		myui.Row(c).FillWidth().Justify(myui.End).Children(func() {
-			myui.Column(c).AlignItems(myui.Start).Gap(2).Children(func() {
-				userBubble(c, m, text, end, doc)
-				components.CopyButton(c, m, text, "复制消息", p)
+			align := myui.Start
+			if len(b.Images) > 0 {
+				align = myui.End
+			}
+			myui.Column(c).AlignItems(align).Gap(4).Children(func() {
+				messageImages(c, m, b.Images)
+				if strings.TrimSpace(text) != "" {
+					userBubble(c, m, text, end, doc)
+					components.CopyButton(c, m, text, "复制消息", p)
+				}
 			})
 		})
 	})
@@ -95,6 +102,9 @@ func assistantMessage(c *myui.Context, m components.Model, b domain.Block) {
 				markdown.View(c, b.Text, m.Markdown)
 			}
 		})
+		if len(b.Images) > 0 {
+			messageImages(c, m, b.Images)
+		}
 		// 子agent 详情页只读：复制整轮与分叉绑定主会话的块 ID，那里不显示。
 		if m.Current.Subagent != nil {
 			return

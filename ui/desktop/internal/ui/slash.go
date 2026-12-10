@@ -35,8 +35,13 @@ func (a *app) slashView(c *chat) *components.SlashView {
 }
 
 // setCursor 记录输入框光标位置（rune 偏移），供斜杠查询使用。
+// 输入框回报位置后清除补全留下的待应用光标。
 func (a *app) setCursor(c *chat, pos int) {
-	if c == nil || c.cursor == pos {
+	if c == nil {
+		return
+	}
+	c.pendingCursor = nil
+	if c.cursor == pos {
 		return
 	}
 	c.cursor = pos
@@ -77,7 +82,9 @@ func (a *app) pickSlash(c *chat, text string) string {
 		result = command + strings.TrimSpace(text[:start]) + text[end:]
 	}
 	c.draft = result
-	c.cursor = len([]rune(result))
+	cursor := len([]rune(result))
+	c.cursor = cursor
+	c.pendingCursor = &cursor
 	c.slash.selected = 0
 	a.refresh()
 	return result
@@ -93,7 +100,9 @@ func (a *app) insertCommand(c *chat, name string) {
 	} else {
 		c.draft = c.draft[:start] + "/" + name + " " + c.draft[end:]
 	}
-	c.cursor = len([]rune(c.draft))
+	cursor := len([]rune(c.draft))
+	c.cursor = cursor
+	c.pendingCursor = &cursor
 	c.slash.selected = 0
 	a.refresh()
 }

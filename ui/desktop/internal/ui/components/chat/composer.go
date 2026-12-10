@@ -78,7 +78,13 @@ func Composer(c *myui.Context, m components.Model) {
 				return m.Actions.PasteImage()
 			})
 			start, end := in.TextSelection()
-			if m.Actions.SetCursor != nil && end != m.Current.Cursor {
+			if m.Current.PendingCursor != nil {
+				// 应用层刚替换了文本（如斜杠补全），把光标移到新位置；
+				// k.SetText 会保留旧光标，输入框重建时不会自动跟到末尾。
+				in.SetTextSelection(*m.Current.PendingCursor, *m.Current.PendingCursor)
+				start, end = in.TextSelection()
+			}
+			if m.Actions.SetCursor != nil && (end != m.Current.Cursor || m.Current.PendingCursor != nil) {
 				m.Actions.SetCursor(end)
 			}
 			atStart := start == 0 && end == 0

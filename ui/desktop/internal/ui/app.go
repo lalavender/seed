@@ -105,13 +105,16 @@ type chat struct {
 	rail              components.RailState
 	draft             string
 	cursor            int
-	expanded          map[string]bool
-	jump              sessionui.JumpState
-	mention           mentionState
-	slash             slashState
-	history           []string
-	historyIndex      int
-	historyDraft      string
+	// pendingCursor 是应用层刚写入文本后要落到的光标（rune 偏移）；
+	// 输入框重建时据此纠正光标，避免停在补全前的旧位置。
+	pendingCursor *int
+	expanded      map[string]bool
+	jump          sessionui.JumpState
+	mention       mentionState
+	slash         slashState
+	history       []string
+	historyIndex  int
+	historyDraft  string
 }
 
 // subagentUI 是子agent 详情页的界面状态：滚动位置、展开状态与历史加载进度。
@@ -208,6 +211,15 @@ func Run(opts Options) error {
 		// 用 Exit 而不是 Quit：Quit 要等事件循环收尾，无窗口时这一步可能走不完，
 		// 实测第一次 SIGTERM（走 Quit）就没能把进程结束掉。
 		a.win.OnClosed(func() {
+			a.close()
+			mygo.App.Exit(0)
+		})
+		// 关闭按钮和 ⌘W 走的是 windowWillClose:，mygo 在那里释放 surface 就返回，
+		// 不会触发 OnClosed。窗口一旦被系统重新显示，就成了没有内容视图的空壳：
+		// 标题栏归 AppKit 绘制仍然正常，内容区的鼠标和键盘却全部丢弃（surfaceOf
+		// 拿不到 surface 就直接返回）。所以这里先拦下关闭，再自己退出。
+		a.win.OnClose(func(e *mygo.CloseEvent) {
+			e.PreventDefault()
 			a.close()
 			mygo.App.Exit(0)
 		})

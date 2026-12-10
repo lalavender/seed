@@ -18,10 +18,18 @@ type ToolCall struct {
 	Arguments string
 }
 
+// Image 是消息里的一张图片；Data 是原始图片字节，Key 是渲染缓存的稳定键。
+type Image struct {
+	MimeType string
+	Data     []byte
+	Key      string
+}
+
 // Message 是快照与事件中的一条历史消息。
 type Message struct {
 	Role         Role
 	Text         string
+	Images       []Image
 	Thinking     string
 	ToolCalls    []ToolCall
 	ToolCallID   string
@@ -71,6 +79,7 @@ type Block struct {
 	ID         string
 	Kind       BlockKind
 	Text       string
+	Images     []Image
 	ToolName   string
 	ToolCallID string
 	ToolArgs   string

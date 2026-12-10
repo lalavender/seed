@@ -8,6 +8,7 @@ import (
 	"seed-desktop/internal/domain"
 	"seed-desktop/internal/fonts"
 	"seed-desktop/internal/session"
+	"seed-desktop/internal/ui/components"
 	"seed-desktop/internal/ui/components/sidebar"
 	"seed-desktop/internal/ui/settings"
 )
@@ -114,5 +115,23 @@ func TestSubagentModelLabel(t *testing.T) {
 	c.subagentOpenID = "sub-1"
 	if view := c.subagentView(); view == nil || view.ModelLabel != "Claude X" {
 		t.Fatalf("详情页视图缺少模型标签：%+v", view)
+	}
+}
+
+func TestSessionViewProjectsHeaderActions(t *testing.T) {
+	a := &app{side: sidebar.New()}
+	c := newChat("s1", "会话", "~/x", 0, false)
+	a.chats = []*chat{c}
+	a.selected = c.id
+	a.side.Archived[c.id] = true
+	m := a.model(c, components.NewPalette(myui.LightTheme()))
+	if m.Current.ID != "s1" || !m.Current.Archived || !m.Current.Manageable {
+		t.Fatalf("会话标题动作投影不符：%+v", m.Current)
+	}
+
+	a.pending = newChat("draft", "新会话", "~/x", 0, false)
+	m = a.model(a.pending, components.NewPalette(myui.LightTheme()))
+	if m.Current.ID != "draft" || m.Current.Manageable {
+		t.Fatalf("草稿不应允许归档/删除：%+v", m.Current)
 	}
 }

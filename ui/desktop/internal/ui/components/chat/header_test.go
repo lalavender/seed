@@ -222,3 +222,93 @@ func TestHeaderSubagentBadgeHidden(t *testing.T) {
 		t.Fatalf("没有子agent 时不应显示徽标：%v", tt.Texts())
 	}
 }
+
+func TestHeaderSessionActions(t *testing.T) {
+	archivedID, deletedID := "", ""
+	m := components.Model{
+		Palette: components.NewPalette(myui.LightTheme()),
+		Current: components.SessionView{ID: "s1", Title: "会话", Manageable: true},
+		Actions: components.Actions{
+			ToggleSessionArchive: func(id string) { archivedID = id },
+			DeleteSession:        func(id string) { deletedID = id },
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Header(c, m)
+	}, 800, 60)
+	if err := tt.Click("归档"); err != nil {
+		t.Fatalf("点击归档：%v", err)
+	}
+	if archivedID != "s1" || deletedID != "" {
+		t.Fatalf("归档动作 = %q，删除动作 = %q", archivedID, deletedID)
+	}
+	if err := tt.Click("删除"); err != nil {
+		t.Fatalf("点击删除：%v", err)
+	}
+	if deletedID != "s1" {
+		t.Fatalf("删除动作 = %q", deletedID)
+	}
+}
+
+func TestHeaderArchiveLabelForArchivedSession(t *testing.T) {
+	toggled := ""
+	m := components.Model{
+		Palette: components.NewPalette(myui.LightTheme()),
+		Current: components.SessionView{ID: "s1", Title: "会话", Archived: true, Manageable: true},
+		Actions: components.Actions{
+			ToggleSessionArchive: func(id string) { toggled = id },
+			DeleteSession:        func(string) {},
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Header(c, m)
+	}, 800, 60)
+	if err := tt.Click("取消归档"); err != nil {
+		t.Fatalf("点击取消归档：%v", err)
+	}
+	if toggled != "s1" {
+		t.Fatalf("取消归档动作 = %q", toggled)
+	}
+}
+
+func TestHeaderSessionActionsHiddenForDraft(t *testing.T) {
+	m := components.Model{
+		Palette: components.NewPalette(myui.LightTheme()),
+		Current: components.SessionView{ID: "draft", Title: "新会话", Manageable: false},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Header(c, m)
+	}, 800, 60)
+	if _, ok := tt.Find("归档"); ok {
+		t.Fatalf("草稿不应显示归档：%v", tt.Texts())
+	}
+	if _, ok := tt.Find("删除"); ok {
+		t.Fatalf("草稿不应显示删除：%v", tt.Texts())
+	}
+}
+
+func TestHeaderSessionActionsAreCentered(t *testing.T) {
+	m := components.Model{
+		Palette: components.NewPalette(myui.LightTheme()),
+		Current: components.SessionView{ID: "s1", Title: "会话", Manageable: true},
+		Actions: components.Actions{
+			ToggleSessionArchive: func(string) {},
+			DeleteSession:        func(string) {},
+		},
+	}
+	tt := myui.NewTester(func(c *myui.Context) {
+		Header(c, m)
+	}, 800, 60)
+	archive, ok := tt.Find("归档")
+	if !ok {
+		t.Fatal("找不到归档按钮")
+	}
+	remove, ok := tt.Find("删除")
+	if !ok {
+		t.Fatal("找不到删除按钮")
+	}
+	center := (archive.X + remove.X + remove.W) / 2
+	if center < 396 || center > 404 {
+		t.Fatalf("归档/删除未居中：center=%.1f archive=%+v delete=%+v", center, archive, remove)
+	}
+}

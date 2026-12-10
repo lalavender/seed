@@ -43,22 +43,27 @@ jobs:
       matrix:
         include:
           - name: macOS
-            os: macos-15-intel
+            os: macos-15
             platforms: "darwin-arm64 darwin-amd64"
             targets: "darwin/arm64,darwin/amd64"
-            smoke: "darwin-amd64/seed.app/Contents/Resources/seed-runtime/python/bin/python3"
+            smoke: "ui/desktop/build/arm64/darwin-arm64/seed.app/Contents/Resources/seed-runtime/python/bin/python3"
           - name: Windows
             os: windows-latest
             platforms: "windows-amd64 windows-arm64"
             targets: "windows/amd64,windows/arm64"
-            smoke: "windows-amd64/seed-runtime/python/python.exe"
+            smoke: "ui/desktop/build/windows-amd64/seed-runtime/python/python.exe"
           - name: Linux
             os: ubuntu-22.04
             platforms: "linux-amd64 linux-arm64"
             targets: "linux/amd64,linux/arm64"
-            smoke: "linux-amd64/seed-runtime/python/bin/python3"
+            smoke: "ui/desktop/build/linux-amd64/seed-runtime/python/bin/python3"
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Go toolchain
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.tool_cache }}/go/1.27.3
+          key: go-1.27.3-${{ runner.os }}-${{ runner.arch }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: ui/desktop/go.mod
@@ -198,20 +203,51 @@ jobs:
             cp -R "runtime/${platform}/python" "ui/desktop/resources/${platform}/seed-runtime/"
           done
       - name: Build installers
+        if: matrix.name != 'macOS'
         working-directory: ui/desktop
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: go tool mygo build -platform "${{ matrix.targets }}" -o build
+      - name: Build macOS installers (parallel architectures)
+        if: matrix.name == 'macOS'
+        working-directory: ui/desktop
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          set -uo pipefail
+          go tool mygo build -platform darwin/arm64 -o build/arm64 > /tmp/build-arm64.log 2>&1 &
+          arm=$!
+          go tool mygo build -platform darwin/amd64 -o build/amd64 > /tmp/build-amd64.log 2>&1 &
+          amd=$!
+          status=0
+          wait "${arm}" || status=1
+          wait "${amd}" || status=1
+          cat /tmp/build-arm64.log
+          cat /tmp/build-amd64.log
+          exit "${status}"
       - name: Smoke test bundled runtime
         shell: bash
         env:
           SMOKE: ${{ matrix.smoke }}
         run: |
           set -euo pipefail
-          python="ui/desktop/build/${SMOKE}"
-          "${python}" -m coding_agent --version
+          "${SMOKE}" -m coding_agent --version
+      - name: Smoke test bundled amd64 runtime
+        if: matrix.name == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python="ui/desktop/build/amd64/darwin-amd64/seed.app/Contents/Resources/seed-runtime/python/bin/python3"
+          test -x "${python}"
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            arch -x86_64 "${python}" -m coding_agent --version
+          else
+            echo "Rosetta unavailable; amd64 smoke skipped"
+          fi
       - name: Collect release files
         shell: bash
         run: |

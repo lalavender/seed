@@ -11,24 +11,67 @@ import (
 	myui "github.com/egoist/mygo/ui"
 )
 
-// Header 渲染会话标题、子agent 与目标徽标、右侧面板开关。
+// Header 渲染会话标题、居中的归档/删除、子agent 与目标徽标、右侧面板开关。
 func Header(c *myui.Context, m components.Model) {
-	myui.Row(c).Padding(10, 24).Gap(2).AlignItems(myui.Center).
+	myui.Grid(c).FillWidth().Padding(10, 24).Gap(8).AlignItems(myui.Center).
+		ColumnTracks(myui.Fr(1), myui.FitContent(), myui.Fr(1)).
 		BorderWidth(0, 0, 1, 0).BorderColor(m.Palette.Border()).Children(func() {
-		myui.Text(c, m.Current.Title).FontSize(16).FontWeight(600).
-			Grow(1).SingleLine()
-		subagentButton(c, m)
-		if m.Current.Goal != "" {
-			goalButton(c, m)
-		}
-		panel := components.IconButton(c, m.Palette, components.IconPanelRight, "右侧面板", 26)
-		if m.Current.Panel != nil {
-			panel.Background(m.Palette.Selection())
-		}
-		if panel.Clicked() {
-			m.Actions.TogglePanel()
-		}
+		myui.Text(c, m.Current.Title).FontSize(16).FontWeight(600).SingleLine()
+		sessionActions(c, m)
+		myui.Row(c).FillWidth().Gap(2).AlignItems(myui.Center).Justify(myui.End).Children(func() {
+			subagentButton(c, m)
+			if m.Current.Goal != "" {
+				goalButton(c, m)
+			}
+			panel := components.IconButton(c, m.Palette, components.IconPanelRight, "右侧面板", 26)
+			if m.Current.Panel != nil {
+				panel.Background(m.Palette.Selection())
+			}
+			if panel.Clicked() {
+				m.Actions.TogglePanel()
+			}
+		})
 	})
+}
+
+// sessionActions 是标题栏中央的归档与删除操作；直接复用侧边栏的动作。
+func sessionActions(c *myui.Context, m components.Model) {
+	row := myui.Row(c).Gap(6).AlignItems(myui.Center)
+	if !m.Current.Manageable || m.Actions.ToggleSessionArchive == nil || m.Actions.DeleteSession == nil {
+		return
+	}
+	row.Children(func() {
+		archiveLabel := "归档"
+		if m.Current.Archived {
+			archiveLabel = "取消归档"
+		}
+		archive := headerAction(c, m, archiveLabel, false)
+		archive.OnClick(func() {
+			m.Actions.ToggleSessionArchive(m.Current.ID)
+		})
+		remove := headerAction(c, m, "删除", true)
+		remove.OnClick(func() {
+			m.Actions.DeleteSession(m.Current.ID)
+		})
+	})
+}
+
+// headerAction 是标题栏里的轻量操作按钮。
+func headerAction(c *myui.Context, m components.Model, label string, danger bool) myui.Element {
+	p := m.Palette
+	btn := myui.ButtonBase(c).Padding(4, 10).Radius(7).Label(label).
+		Background(p.Surface()).Border(1, p.Border())
+	if btn.Hovered() {
+		btn.Background(p.RowHover())
+	}
+	btn.Children(func() {
+		color := p.Text()
+		if danger {
+			color = p.Danger()
+		}
+		myui.Text(c, label).FontSize(11.5).TextColor(color)
+	})
+	return btn
 }
 
 // subagentButton 是子agent 徽标：一个时直接打开，多个时弹出菜单选择。

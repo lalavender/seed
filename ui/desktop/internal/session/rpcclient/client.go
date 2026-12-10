@@ -27,9 +27,10 @@ const (
 	requestTimeout    = 30 * time.Second
 	compactionTimeout = 2 * time.Minute
 	shutdownGrace     = 5 * time.Second
-	maxLineBytes      = 16 << 20
-	eventsBuffer      = 4096
-	stderrTailBytes   = 8 << 10
+	// 最多 4 张 3MB 图片，base64 后单行可能超过 16MB；与历史读取上限保持一致。
+	maxLineBytes    = 64 << 20
+	eventsBuffer    = 4096
+	stderrTailBytes = 8 << 10
 )
 
 // Options 配置 seed 子进程。

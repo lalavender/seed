@@ -4,6 +4,9 @@ package rpc
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -90,6 +93,8 @@ type contentPartWire struct {
 	ID        string          `json:"id"`
 	Name      string          `json:"name"`
 	Arguments json.RawMessage `json:"arguments"`
+	Data      string          `json:"data"`
+	MimeType  string          `json:"mimeType"`
 }
 
 // toolCallWire 是助手消息里的工具调用。
@@ -223,7 +228,7 @@ type extensionErrorWire struct {
 
 // messageFromWire 把线路消息转换为领域消息。
 func messageFromWire(w messageWire) domain.Message {
-	text, thinking, calls := contentParts(w.Content)
+	text, thinking, calls, images := contentParts(w.Content)
 	toolDiff := ""
 	if w.Role == string(domain.RoleToolResult) {
 		toolDiff = detailsDiff(w.Details)
@@ -231,6 +236,7 @@ func messageFromWire(w messageWire) domain.Message {
 	return domain.Message{
 		Role:         domain.Role(w.Role),
 		Text:         text,
+		Images:       images,
 		Thinking:     thinking,
 		ToolCalls:    calls,
 		ToolCallID:   w.ToolCallID,
@@ -274,21 +280,21 @@ func DecodeMessages(data json.RawMessage) ([]domain.Message, error) {
 }
 
 // contentParts 解析 content：字符串或 text/thinking/toolCall/image 数组。
-func contentParts(raw json.RawMessage) (text, thinking string, calls []domain.ToolCall) {
+func contentParts(raw json.RawMessage) (text, thinking string, calls []domain.ToolCall, images []domain.Image) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || string(trimmed) == "null" {
-		return "", "", nil
+		return "", "", nil, nil
 	}
 	if trimmed[0] == '"' {
 		var s string
 		if json.Unmarshal(trimmed, &s) == nil {
 			text = s
 		}
-		return text, "", nil
+		return text, "", nil, nil
 	}
 	var parts []contentPartWire
 	if json.Unmarshal(trimmed, &parts) != nil {
-		return "", "", nil
+		return "", "", nil, nil
 	}
 	for _, p := range parts {
 		switch p.Type {
@@ -299,10 +305,20 @@ func contentParts(raw json.RawMessage) (text, thinking string, calls []domain.To
 		case "toolCall":
 			calls = append(calls, domain.ToolCall{ID: p.ID, Name: p.Name, Arguments: summarizeArgs(p.Arguments)})
 		case "image":
-			text += "[图片]"
+			data, err := base64.StdEncoding.DecodeString(p.Data)
+			if err != nil || len(data) == 0 {
+				text += "[图片]"
+				continue
+			}
+			sum := sha256.Sum256(data)
+			images = append(images, domain.Image{
+				MimeType: p.MimeType,
+				Data:     data,
+				Key:      hex.EncodeToString(sum[:]),
+			})
 		}
 	}
-	return text, thinking, calls
+	return text, thinking, calls, images
 }
 
 // toolCallFromWire 转换单个工具调用。
@@ -315,7 +331,7 @@ func toolResultText(w *agentToolResultWire) string {
 	if w == nil {
 		return ""
 	}
-	text, _, _ := contentParts(w.Content)
+	text, _, _, _ := contentParts(w.Content)
 	return text
 }
 

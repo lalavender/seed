@@ -34,12 +34,17 @@ type Project struct {
 
 // SessionView 是当前会话的只读视图状态；Draft/Expanded/List/Rail 由控件原地修改。
 type SessionView struct {
+	ID            string
 	Title         string
 	Workspace     string
+	Archived      bool
+	Manageable    bool
 	ModelIndex    int
 	ThinkingLevel string
 	Draft         *string
 	Cursor        int
+	// PendingCursor 是应用层刚写入文本后要落到的光标；nil 表示没有待应用位置。
+	PendingCursor *int
 	Busy          bool
 	Stopping      bool
 	Compacting    bool
